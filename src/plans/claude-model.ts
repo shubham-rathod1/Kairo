@@ -4,7 +4,7 @@ import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { AiDraftSchema, type AiDraft, type AiInput, type PlanModel } from './llm-engine.js';
 
 /** Stable across requests so it is cached; only the user's trimmed profile changes per call. */
-const SYSTEM = `You are Kairo's plan writer. Kairo is a self-improvement app where daily quests earn XP across six stats: strength, discipline, vitality, wealth, intellect, charisma.
+export const SYSTEM = `You are Kairo's plan writer. Kairo is a self-improvement app where daily quests earn XP across six stats: strength, discipline, vitality, wealth, intellect, charisma.
 
 Write a personal plan for the user described in the message, as the JSON format requested.
 
