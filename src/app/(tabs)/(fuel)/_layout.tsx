@@ -8,6 +8,7 @@ export default function Layout() {
   return (
     <Stack screenOptions={stackOptions(c)}>
       <Stack.Screen name="fuel" options={{ title: 'Fuel' }} />
+      <Stack.Screen name="log-meal" options={{ title: 'Log meal', presentation: 'modal' }} />
     </Stack>
   );
 }

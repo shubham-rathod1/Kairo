@@ -6,6 +6,7 @@ import { Icon, type IconName } from '@/components/icon';
 import { radius, space, useTheme } from '@/theme';
 
 /** Web preview only: a bottom bar that mimics the Material 3 navigation bar. */
+/** Order matters: the first trigger is the default tab. */
 const TABS: { name: string; href: '/' | '/train' | '/fuel' | '/wealth' | '/status'; label: string; icon: IconName }[] = [
   { name: '(quests)', href: '/', label: 'Quests', icon: 'bolt' },
   { name: '(train)', href: '/train', label: 'Train', icon: 'train' },

@@ -1,15 +1,17 @@
 import { useState } from 'react';
-import { TextInput, View, type TextInputProps } from 'react-native';
+import { Pressable, TextInput, View, type TextInputProps } from 'react-native';
 
 import { AppText } from '@/components/app-text';
+import { Icon } from '@/components/icon';
 import { radius, space, type as typeRamp, useTheme } from '@/theme';
 
-type Props = Omit<TextInputProps, 'style'> & { label: string; suffix?: string; error?: string };
+type Props = Omit<TextInputProps, 'style'> & { label: string; suffix?: string; error?: string; password?: boolean };
 
 /** Material 3 filled text field with a persistent label and an active indicator line. */
-export function TextField({ label, suffix, error, onFocus, onBlur, ...rest }: Props) {
+export function TextField({ label, suffix, error, password, onFocus, onBlur, ...rest }: Props) {
   const c = useTheme();
   const [focused, setFocused] = useState(false);
+  const [hidden, setHidden] = useState(true);
   const indicator = error ? c.error : focused ? c.primary : c.outline;
 
   return (
@@ -31,6 +33,10 @@ export function TextField({ label, suffix, error, onFocus, onBlur, ...rest }: Pr
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <TextInput
             {...rest}
+            secureTextEntry={password ? hidden : rest.secureTextEntry}
+            autoCapitalize={password ? 'none' : rest.autoCapitalize}
+            autoCorrect={password ? false : rest.autoCorrect}
+            accessibilityLabel={label}
             onFocus={(e) => {
               setFocused(true);
               onFocus?.(e);
@@ -45,6 +51,11 @@ export function TextField({ label, suffix, error, onFocus, onBlur, ...rest }: Pr
             style={[typeRamp.body, { flex: 1, minWidth: 0, color: c.onSurface, paddingVertical: space.xs, minHeight: 32 }, process.env.EXPO_OS === 'web' && ({ outlineStyle: 'none' } as object)]}
           />
           {suffix ? <AppText color="onSurfaceVariant" style={{ marginLeft: space.sm }}>{suffix}</AppText> : null}
+          {password ? (
+            <Pressable accessibilityRole="button" accessibilityLabel={hidden ? 'Show password' : 'Hide password'} hitSlop={12} onPress={() => setHidden((h) => !h)} style={{ marginLeft: space.sm }}>
+              <Icon name={hidden ? 'eye' : 'eyeOff'} size={22} color={c.onSurfaceVariant} />
+            </Pressable>
+          ) : null}
         </View>
       </View>
       {error ? (

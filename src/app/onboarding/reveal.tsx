@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { Redirect } from 'expo-router';
 import { ScrollView, View } from 'react-native';
 import Animated, { FadeIn, FadeInUp } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,7 +17,8 @@ export default function Reveal() {
   const insets = useSafeAreaInsets();
   const profile = useGame((s) => s.profile);
   const plan = useGame((s) => s.plan);
-  if (!profile || !plan) return null;
+  const finishIntro = useGame((s) => s.finishIntro);
+  if (!profile || !plan) return <Redirect href="/onboarding/identity" />;
 
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
@@ -53,7 +54,7 @@ export default function Reveal() {
         </Animated.View>
       </ScrollView>
       <View style={{ paddingHorizontal: space.xl, paddingBottom: Math.max(insets.bottom, space.lg), paddingTop: space.md }}>
-        <Button label="Enter Kairo" icon="forward" fullWidth onPress={() => router.replace('/')} />
+        <Button label="Enter Kairo" icon="forward" fullWidth onPress={finishIntro} />
       </View>
     </View>
   );

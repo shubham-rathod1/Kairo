@@ -33,6 +33,18 @@ const ICONS = {
   wallet: { md: 'account-balance-wallet', sf: 'wallet.pass.fill' },
   refresh: { md: 'refresh', sf: 'arrow.clockwise' },
   schedule: { md: 'schedule', sf: 'clock.fill' },
+  eye: { md: 'visibility', sf: 'eye' },
+  eyeOff: { md: 'visibility-off', sf: 'eye.slash' },
+  mail: { md: 'mail', sf: 'envelope.fill' },
+  lock: { md: 'lock', sf: 'lock.fill' },
+  logout: { md: 'logout', sf: 'rectangle.portrait.and.arrow.right' },
+  delete: { md: 'delete', sf: 'trash' },
+  chevron: { md: 'chevron-right', sf: 'chevron.right' },
+  cloud: { md: 'cloud-done', sf: 'checkmark.icloud.fill' },
+  cloudOff: { md: 'cloud-off', sf: 'icloud.slash' },
+  minus: { md: 'remove', sf: 'minus' },
+  income: { md: 'south-west', sf: 'arrow.down.left' },
+  expense: { md: 'north-east', sf: 'arrow.up.right' },
 } as const satisfies Record<string, { md: keyof typeof MaterialIcons.glyphMap; sf: string }>;
 
 export type IconName = keyof typeof ICONS;

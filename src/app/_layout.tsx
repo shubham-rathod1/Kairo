@@ -6,31 +6,55 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { useColorScheme } from 'react-native';
 
+import { stackOptions } from '@/components/stack-options';
+import { startSync, syncNow } from '@/lib/sync';
+import { useAuth } from '@/store/auth';
+import { useGame } from '@/store/game';
 import { useTheme } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
+startSync();
 
 const queryClient = new QueryClient();
 
 export default function RootLayout() {
   const light = useColorScheme() === 'light';
   const c = useTheme();
-  const [loaded, error] = useFonts({ ChakraPetch_600SemiBold, ChakraPetch_700Bold });
+  const [fontsLoaded, fontError] = useFonts({ ChakraPetch_600SemiBold, ChakraPetch_700Bold });
+  const status = useAuth((s) => s.status);
+  const hasPlan = useGame((s) => s.profile !== null && s.plan !== null && s.introSeen);
 
   useEffect(() => {
-    if (loaded || error) SplashScreen.hideAsync();
-  }, [loaded, error]);
+    useAuth
+      .getState()
+      .bootstrap()
+      .then(() => syncNow());
+  }, []);
 
-  if (!loaded && !error) return null;
+  const ready = (fontsLoaded || fontError) && status !== 'loading';
+  useEffect(() => {
+    if (ready) SplashScreen.hideAsync();
+  }, [ready]);
+  if (!ready) return null;
 
+  const signedIn = status === 'signedIn';
   const nav = light ? DefaultTheme : DarkTheme;
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider value={{ ...nav, colors: { ...nav.colors, background: c.background, card: c.background, primary: c.primary, text: c.onSurface } }}>
         <StatusBar style={light ? 'dark' : 'light'} />
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.background } }}>
-          <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="onboarding" options={{ gestureEnabled: false }} />
+          <Stack.Protected guard={!signedIn}>
+            <Stack.Screen name="(auth)" />
+          </Stack.Protected>
+          <Stack.Protected guard={signedIn && !hasPlan}>
+            <Stack.Screen name="onboarding" options={{ gestureEnabled: false }} />
+          </Stack.Protected>
+          <Stack.Protected guard={signedIn && hasPlan}>
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="account/password" options={{ ...stackOptions(c), headerShown: true, title: 'Change password', presentation: 'modal' }} />
+            <Stack.Screen name="account/delete" options={{ ...stackOptions(c), headerShown: true, title: 'Delete account', presentation: 'modal' }} />
+          </Stack.Protected>
         </Stack>
       </ThemeProvider>
     </QueryClientProvider>

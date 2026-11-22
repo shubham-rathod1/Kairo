@@ -1,0 +1,98 @@
+import { AppState } from 'react-native';
+
+import { api } from '@/lib/api';
+import { kvStorage } from '@/lib/kv';
+import type { Plan, Profile } from '@/lib/plan/types';
+import { onSignOut, useAuth } from '@/store/auth';
+import { progressOf, useGame, type Progress } from '@/store/game';
+import { payload, useLogs, type LogKind } from '@/store/logs';
+
+const CURSOR_KEY = 'kairo-sync-cursor';
+const LOG_KINDS: LogKind[] = ['workouts', 'meals', 'transactions'];
+
+type Change = { kind: LogKind | 'state'; id: string; data: Record<string, unknown>; updatedAt: number; deleted: boolean };
+
+let running: Promise<void> | null = null;
+let queued = false;
+
+/** Push every dirty row, pull everything changed since our cursor, last write wins. */
+export function syncNow(): Promise<void> {
+  if (useAuth.getState().status !== 'signedIn') return Promise.resolve();
+  if (running) {
+    queued = true;
+    return running;
+  }
+  running = (async () => {
+    try {
+      const logs = useLogs.getState();
+      const game = useGame.getState();
+      const changes: Change[] = [];
+      for (const kind of LOG_KINDS) {
+        for (const row of Object.values(logs[kind])) {
+          if (row.dirty) changes.push({ kind, id: row.id, data: payload(row as never), updatedAt: row.updatedAt, deleted: row.deleted });
+        }
+      }
+      if (game.progressDirty) {
+        changes.push({ kind: 'state', id: 'game', data: progressOf(game), updatedAt: game.progressUpdatedAt, deleted: false });
+      }
+
+      const since = Number((await kvStorage.getItem(CURSOR_KEY)) ?? 0);
+      const res = await api<{ cursor: number; changes: Change[] }>('/v1/sync', { method: 'POST', json: { since, changes } });
+
+      for (const c of changes) {
+        if (c.kind === 'state') useGame.getState().markProgressClean(c.updatedAt);
+        else useLogs.getState().markClean(c.kind, c.id, c.updatedAt);
+      }
+      for (const c of res.changes) {
+        if (c.kind === 'state') useGame.getState().applyRemoteProgress(c.data as Progress, c.updatedAt);
+        else if (LOG_KINDS.includes(c.kind)) useLogs.getState().applyRemote(c.kind, c.id, c.data, c.updatedAt, c.deleted);
+      }
+      await kvStorage.setItem(CURSOR_KEY, String(res.cursor));
+    } catch {
+      // Offline or server down: dirty rows stay dirty and go next time.
+    } finally {
+      running = null;
+      if (queued) {
+        queued = false;
+        void syncNow();
+      }
+    }
+  })();
+  return running;
+}
+
+/** After sign-in: pull the server's profile and plan so a returning user skips onboarding. */
+export async function hydrateFromServer() {
+  const [{ profile }, { plan }] = await Promise.all([
+    api<{ profile: Profile | null }>('/v1/profile'),
+    api<{ plan: Plan | null }>('/v1/plans/latest'),
+  ]);
+  if (profile && plan) useGame.getState().setPlan(profile, plan);
+  await syncNow();
+}
+
+let started = false;
+
+/** Background sync: on foreground, and a few seconds after any local change. */
+export function startSync() {
+  if (started) return;
+  started = true;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const soon = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => void syncNow(), 3000);
+  };
+  useLogs.subscribe(soon);
+  useGame.subscribe((s, prev) => {
+    if (s.progressDirty && s.progressUpdatedAt !== prev.progressUpdatedAt) soon();
+  });
+  AppState.addEventListener('change', (state) => {
+    if (state === 'active') void syncNow();
+  });
+  onSignOut(() => {
+    clearTimeout(timer);
+    useLogs.getState().reset();
+    useGame.getState().reset();
+    void kvStorage.removeItem(CURSOR_KEY);
+  });
+}

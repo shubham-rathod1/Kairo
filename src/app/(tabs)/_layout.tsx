@@ -1,10 +1,8 @@
-import { Redirect } from 'expo-router';
-
 import AppTabs from '@/components/app-tabs';
-import { useGame } from '@/store/game';
+
+/** Quests is home: land there after sign-in and on cold start. */
+export const unstable_settings = { initialRouteName: '(quests)' };
 
 export default function TabsLayout() {
-  const onboarded = useGame((s) => s.profile !== null);
-  if (!onboarded) return <Redirect href="/onboarding" />;
   return <AppTabs />;
 }

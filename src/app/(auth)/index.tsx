@@ -42,10 +42,8 @@ export default function Welcome() {
         </View>
       </View>
       <View style={{ gap: space.md }}>
-        <AppText variant="bodySmall" color="onSurfaceVariant" style={{ textAlign: 'center' }}>
-          Six quick questions. About two minutes.
-        </AppText>
-        <Button label="Begin" icon="forward" fullWidth onPress={() => router.push('/onboarding/identity')} />
+        <Button label="Create account" icon="forward" fullWidth onPress={() => router.push('/sign-up')} />
+        <Button label="I already have an account" variant="text" fullWidth onPress={() => router.push('/sign-in')} />
       </View>
     </View>
   );

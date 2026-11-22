@@ -1,31 +1,96 @@
-import * as SecureStore from 'expo-secure-store';
-
 /**
- * Thin fetch wrapper for kairo-api. Set EXPO_PUBLIC_API_URL in .env.local.
- * Android emulator -> http://10.0.2.2:4000, physical phone -> your Mac's LAN IP.
+ * kairo-api client. Holds the short-lived access token in memory, refreshes it
+ * (single-flight) on 401, and reports a hard sign-out when the refresh token is dead.
+ *
+ * EXPO_PUBLIC_API_URL: Android emulator http://10.0.2.2:4000, phone on Wi-Fi http://<mac-lan-ip>:4000
  */
-export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://10.0.2.2:4000';
+export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? 'http://10.0.2.2:4000').replace(/\/$/, '');
 
-const TOKEN_KEY = 'kairo.token';
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    public code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
 
-export const auth = {
-  get: () => SecureStore.getItemAsync(TOKEN_KEY),
-  set: (token: string) => SecureStore.setItemAsync(TOKEN_KEY, token),
-  clear: () => SecureStore.deleteItemAsync(TOKEN_KEY),
+type Session = { accessToken: string; refreshToken: string; expiresIn: number };
+
+type Hooks = {
+  getRefreshToken: () => Promise<string | null>;
+  onSession: (s: Session) => Promise<void>;
+  onSignedOut: () => void;
 };
 
-export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const token = await auth.get();
-  const res = await fetch(`${API_URL}${path}`, {
-    ...init,
-    headers: {
-      'content-type': 'application/json',
-      ...(token ? { authorization: `Bearer ${token}` } : {}),
-      ...init.headers,
-    },
-  });
-  if (!res.ok) {
-    throw new Error(`API ${res.status}: ${await res.text()}`);
+let accessToken: string | null = null;
+let hooks: Hooks | null = null;
+let refreshing: Promise<boolean> | null = null;
+
+export function configureApi(h: Hooks) {
+  hooks = h;
+}
+
+export function setAccessToken(t: string | null) {
+  accessToken = t;
+}
+
+async function raw(path: string, init: RequestInit & { json?: unknown } = {}, token = accessToken): Promise<Response> {
+  const { json, ...rest } = init;
+  try {
+    return await fetch(`${API_URL}${path}`, {
+      ...rest,
+      body: json !== undefined ? JSON.stringify(json) : rest.body,
+      headers: {
+        ...(json !== undefined ? { 'content-type': 'application/json' } : {}),
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+        ...rest.headers,
+      },
+    });
+  } catch {
+    throw new ApiError(0, 'network', "Can't reach Kairo. Check your connection and try again.");
   }
-  return (await res.json()) as T;
+}
+
+async function parse<T>(res: Response): Promise<T> {
+  if (res.status === 204) return undefined as T;
+  const body = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
+  if (!res.ok) throw new ApiError(res.status, body.error ?? 'error', body.message ?? 'Something went wrong');
+  return body as T;
+}
+
+/** Exchange the stored refresh token for a new pair. Returns false when the session is gone. */
+export function refreshSession(): Promise<boolean> {
+  if (!hooks) return Promise.resolve(false);
+  refreshing ??= (async () => {
+    try {
+      const refreshToken = await hooks!.getRefreshToken();
+      if (!refreshToken) return false;
+      const res = await raw('/v1/auth/refresh', { method: 'POST', json: { refreshToken } }, null);
+      if (res.status === 401) {
+        hooks!.onSignedOut();
+        return false;
+      }
+      const s = await parse<Session>(res);
+      accessToken = s.accessToken;
+      await hooks!.onSession(s);
+      return true;
+    } finally {
+      refreshing = null;
+    }
+  })();
+  return refreshing;
+}
+
+/** Authenticated request with one transparent refresh-and-retry. */
+export async function api<T>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
+  let res = await raw(path, init);
+  if (res.status === 401 && (await refreshSession())) res = await raw(path, init);
+  return parse<T>(res);
+}
+
+/** Unauthenticated request (sign in, sign up, reset). */
+export async function publicApi<T>(path: string, json: unknown): Promise<T> {
+  return parse<T>(await raw(path, { method: 'POST', json }, null));
 }

@@ -1,0 +1,95 @@
+import { create } from 'zustand';
+
+import { ApiError, api, configureApi, publicApi, refreshSession, setAccessToken } from '@/lib/api';
+import { secureStorage } from '@/lib/secure-storage';
+
+export type User = { id: string; email: string; plan: string; createdAt: string };
+type Session = { accessToken: string; refreshToken: string; expiresIn: number };
+type AuthResponse = Session & { user: User };
+
+type AuthState = {
+  status: 'loading' | 'signedOut' | 'signedIn';
+  user: User | null;
+  bootstrap: () => Promise<void>;
+  signIn: (email: string, password: string) => Promise<void>;
+  signUp: (email: string, password: string) => Promise<void>;
+  requestReset: (email: string) => Promise<void>;
+  resetPassword: (email: string, code: string, password: string) => Promise<void>;
+  changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
+  signOut: () => Promise<void>;
+  deleteAccount: (password: string) => Promise<void>;
+};
+
+/** Listeners that clear per-user data (game, logs, sync cursor) on sign-out. */
+const signOutListeners = new Set<() => void>();
+export const onSignOut = (fn: () => void) => {
+  signOutListeners.add(fn);
+  return () => signOutListeners.delete(fn);
+};
+
+async function saveSession(s: Session) {
+  setAccessToken(s.accessToken);
+  await secureStorage.setRefreshToken(s.refreshToken);
+}
+
+export const useAuth = create<AuthState>()((set, get) => {
+  const localSignOut = async () => {
+    setAccessToken(null);
+    await secureStorage.clear();
+    signOutListeners.forEach((fn) => fn());
+    set({ status: 'signedOut', user: null });
+  };
+
+  configureApi({
+    getRefreshToken: secureStorage.getRefreshToken,
+    onSession: saveSession,
+    onSignedOut: () => {
+      if (get().status === 'signedIn') void localSignOut();
+    },
+  });
+
+  const signedIn = async (r: AuthResponse) => {
+    await saveSession(r);
+    set({ status: 'signedIn', user: r.user });
+  };
+
+  return {
+    status: 'loading',
+    user: null,
+
+    bootstrap: async () => {
+      const token = await secureStorage.getRefreshToken();
+      if (!token) return set({ status: 'signedOut' });
+      try {
+        if (!(await refreshSession())) return set({ status: 'signedOut' });
+        const { user } = await api<{ user: User }>('/v1/me');
+        set({ status: 'signedIn', user });
+      } catch (e) {
+        // Offline: keep the user in with cached data; requests retry later.
+        if (e instanceof ApiError && e.code === 'network') set({ status: 'signedIn' });
+        else set({ status: 'signedOut' });
+      }
+    },
+
+    signIn: async (email, password) => signedIn(await publicApi<AuthResponse>('/v1/auth/login', { email, password })),
+    signUp: async (email, password) => signedIn(await publicApi<AuthResponse>('/v1/auth/register', { email, password })),
+    requestReset: async (email) => {
+      await publicApi('/v1/auth/password/forgot', { email });
+    },
+    resetPassword: async (email, code, password) => signedIn(await publicApi<AuthResponse>('/v1/auth/password/reset', { email, code, password })),
+    changePassword: async (currentPassword, newPassword) => {
+      await saveSession(await api<Session>('/v1/me/password', { method: 'POST', json: { currentPassword, newPassword } }));
+    },
+
+    signOut: async () => {
+      const refreshToken = await secureStorage.getRefreshToken();
+      if (refreshToken) await publicApi('/v1/auth/logout', { refreshToken }).catch(() => {});
+      await localSignOut();
+    },
+
+    deleteAccount: async (password) => {
+      await api('/v1/me', { method: 'DELETE', json: { password } });
+      await localSignOut();
+    },
+  };
+});

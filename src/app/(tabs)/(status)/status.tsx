@@ -1,19 +1,27 @@
-import { Alert, ScrollView, View } from 'react-native';
+import { router } from 'expo-router';
+import { Pressable, ScrollView, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
-import { Button } from '@/components/button';
-import { Icon } from '@/components/icon';
+import { Icon, type IconName } from '@/components/icon';
 import { Section, Surface } from '@/components/section';
 import { XpBar } from '@/components/xp-bar';
+import { confirm } from '@/lib/confirm';
 import { STAT_META, STATS, TIERS, levelFromXp, statLevel } from '@/lib/progress';
+import { useAuth } from '@/store/auth';
 import { useGame } from '@/store/game';
+import { useLogs } from '@/store/logs';
 import { space, useTheme } from '@/theme';
 
 export default function StatusScreen() {
   const c = useTheme();
   const statXp = useGame((s) => s.statXp);
   const totalXp = useGame((s) => s.totalXp);
-  const reset = useGame((s) => s.reset);
+  const redoPlan = useGame((s) => s.redoPlan);
+  const email = useAuth((s) => s.user?.email);
+  const signOut = useAuth((s) => s.signOut);
+  const pending = useLogs((s) => Object.values(s.workouts).concat(Object.values(s.meals) as never, Object.values(s.transactions) as never).filter((r) => r.dirty).length);
+  const progressDirty = useGame((s) => s.progressDirty);
+  const unsynced = pending + (progressDirty ? 1 : 0);
   const { level } = levelFromXp(totalXp);
 
   return (
@@ -59,17 +67,48 @@ export default function StatusScreen() {
         </Surface>
       </Section>
 
-      <Button
-        label="Redo my plan"
-        variant="text"
-        icon="refresh"
-        onPress={() =>
-          Alert.alert('Redo your plan?', 'Your level, XP and streak will reset. This cannot be undone.', [
-            { text: 'Cancel', style: 'cancel' },
-            { text: 'Reset', style: 'destructive', onPress: reset },
-          ])
-        }
-      />
+      <Section title="Account">
+        <Surface padded={false}>
+          <ActionRow icon="mail" title={email ?? 'Signed in'} body={unsynced ? `${unsynced} change${unsynced > 1 ? 's' : ''} waiting to sync` : 'Everything is backed up'} trailingIcon={unsynced ? 'cloudOff' : 'cloud'} />
+          <ActionRow icon="refresh" title="Redo my plan" body="Answer the questions again. XP and history stay." onPress={redoPlan} divider />
+          <ActionRow icon="lock" title="Change password" onPress={() => router.push('/account/password')} divider />
+          <ActionRow
+            icon="logout"
+            title="Sign out"
+            divider
+            onPress={() =>
+              confirm('Sign out?', unsynced ? 'Some changes have not synced yet and will be lost on this device.' : 'Your progress is saved to your account.', 'Sign out', () => void signOut())
+            }
+          />
+          <ActionRow icon="delete" title="Delete account" danger onPress={() => router.push('/account/delete')} divider />
+        </Surface>
+      </Section>
     </ScrollView>
+  );
+}
+
+function ActionRow({ icon, title, body, onPress, divider, danger, trailingIcon }: { icon: IconName; title: string; body?: string; onPress?: () => void; divider?: boolean; danger?: boolean; trailingIcon?: IconName }) {
+  const c = useTheme();
+  const color = danger ? c.error : c.onSurfaceVariant;
+  return (
+    <Pressable
+      disabled={!onPress}
+      onPress={onPress}
+      accessibilityRole={onPress ? 'button' : undefined}
+      android_ripple={{ color: c.ripple }}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg, paddingHorizontal: space.lg, minHeight: 56, paddingVertical: space.md, borderTopWidth: divider ? 1 : 0, borderTopColor: c.outlineVariant }}>
+      <Icon name={icon} size={22} color={color} />
+      <View style={{ flex: 1, gap: space.xxs }}>
+        <AppText variant="titleSmall" style={danger ? { color: c.error } : undefined}>
+          {title}
+        </AppText>
+        {body ? (
+          <AppText variant="bodySmall" color="onSurfaceVariant">
+            {body}
+          </AppText>
+        ) : null}
+      </View>
+      {trailingIcon ? <Icon name={trailingIcon} size={20} color={c.onSurfaceVariant} /> : onPress ? <Icon name="chevron" size={22} color={c.onSurfaceVariant} /> : null}
+    </Pressable>
   );
 }

@@ -1,0 +1,75 @@
+import * as Crypto from 'expo-crypto';
+import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
+
+import { kvStorage } from '@/lib/kv';
+import { dayKey } from '@/lib/progress';
+
+export type Exercise = { name: string; sets: number; reps: number; weightKg: number };
+export type Workout = { id: string; day: string; at: number; title: string; exercises: Exercise[]; notes?: string };
+export type Meal = { id: string; day: string; at: number; name: string; proteinG: number; calories: number };
+export type Txn = { id: string; day: string; at: number; type: 'expense' | 'income'; amount: number; category: string; note?: string };
+
+type Meta = { updatedAt: number; deleted: boolean; dirty: boolean };
+type Kinds = { workouts: Workout; meals: Meal; transactions: Txn };
+export type LogKind = keyof Kinds;
+type Table<T> = Record<string, T & Meta>;
+
+type LogsState = { [K in LogKind]: Table<Kinds[K]> } & {
+  add: <K extends LogKind>(kind: K, data: Omit<Kinds[K], 'id' | 'day' | 'at'>) => Kinds[K];
+  remove: (kind: LogKind, id: string) => void;
+  applyRemote: (kind: LogKind, id: string, data: unknown, updatedAt: number, deleted: boolean) => void;
+  markClean: (kind: LogKind, id: string, updatedAt: number) => void;
+  reset: () => void;
+};
+
+const empty = { workouts: {}, meals: {}, transactions: {} };
+
+/** Offline-first log of everything the user records. Every row carries sync metadata. */
+export const useLogs = create<LogsState>()(
+  persist(
+    (set, get) => ({
+      ...empty,
+
+      add: (kind, data) => {
+        const now = Date.now();
+        const row = { ...data, id: Crypto.randomUUID(), day: dayKey(), at: now } as Kinds[typeof kind];
+        set({ [kind]: { ...get()[kind], [row.id]: { ...row, updatedAt: now, deleted: false, dirty: true } } } as Partial<LogsState>);
+        return row;
+      },
+
+      remove: (kind, id) => {
+        const row = get()[kind][id];
+        if (!row) return;
+        set({ [kind]: { ...get()[kind], [id]: { ...row, deleted: true, dirty: true, updatedAt: Date.now() } } } as Partial<LogsState>);
+      },
+
+      applyRemote: (kind, id, data, updatedAt, deleted) => {
+        const local = get()[kind][id];
+        if (local && local.updatedAt > updatedAt) return; // local edit is newer; it will be pushed
+        set({ [kind]: { ...get()[kind], [id]: { ...(data as object), id, updatedAt, deleted, dirty: false } } } as Partial<LogsState>);
+      },
+
+      markClean: (kind, id, updatedAt) => {
+        const row = get()[kind][id];
+        if (row && row.updatedAt === updatedAt) set({ [kind]: { ...get()[kind], [id]: { ...row, dirty: false } } } as Partial<LogsState>);
+      },
+
+      reset: () => set(empty),
+    }),
+    { name: 'kairo-logs', storage: createJSONStorage(() => kvStorage), version: 1 },
+  ),
+);
+
+/** Visible rows, newest first. */
+export function visible<T extends { at: number }>(table: Record<string, T & Meta>): T[] {
+  return Object.values(table)
+    .filter((r) => !r.deleted)
+    .sort((a, b) => b.at - a.at);
+}
+
+/** Strip sync metadata before sending a row to the server. */
+export function payload(row: Meta & Record<string, unknown>) {
+  const { updatedAt: _u, deleted: _d, dirty: _x, ...data } = row;
+  return data;
+}
