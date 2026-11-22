@@ -1,0 +1,16 @@
+# Kairo's own Postgres on 5544 so it never clashes with Zeni's services (5432, 6379, 3000, 3001...).
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: kairo-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: kairo
+      POSTGRES_PASSWORD: kairo
+      POSTGRES_DB: kairo
+    ports:
+      - "127.0.0.1:5544:5432"
+    volumes:
+      - kairo-db:/var/lib/postgresql/data
+volumes:
+  kairo-db:
