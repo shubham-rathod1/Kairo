@@ -44,7 +44,7 @@ export class TemplatePlanEngine implements PlanEngine {
     ];
 
     return {
-      summary: `${p.name}, ${p.profession}: ${split.length} training days, ${pct}% savings and ${p.dreams.length} dream path(s).`,
+      summary: `${split.length} training days a week, ${pct}% of income saved, and ${p.dreams.length === 1 ? 'one dream' : `${p.dreams.length} dreams`} mapped into milestones.`,
       quests,
       training: { daysPerWeek: split.length, split },
       diet: {
