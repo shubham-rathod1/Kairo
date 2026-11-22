@@ -3,6 +3,7 @@ import { ScrollView, View } from 'react-native';
 import { AppText } from '@/components/app-text';
 import { LevelUp } from '@/components/level-up';
 import { QuestRow } from '@/components/quest-row';
+import { ReminderPrompt } from '@/components/reminder-prompt';
 import { Section, Surface } from '@/components/section';
 import { StatusCard } from '@/components/status-card';
 import { periodKey, streak, useGame } from '@/store/game';
@@ -27,6 +28,7 @@ export default function QuestsScreen() {
     <>
       <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ padding: space.lg, gap: space.xxl, paddingBottom: space.xxxl }}>
         <StatusCard name={profile?.name ?? ''} totalXp={totalXp} streak={streak(activeDays)} />
+        <ReminderPrompt />
 
         <Section
           title="Daily quests"

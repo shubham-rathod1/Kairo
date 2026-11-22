@@ -53,6 +53,12 @@
             "deploymentTarget": "16.4"
           }
         }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#7C5CFF"
+        }
       ]
     ],
     "experiments": {

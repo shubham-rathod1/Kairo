@@ -27,7 +27,8 @@ pnpm web                      # quick browser preview (layout check only)
 - `src/app/(auth)` welcome, sign up, sign in, forgot, reset (shown only when signed out, via `Stack.Protected`)
 - `src/app/onboarding` 6 steps (identity, money, body, diet, habits, dreams) + plan reveal (signed in, no plan yet)
 - `src/app/(tabs)` Quests, Train (+ log workout), Fuel (+ log meal, diet-aware food picks), Wealth (+ add transaction, monthly budget), Status (stats, tiers, account)
-- `src/app/account` change password, delete account
+- `src/app/account` reminders, change password, delete account
+- Reminders (`src/lib/reminders.ts`, expo-notifications, local only): morning quests, training days, meal check, streak saver, Sunday money review. Scheduled as one-off notifications for the next 7 days and rebuilt on every change, so anything already done is skipped (no streak nag once quests are cleared, no meal nudge once protein is hit, workout pings only on split days). Tapping one opens the matching tab.
 - Logging auto-completes the matching quest: a workout clears the training quest, any expense clears "Log every expense", reaching the protein target clears the protein quest.
 - `src/lib` progress (XP curve, tiers, stats), plan engine, db, api, kv
 - `src/theme` design tokens: Material 3 colour roles (dark is the signature look), 4-pt spacing, shape scale, type ramp (Roboto body, Chakra Petch for display numbers), motion

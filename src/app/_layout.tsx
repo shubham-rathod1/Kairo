@@ -7,6 +7,7 @@ import { useEffect } from 'react';
 import { useColorScheme } from 'react-native';
 
 import { stackOptions } from '@/components/stack-options';
+import { startReminders } from '@/lib/reminders';
 import { startSync, syncNow } from '@/lib/sync';
 import { useAuth } from '@/store/auth';
 import { useGame } from '@/store/game';
@@ -14,6 +15,7 @@ import { useTheme } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
 startSync();
+startReminders();
 
 const queryClient = new QueryClient();
 
@@ -53,6 +55,7 @@ export default function RootLayout() {
           <Stack.Protected guard={signedIn && hasPlan}>
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="account/password" options={{ ...stackOptions(c), headerShown: true, title: 'Change password', presentation: 'modal' }} />
+            <Stack.Screen name="account/reminders" options={{ ...stackOptions(c), headerShown: true, title: 'Reminders', presentation: 'modal' }} />
             <Stack.Screen name="account/delete" options={{ ...stackOptions(c), headerShown: true, title: 'Delete account', presentation: 'modal' }} />
           </Stack.Protected>
         </Stack>
