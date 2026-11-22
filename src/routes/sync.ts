@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { db } from '../db/client.js';
 import { records } from '../db/schema.js';
 
-const KINDS = ['habits', 'habit_logs', 'workouts', 'meals', 'transactions'] as const;
+const KINDS = ['workouts', 'meals', 'transactions', 'state'] as const;
 
 const SyncBody = z.object({
   /** Server cursor from the previous sync (0 on first sync). */
@@ -35,8 +35,9 @@ export const syncRoutes: FastifyPluginAsync = async (app) => {
     const userId = req.user.sub;
     const now = Date.now();
 
-    for (const c of changes) {
-      await db
+    await db.transaction(async (tx) => {
+      for (const c of changes) {
+        await tx
         .insert(records)
         .values({ userId, kind: c.kind, id: c.id, data: c.data, updatedAt: c.updatedAt, deleted: c.deleted, serverSeenAt: now })
         .onConflictDoUpdate({
@@ -44,7 +45,8 @@ export const syncRoutes: FastifyPluginAsync = async (app) => {
           set: { data: c.data, updatedAt: c.updatedAt, deleted: c.deleted, serverSeenAt: now },
           setWhere: sql`${records.updatedAt} < ${c.updatedAt}`,
         });
-    }
+      }
+    });
 
     const pulled = await db
       .select()
