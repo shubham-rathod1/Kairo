@@ -1,56 +1,29 @@
-# Welcome to your Expo app 👋
+# Kairo (Android app)
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Self-improvement app with a levelling twist: habits, training, diet, money and dreams turn into daily quests that earn XP, levels, stats and tiers (Ember → Iron → Steel → Storm → Apex → Mythic).
 
-## Get started
+Backend lives in the separate `../kairo-api` repo.
 
-1. Install dependencies
+## Stack (mirrors Zeni-app so both work on this Mac)
+- Expo SDK 56, React Native 0.85, React 19.2, TypeScript 6, expo-router (Material 3 native bottom tabs on Android)
+- Offline-first: `expo-sqlite` for logs (synced tables carry `updated_at / deleted / dirty`), MMKV for settings, SecureStore for the auth token
+- zustand + TanStack Query, zod, react-hook-form
+- Android: minSdk 26, target/compile 36, Kotlin 2.1.20 (`expo-build-properties`)
+- Builds: EAS cloud (`eas.json` profiles development / preview APK / production AAB). No local JDK or Android SDK needed.
 
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
+## Run
 ```bash
-npm run reset-project
+pnpm install
+cp .env.example .env.local   # point EXPO_PUBLIC_API_URL at kairo-api
+pnpm typecheck
+npx eas-cli@latest build --profile development --platform android   # once, installs the dev client on your phone
+pnpm start                    # then open the dev client
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+## Layout
+- `src/app/(tabs)` Quests, Train, Fuel, Wealth, Status
+- `src/app/onboarding.tsx` intake (profession, income, body, diet, habits, dreams)
+- `src/lib` db, api, storage, ranks (XP curve and tiers)
+- `src/constants/theme.ts` all colours (dark is the main look)
 
-### Other setup steps
-
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
-
-## Learn more
-
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+Subscriptions come later; keep paid features behind a single `entitlements` check when they arrive.
