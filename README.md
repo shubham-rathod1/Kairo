@@ -41,8 +41,7 @@ Schema change: edit `src/db/schema.ts`, then `pnpm db:generate` and commit the n
 `src/plans/types.ts` defines `PlanEngine`.
 - `TemplatePlanEngine`: free, rule-based, the default and the fallback.
 - `LlmPlanEngine` (`PLAN_ENGINE=llm` + `ANTHROPIC_API_KEY`): Claude (`AI_MODEL`, default `claude-haiku-5-5`) writes the words through structured output; rules keep every number (protein, saving %, budget, training days, XP clamped 5-30). It sees a trimmed profile only (first name, age band, income band, diet, habits, dreams). Every reply is checked for shape, diet violations (`src/plans/guardrails.ts`) and unsafe medical or money advice; any failure, timeout (`AI_TIMEOUT_MS`) or refusal returns the template plan with `source: "template:<reason>"`. `AI_DAILY_PLAN_CAP` AI attempts per user per 24 h.
-- `AI_PROVIDER=ollama` uses a local model through Ollama (`OLLAMA_URL`, `OLLAMA_MODEL`), free and offline, for testing.
-- Before switching it on: `pnpm compare:plans [count]` runs 30 varied profiles through both engines and writes `reports/plan-compare.md` (costs a few cents).
+- Before switching it on: `pnpm compare:plans` runs 30 varied profiles through both engines and writes `reports/plan-compare.md` (costs a few cents).
 
 ## Deploy
 `Dockerfile` builds a slim image that runs migrations then starts. Needs `DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGINS`, `RESEND_API_KEY`.
