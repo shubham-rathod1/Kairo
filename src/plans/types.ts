@@ -28,6 +28,8 @@ export interface Quest {
 }
 
 export interface Plan {
+  /** Which engine wrote this plan: 'template', 'llm', or 'template:<why the AI was not used>'. */
+  source?: string;
   summary: string;
   quests: Quest[];
   training: { daysPerWeek: number; split: string[] };

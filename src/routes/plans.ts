@@ -1,4 +1,4 @@
-import { desc, eq } from 'drizzle-orm';
+import { and, desc, eq, gte, like } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 
 import { db } from '../db/client.js';
@@ -23,10 +23,19 @@ export const planRoutes: FastifyPluginAsync = async (app) => {
       .values({ userId, data: profile })
       .onConflictDoUpdate({ target: profiles.userId, set: { data: profile, updatedAt: new Date() } });
 
-    const engine = getPlanEngine();
+    const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const recentAi = await db
+      .select({ id: plans.id })
+      .from(plans)
+      .where(and(eq(plans.userId, userId), gte(plans.createdAt, since), like(plans.engine, 'llm%')));
+
+    const engine = getPlanEngine({ aiPlansToday: recentAi.length, log: req.log });
     const plan = await engine.generate(profile);
-    const [row] = await db.insert(plans).values({ userId, engine: engine.name, data: plan }).returning();
-    return { id: row!.id, engine: engine.name, plan };
+    const source = plan.source ?? engine.name;
+    // Count every AI attempt (even rejected ones) toward the cap, since each one cost a model call.
+    const stored = engine.name === 'llm' && source !== 'llm' ? `llm:${source}` : source;
+    const [row] = await db.insert(plans).values({ userId, engine: stored, data: { ...plan, source } }).returning();
+    return { id: row!.id, engine: source, plan: { ...plan, source } };
   });
 
   app.get('/plans/latest', async (req) => {
