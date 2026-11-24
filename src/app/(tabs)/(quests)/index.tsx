@@ -1,15 +1,27 @@
-import { ScrollView, View } from 'react-native';
+import { router } from 'expo-router';
+import { Pressable, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
+import { Avatar } from '@/components/avatar';
+import { WeekStrip } from '@/components/bits';
 import { LevelUp } from '@/components/level-up';
+import { ProgressRing } from '@/components/progress-ring';
 import { QuestRow } from '@/components/quest-row';
 import { ReminderPrompt } from '@/components/reminder-prompt';
 import { Section, Surface } from '@/components/section';
 import { StatusCard } from '@/components/status-card';
+import { TabScreen } from '@/components/screen';
+import { levelFromXp, tierForLevel } from '@/lib/progress';
 import { periodKey, streak, useGame } from '@/store/game';
-import { space } from '@/theme';
+import { TIER_COLORS, space, useTheme } from '@/theme';
+
+function greeting() {
+  const h = new Date().getHours();
+  return h < 5 ? 'Up late' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+}
 
 export default function QuestsScreen() {
+  const c = useTheme();
   const profile = useGame((s) => s.profile);
   const quests = useGame((s) => s.quests);
   const done = useGame((s) => s.done);
@@ -23,44 +35,71 @@ export default function QuestsScreen() {
   const daily = quests.filter((q) => q.cadence === 'daily');
   const weekly = quests.filter((q) => q.cadence === 'weekly');
   const cleared = daily.filter((q) => isDone(q.id, periodKey(q))).length;
+  const xpToday = daily.filter((q) => isDone(q.id, periodKey(q))).reduce((n, q) => n + q.xp, 0);
+  const xpLeft = daily.reduce((n, q) => n + q.xp, 0) - xpToday;
+  const allClear = daily.length > 0 && cleared === daily.length;
+  const tier = tierForLevel(levelFromXp(totalXp).level);
+  const colors = TIER_COLORS[tier.id] ?? [c.accentStart, c.accentEnd];
+  const name = profile?.name ?? '';
+  const date = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' });
 
   return (
     <>
-      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ padding: space.lg, gap: space.xxl, paddingBottom: space.xxxl }}>
-        <StatusCard name={profile?.name ?? ''} totalXp={totalXp} streak={streak(activeDays)} />
+      <TabScreen
+        eyebrow={date}
+        title={`${greeting()}${name ? `, ${name.split(' ')[0]}` : ''}`}
+        glow={colors[0]}
+        accessory={
+          <Pressable accessibilityRole="button" accessibilityLabel="Open status" onPress={() => router.navigate('/status')} hitSlop={8}>
+            <Avatar name={name} colors={colors} />
+          </Pressable>
+        }>
+        <StatusCard name={name} totalXp={totalXp} streak={streak(activeDays)} />
+
+        <Surface>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
+            <ProgressRing progress={daily.length ? cleared / daily.length : 0} size={64} stroke={7} colors={[c.success, c.secondary]}>
+              <AppText variant="number" style={{ fontSize: 17 }}>
+                {cleared}/{daily.length}
+              </AppText>
+            </ProgressRing>
+            <View style={{ flex: 1, gap: space.xxs }}>
+              <AppText variant="title">{allClear ? 'Day cleared' : 'Today'}</AppText>
+              <AppText variant="bodySmall" color="onSurfaceVariant">
+                {allClear ? `+${xpToday} XP earned. Come back tomorrow to keep the streak.` : `+${xpToday} XP earned · ${xpLeft} XP still on the table`}
+              </AppText>
+            </View>
+          </View>
+          <View style={{ height: 1, backgroundColor: c.hairline, marginVertical: space.lg }} />
+          <WeekStrip activeDays={activeDays} colors={[c.tertiary, '#FF7A3D']} />
+        </Surface>
+
         <ReminderPrompt />
 
         <Section
           title="Daily quests"
           action={
-            <AppText variant="label" color={cleared === daily.length && daily.length ? 'success' : 'onSurfaceVariant'}>
-              {cleared}/{daily.length} cleared
+            <AppText variant="labelSmall" color={allClear ? 'success' : 'onSurfaceVariant'}>
+              {cleared} of {daily.length}
             </AppText>
           }>
-          <Surface padded={false}>
-            {daily.map((q, i) => (
-              <QuestRow key={q.id} quest={q} done={isDone(q.id, periodKey(q))} onToggle={() => toggle(q.id)} divider={i > 0} />
+          <View style={{ gap: space.sm }}>
+            {daily.map((q) => (
+              <QuestRow key={q.id} quest={q} done={isDone(q.id, periodKey(q))} onToggle={() => toggle(q.id)} />
             ))}
-          </Surface>
-          {cleared === daily.length && daily.length > 0 ? (
-            <View style={{ paddingHorizontal: space.xs }}>
-              <AppText variant="bodySmall" color="success">
-                All daily quests cleared. Come back tomorrow to keep the streak.
-              </AppText>
-            </View>
-          ) : null}
+          </View>
         </Section>
 
         {weekly.length ? (
-          <Section title="This week">
-            <Surface padded={false}>
-              {weekly.map((q, i) => (
-                <QuestRow key={q.id} quest={q} done={isDone(q.id, periodKey(q))} onToggle={() => toggle(q.id)} divider={i > 0} />
+          <Section title="Weekly quests">
+            <View style={{ gap: space.sm }}>
+              {weekly.map((q) => (
+                <QuestRow key={q.id} quest={q} done={isDone(q.id, periodKey(q))} onToggle={() => toggle(q.id)} />
               ))}
-            </Surface>
+            </View>
           </Section>
         ) : null}
-      </ScrollView>
+      </TabScreen>
       <LevelUp level={pendingLevelUp} onClose={clearLevelUp} />
     </>
   );

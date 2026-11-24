@@ -1,57 +1,67 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import { View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
-import { Icon } from '@/components/icon';
-import { XpBar } from '@/components/xp-bar';
+import { Pill } from '@/components/bits';
+import { ProgressRing } from '@/components/progress-ring';
+import { Surface } from '@/components/section';
 import { levelFromXp, nextTier, tierForLevel } from '@/lib/progress';
-import { radius, space, useTheme } from '@/theme';
+import { TIER_COLORS, alpha, space, useTheme } from '@/theme';
 
-/** Player summary: level, tier, XP to next level and streak. */
-export function StatusCard({ name, totalXp, streak }: { name: string; totalXp: number; streak: number }) {
+/** Hero: tier-coloured level ring with the level number, XP to next level and next tier. */
+export function StatusCard({ totalXp, streak }: { name: string; totalXp: number; streak: number }) {
   const c = useTheme();
   const { level, into, needed, progress } = levelFromXp(totalXp);
   const tier = tierForLevel(level);
   const next = nextTier(level);
+  const colors = TIER_COLORS[tier.id] ?? [c.accentStart, c.accentEnd];
 
   return (
-    <View style={{ backgroundColor: c.primaryContainer, borderRadius: radius.xl, borderCurve: 'continuous', padding: space.xl, gap: space.lg }}>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' }}>
-        <View style={{ gap: space.xs, flex: 1 }}>
-          <AppText variant="labelSmall" color="onPrimaryContainer" style={{ opacity: 0.8 }}>
-            {tier.name} tier
-          </AppText>
-          <AppText variant="title" color="onPrimaryContainer" numberOfLines={1}>
-            {name}
-          </AppText>
+    <Surface tint={alpha(colors[0], 0.16)} padded={false}>
+      <View style={{ padding: space.xl, gap: space.xl }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xl }}>
+          <View>
+            <View style={{ position: 'absolute', top: 18, left: 18, right: 18, bottom: 18, borderRadius: 999, overflow: 'hidden', opacity: 0.35 }}>
+              <LinearGradient colors={[alpha(colors[0], 0.6), 'transparent']} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 1 }} style={{ flex: 1 }} />
+            </View>
+            <ProgressRing progress={progress} size={132} stroke={11} colors={colors}>
+              <AppText variant="labelSmall" color="onSurfaceVariant">
+                Level
+              </AppText>
+              <AppText variant="hero" style={{ fontSize: 52, lineHeight: 56 }}>
+                {level}
+              </AppText>
+            </ProgressRing>
+          </View>
+          <View style={{ flex: 1, gap: space.md }}>
+            <Pill label={`${tier.name} tier`} color={colors[0]} icon="shield" />
+            <View style={{ gap: space.xxs }}>
+              <AppText variant="number">
+                {into.toLocaleString()}
+                <AppText variant="bodySmall" color="onSurfaceVariant">
+                  {' '}
+                  / {needed.toLocaleString()} XP
+                </AppText>
+              </AppText>
+              <AppText variant="bodySmall" color="onSurfaceVariant">
+                {(needed - into).toLocaleString()} XP to level {level + 1}
+              </AppText>
+            </View>
+            <Pill label={`${streak} day streak`} color={c.tertiary} icon="flame" />
+          </View>
         </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingHorizontal: space.md, height: 32, borderRadius: radius.full, backgroundColor: c.tertiaryContainer }}>
-          <Icon name="flame" size={18} color={c.onTertiaryContainer} />
-          <AppText variant="label" color="onTertiaryContainer">
-            {streak} day{streak === 1 ? '' : 's'}
-          </AppText>
-        </View>
-      </View>
-      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: space.sm }}>
-        <AppText variant="labelSmall" color="onPrimaryContainer">
-          LV
-        </AppText>
-        <AppText variant="displayLarge" color="onPrimaryContainer">
-          {level}
-        </AppText>
-      </View>
-      <View style={{ gap: space.sm }}>
-        <XpBar progress={progress} height={10} />
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-          <AppText variant="bodySmall" color="onPrimaryContainer">
-            {into} / {needed} XP
-          </AppText>
-          {next ? (
-            <AppText variant="bodySmall" color="onPrimaryContainer" style={{ opacity: 0.8 }}>
-              {next.name} at LV {next.minLevel}
+        {next ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingTop: space.md, borderTopWidth: 1, borderTopColor: c.hairline }}>
+            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: (TIER_COLORS[next.id] ?? colors)[0] }} />
+            <AppText variant="bodySmall" color="onSurfaceVariant" style={{ flex: 1 }}>
+              Next tier: <AppText variant="bodySmall" style={{ color: (TIER_COLORS[next.id] ?? colors)[0], fontWeight: '700' }}>{next.name}</AppText> at level {next.minLevel}
             </AppText>
-          ) : null}
-        </View>
+            <AppText variant="labelSmall" color="onSurfaceVariant">
+              {next.minLevel - level} LV
+            </AppText>
+          </View>
+        ) : null}
       </View>
-    </View>
+    </Surface>
   );
 }

@@ -7,9 +7,9 @@ export default function AppTabs() {
   const c = useTheme();
   return (
     <NativeTabs
-      backgroundColor={c.surfaceContainer}
-      indicatorColor={c.secondaryContainer}
-      iconColor={{ default: c.onSurfaceVariant, selected: c.onSecondaryContainer }}
+      backgroundColor={c.surfaceContainerLow}
+      indicatorColor={c.primaryContainer}
+      iconColor={{ default: c.onSurfaceVariant, selected: c.onPrimaryContainer }}
       labelStyle={{ default: { color: c.onSurfaceVariant }, selected: { color: c.onSurface } }}>
       <NativeTabs.Trigger name="(quests)">
         <NativeTabs.Trigger.Label>Quests</NativeTabs.Trigger.Label>

@@ -1,17 +1,21 @@
 import { router } from 'expo-router';
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
+import { IconTile, Row, RoundAction, StatTile } from '@/components/bits';
 import { Button } from '@/components/button';
 import { InfoRow } from '@/components/info-row';
 import { EmptyRow, LogRow } from '@/components/log-row';
+import { TabScreen } from '@/components/screen';
 import { Section, Surface } from '@/components/section';
 import { XpBar } from '@/components/xp-bar';
 import { dayLabel, money, monthKey } from '@/lib/format';
 import { dayKey } from '@/lib/progress';
 import { useGame } from '@/store/game';
 import { useLogs, visible } from '@/store/logs';
-import { space, useTheme } from '@/theme';
+import { STAT_COLORS, alpha, radius, space, useTheme } from '@/theme';
+
+const GOLD = STAT_COLORS.wealth;
 
 export default function WealthScreen() {
   const c = useTheme();
@@ -29,34 +33,83 @@ export default function WealthScreen() {
   const extraIncome = thisMonth.filter((t) => t.type === 'income').reduce((n, t) => n + t.amount, 0);
   const budget = Math.max(0, profile.monthlyIncome + extraIncome - plan.money.monthlySaveTarget);
   const left = budget - spent;
+  const over = left < 0;
+  const now = new Date();
+  const daysLeft = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate() + 1;
+  const monthName = now.toLocaleDateString(undefined, { month: 'long' });
+  const addTxn = () => router.push('/log-money');
 
   return (
-    <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ padding: space.lg, gap: space.xxl, paddingBottom: space.xxxl }}>
-      <Surface>
-        <View style={{ gap: space.lg }}>
-          <View style={{ gap: space.xs }}>
-            <AppText variant="labelSmall" color="onSurfaceVariant">
-              Left to spend this month
-            </AppText>
-            <AppText variant="displaySmall" style={{ color: left < 0 ? c.error : c.onSurface }}>
-              {fmt.format(left)}
+    <TabScreen eyebrow={`${monthName} · ${daysLeft} days left`} title="Wealth" glow={GOLD} accessory={<RoundAction icon="add" label="Add transaction" onPress={addTxn} colors={[GOLD, '#FF8A3D']} />}>
+      <Surface tint={alpha(over ? c.error : GOLD, 0.13)}>
+        <View style={{ gap: space.md }}>
+          <AppText variant="labelSmall" color="onSurfaceVariant">
+            Left to spend
+          </AppText>
+          <AppText variant="hero" numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 48, lineHeight: 54, color: over ? c.error : c.onSurface }}>
+            {fmt.format(left)}
+          </AppText>
+          <XpBar progress={budget ? spent / budget : 0} height={10} colors={over ? [c.error, c.error] : [GOLD, '#FF8A3D']} />
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            <AppText variant="bodySmall" color="onSurfaceVariant">
+              {fmt.format(spent)} spent
             </AppText>
             <AppText variant="bodySmall" color="onSurfaceVariant">
-              {fmt.format(spent)} spent of {fmt.format(budget)} · saving {fmt.format(plan.money.monthlySaveTarget)} ({plan.money.saveTargetPct}%)
+              of {fmt.format(budget)}
             </AppText>
           </View>
-          <XpBar progress={budget ? spent / budget : 0} color={left < 0 ? c.error : c.secondary} />
-          <Button label="Add transaction" icon="add" onPress={() => router.push('/log-money')} />
+          <View style={{ marginTop: space.xs }}>
+            <Button label="Add transaction" icon="forward" fullWidth onPress={addTxn} colors={[GOLD, '#FF8A3D']} />
+          </View>
         </View>
       </Surface>
 
+      <Row>
+        <StatTile label="Saving" value={fmt.format(plan.money.monthlySaveTarget)} hint={`${plan.money.saveTargetPct}% of income, every month`} icon="savings" color={c.success} />
+        <StatTile label="Per day" value={fmt.format(Math.max(0, left) / Math.max(1, daysLeft))} hint="Safe to spend daily" icon="wallet" color={c.secondary} />
+      </Row>
+
+      <Section title="Dreams">
+        <View style={{ gap: space.sm }}>
+          {plan.dreams.map((d) => (
+            <Surface key={d.dream} tint={alpha(c.primary, 0.08)}>
+              <View style={{ gap: space.md }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+                  <IconTile icon="flag" color={c.primary} size={38} />
+                  <AppText variant="title" style={{ flex: 1 }}>
+                    {d.dream}
+                  </AppText>
+                </View>
+                <View style={{ gap: space.sm, paddingLeft: space.xs }}>
+                  {d.milestones.map((m, i) => (
+                    <View key={m} style={{ flexDirection: 'row', gap: space.md, alignItems: 'flex-start' }}>
+                      <View style={{ alignItems: 'center', width: 28 }}>
+                        <View style={{ width: 22, height: 22, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', backgroundColor: alpha(c.primary, 0.16), borderWidth: 1, borderColor: alpha(c.primary, 0.35) }}>
+                          <AppText variant="labelSmall" style={{ color: c.primary, letterSpacing: 0, fontSize: 10.5 }}>
+                            {i + 1}
+                          </AppText>
+                        </View>
+                      </View>
+                      <AppText variant="bodySmall" color="onSurfaceVariant" style={{ flex: 1, paddingTop: 2 }}>
+                        {m}
+                      </AppText>
+                    </View>
+                  ))}
+                </View>
+              </View>
+            </Surface>
+          ))}
+        </View>
+      </Section>
+
       <Section title="Recent">
         <Surface padded={false}>
-          {txns.length === 0 ? <EmptyRow text="Log every expense for a week and you'll see exactly where your money goes." /> : null}
+          {txns.length === 0 ? <EmptyRow icon="wallet" text="Log every expense for a week and you'll see exactly where your money goes." /> : null}
           {txns.slice(0, 30).map((t, i) => (
             <LogRow
               key={t.id}
               icon={t.type === 'income' ? 'income' : 'expense'}
+              tint={t.type === 'income' ? c.success : GOLD}
               title={t.note || t.category}
               body={`${t.category} · ${dayLabel(t.day)}`}
               value={`${t.type === 'income' ? '+' : '−'}${fmt.format(t.amount)}`}
@@ -71,18 +124,10 @@ export default function WealthScreen() {
       <Section title="Money moves">
         <Surface padded={false}>
           {plan.money.steps.map((s, i) => (
-            <InfoRow key={s} icon={i === 0 ? 'savings' : 'wealth'} title={s} divider={i > 0} />
+            <InfoRow key={s} icon={i === 0 ? 'savings' : 'wealth'} tint={GOLD} title={s} divider={i > 0} />
           ))}
         </Surface>
       </Section>
-
-      <Section title="Dreams">
-        <Surface padded={false}>
-          {plan.dreams.map((d, i) => (
-            <InfoRow key={d.dream} icon="flag" title={d.dream} body={d.milestones.join(' → ')} divider={i > 0} />
-          ))}
-        </Surface>
-      </Section>
-    </ScrollView>
+    </TabScreen>
   );
 }

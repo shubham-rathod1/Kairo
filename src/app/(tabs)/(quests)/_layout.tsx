@@ -7,7 +7,7 @@ export default function Layout() {
   const c = useTheme();
   return (
     <Stack screenOptions={stackOptions(c)}>
-      <Stack.Screen name="index" options={{ title: 'Quests' }} />
+      <Stack.Screen name="index" options={{ title: 'Quests', headerShown: false }} />
     </Stack>
   );
 }

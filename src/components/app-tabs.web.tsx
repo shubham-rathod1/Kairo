@@ -20,7 +20,7 @@ export default function AppTabs() {
   return (
     <Tabs style={{ flex: 1 }}>
       <TabSlot style={{ flex: 1 }} />
-      <TabList style={{ flexDirection: 'row', backgroundColor: c.surfaceContainer, paddingVertical: space.md }}>
+      <TabList style={{ flexDirection: 'row', backgroundColor: c.surfaceContainerLow, paddingVertical: space.md, borderTopWidth: 1, borderTopColor: c.hairline }}>
         {TABS.map((t) => (
           <TabTrigger key={t.name} name={t.name} href={t.href} asChild>
             <TabButton label={t.label} icon={t.icon} />
@@ -35,8 +35,8 @@ function TabButton({ isFocused, label, icon, ...props }: TabTriggerSlotProps & {
   const c = useTheme();
   return (
     <Pressable {...props} style={{ flex: 1, alignItems: 'center', gap: space.xs }}>
-      <View style={{ width: 64, height: 32, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', backgroundColor: isFocused ? c.secondaryContainer : 'transparent' }}>
-        <Icon name={icon} color={isFocused ? c.onSecondaryContainer : c.onSurfaceVariant} />
+      <View style={{ width: 64, height: 32, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', backgroundColor: isFocused ? c.primaryContainer : 'transparent' }}>
+        <Icon name={icon} color={isFocused ? c.onPrimaryContainer : c.onSurfaceVariant} />
       </View>
       <AppText variant="label" style={{ fontSize: 12 }} color={isFocused ? 'onSurface' : 'onSurfaceVariant'}>
         {label}

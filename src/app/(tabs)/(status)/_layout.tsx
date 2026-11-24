@@ -7,7 +7,7 @@ export default function Layout() {
   const c = useTheme();
   return (
     <Stack screenOptions={stackOptions(c)}>
-      <Stack.Screen name="status" options={{ title: 'Status' }} />
+      <Stack.Screen name="status" options={{ title: 'Status', headerShown: false }} />
     </Stack>
   );
 }

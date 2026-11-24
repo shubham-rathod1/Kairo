@@ -1,10 +1,10 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
-import { XpBar } from '@/components/xp-bar';
 import { space, useTheme } from '@/theme';
 
 export const STEP_COUNT = 6;
@@ -31,8 +31,14 @@ export function StepScreen({ step, title, body, children, cta = 'Continue', canC
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingHorizontal: space.xl, paddingTop: space.sm, paddingBottom: space.xxl, gap: space.xxl }}>
         <View style={{ gap: space.md }}>
-          <XpBar progress={step / STEP_COUNT} height={4} color={c.primary} />
-          <AppText variant="labelSmall" color="primary">
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            {Array.from({ length: STEP_COUNT }, (_, i) => (
+              <View key={i} style={{ flex: 1, height: 4, borderRadius: 2, overflow: 'hidden', backgroundColor: c.surfaceContainerHighest }}>
+                {i < step ? <LinearGradient colors={[c.accentStart, c.accentEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1 }} /> : null}
+              </View>
+            ))}
+          </View>
+          <AppText variant="labelSmall" color="primary" style={{ marginTop: space.sm }}>
             Step {step} of {STEP_COUNT}
           </AppText>
           <AppText variant="headline">{title}</AppText>

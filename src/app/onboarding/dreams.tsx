@@ -23,7 +23,7 @@ export default function Dreams() {
 
   const filled = dreams.map((d) => d.trim()).filter(Boolean);
   const setAt = (i: number, v: string) => setDreams((d) => d.map((x, j) => (j === i ? v : x)));
-  const useIdea = (idea: string) => {
+  const applyIdea = (idea: string) => {
     const slot = dreams.findIndex((d) => !d.trim());
     if (slot >= 0 && !filled.includes(idea)) setAt(slot, idea);
   };
@@ -54,7 +54,7 @@ export default function Dreams() {
       </AppText>
       <ChipGroup>
         {IDEAS.map((idea) => (
-          <Chip key={idea} label={idea} selected={filled.includes(idea)} onPress={() => useIdea(idea)} />
+          <Chip key={idea} label={idea} selected={filled.includes(idea)} onPress={() => applyIdea(idea)} />
         ))}
       </ChipGroup>
       {error ? (

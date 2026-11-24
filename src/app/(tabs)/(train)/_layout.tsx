@@ -7,7 +7,7 @@ export default function Layout() {
   const c = useTheme();
   return (
     <Stack screenOptions={stackOptions(c)}>
-      <Stack.Screen name="train" options={{ title: 'Train' }} />
+      <Stack.Screen name="train" options={{ title: 'Train', headerShown: false }} />
       <Stack.Screen name="log-workout" options={{ title: 'Log workout', presentation: 'modal' }} />
     </Stack>
   );

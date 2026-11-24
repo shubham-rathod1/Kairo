@@ -1,17 +1,23 @@
 import { router } from 'expo-router';
 import { ScrollView, View } from 'react-native';
 
+import { AppText } from '@/components/app-text';
+import { IconTile, Pill, Row, RoundAction, StatTile } from '@/components/bits';
 import { Button } from '@/components/button';
-import { BigNumber, InfoRow } from '@/components/info-row';
 import { EmptyRow, LogRow } from '@/components/log-row';
+import { ProgressRing } from '@/components/progress-ring';
+import { TabScreen } from '@/components/screen';
 import { Section, Surface } from '@/components/section';
 import { dayLabel } from '@/lib/format';
 import { weekKey } from '@/lib/progress';
 import { useGame } from '@/store/game';
 import { useLogs, visible } from '@/store/logs';
-import { space } from '@/theme';
+import { STAT_COLORS, alpha, radius, space, useTheme } from '@/theme';
+
+const RED = STAT_COLORS.strength;
 
 export default function TrainScreen() {
+  const c = useTheme();
   const plan = useGame((s) => s.plan);
   const level = useGame((s) => s.profile?.trainingLevel);
   const table = useLogs((s) => s.workouts);
@@ -19,28 +25,97 @@ export default function TrainScreen() {
   if (!plan) return null;
 
   const workouts = visible(table);
-  const thisWeek = workouts.filter((w) => weekKey(new Date(w.at)) === weekKey()).length;
-  const nextDay = plan.training.split[thisWeek % plan.training.split.length];
+  const week = workouts.filter((w) => weekKey(new Date(w.at)) === weekKey());
+  const thisWeek = week.length;
+  const target = plan.training.daysPerWeek;
+  const split = plan.training.split;
+  const nextIndex = thisWeek % split.length;
+  const volumeOf = (w: (typeof workouts)[number]) => w.exercises.reduce((n, e) => n + e.sets * e.reps * e.weightKg, 0);
+  const weekVolume = week.reduce((n, w) => n + volumeOf(w), 0);
+  const weekSets = week.reduce((n, w) => n + w.exercises.reduce((m, e) => m + e.sets, 0), 0);
+  const logWorkout = () => router.push('/log-workout');
 
   return (
-    <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ padding: space.lg, gap: space.xxl, paddingBottom: space.xxxl }}>
-      <Surface>
-        <View style={{ gap: space.lg }}>
-          <BigNumber label="This week" value={`${thisWeek} / ${plan.training.daysPerWeek}`} hint={`Next up: ${nextDay} · ${level ?? 'your'} level`} />
-          <Button label="Log workout" icon="add" onPress={() => router.push('/log-workout')} />
+    <TabScreen eyebrow={`${level ?? 'Your'} level · ${target} days a week`} title="Train" glow={RED} accessory={<RoundAction icon="add" label="Log workout" onPress={logWorkout} colors={[RED, '#FFB347']} />}>
+      <Surface tint={alpha(RED, 0.14)}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xl }}>
+          <ProgressRing progress={target ? thisWeek / target : 0} size={112} stroke={10} colors={[RED, '#FFB347']}>
+            <AppText variant="displaySmall">
+              {thisWeek}
+              <AppText variant="title" color="onSurfaceVariant">
+                /{target}
+              </AppText>
+            </AppText>
+            <AppText variant="labelSmall" color="onSurfaceVariant" style={{ fontSize: 9.5 }}>
+              This week
+            </AppText>
+          </ProgressRing>
+          <View style={{ flex: 1, gap: space.sm }}>
+            <AppText variant="labelSmall" color="onSurfaceVariant">
+              Next up
+            </AppText>
+            <AppText variant="headline" numberOfLines={2}>
+              {split[nextIndex]}
+            </AppText>
+            <Pill label={`Day ${nextIndex + 1} of ${split.length}`} color={RED} icon="train" />
+          </View>
+        </View>
+        <View style={{ marginTop: space.lg }}>
+          <Button label="Start logging" icon="forward" fullWidth onPress={logWorkout} colors={[RED, '#FFB347']} />
         </View>
       </Surface>
 
+      <Row>
+        <StatTile label="Volume" value={weekVolume >= 1000 ? `${(weekVolume / 1000).toFixed(1)}k` : `${Math.round(weekVolume)}`} unit="kg" hint="Lifted this week" icon="trophy" color={c.tertiary} />
+        <StatTile label="Sets" value={`${weekSets}`} hint={`${workouts.length} sessions all time`} icon="bolt" color={c.secondary} />
+      </Row>
+
+      <Section title="Your split">
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm, paddingHorizontal: space.xxs }} style={{ marginHorizontal: -space.lg }}>
+          <View style={{ width: space.lg - space.xxs }} />
+          {split.map((day, i) => {
+            const next = i === nextIndex;
+            return (
+              <View
+                key={`${day}-${i}`}
+                style={{
+                  width: 132,
+                  padding: space.md,
+                  gap: space.md,
+                  borderRadius: radius.lg,
+                  borderCurve: 'continuous',
+                  borderWidth: 1,
+                  borderColor: next ? alpha(RED, 0.6) : c.hairline,
+                  backgroundColor: next ? alpha(RED, 0.12) : c.surfaceContainer,
+                }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <AppText variant="labelSmall" style={{ color: next ? RED : c.onSurfaceVariant }}>
+                    Day {i + 1}
+                  </AppText>
+                  {next ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: RED }} /> : null}
+                </View>
+                <IconTile icon={day.toLowerCase().includes('walk') || day.toLowerCase().includes('cardio') ? 'run' : 'train'} color={next ? RED : c.onSurfaceVariant} size={36} />
+                <AppText variant="titleSmall" numberOfLines={2}>
+                  {day}
+                </AppText>
+              </View>
+            );
+          })}
+          <View style={{ width: space.lg - space.xxs }} />
+        </ScrollView>
+      </Section>
+
       <Section title="Recent workouts">
         <Surface padded={false}>
-          {workouts.length === 0 ? <EmptyRow text="No workouts yet. Log your first one to earn Strength XP." /> : null}
+          {workouts.length === 0 ? <EmptyRow icon="train" text="No workouts yet. Log your first one to earn Strength XP." /> : null}
           {workouts.slice(0, 20).map((w, i) => {
             const sets = w.exercises.reduce((n, e) => n + e.sets, 0);
-            const volume = w.exercises.reduce((n, e) => n + e.sets * e.reps * e.weightKg, 0);
+            const volume = volumeOf(w);
             return (
               <LogRow
                 key={w.id}
                 icon="train"
+                tint={RED}
                 title={w.title}
                 body={`${dayLabel(w.day)} · ${w.exercises.length} exercises · ${sets} sets`}
                 value={volume ? `${Math.round(volume).toLocaleString()} kg` : undefined}
@@ -51,14 +126,6 @@ export default function TrainScreen() {
           })}
         </Surface>
       </Section>
-
-      <Section title="Your split">
-        <Surface padded={false}>
-          {plan.training.split.map((day, i) => (
-            <InfoRow key={`${day}-${i}`} icon={day.toLowerCase().includes('walk') ? 'run' : 'train'} title={`Day ${i + 1}`} body={day} divider={i > 0} />
-          ))}
-        </Surface>
-      </Section>
-    </ScrollView>
+    </TabScreen>
   );
 }
