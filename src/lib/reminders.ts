@@ -1,6 +1,6 @@
-import * as Notifications from 'expo-notifications';
 import { AppState } from 'react-native';
 
+import { getNotifications } from '@/lib/notifications';
 import { dayKey, levelFromXp } from '@/lib/progress';
 import { useAuth } from '@/store/auth';
 import { periodKey, streak, useGame } from '@/store/game';
@@ -87,7 +87,8 @@ export function planReminders(now = new Date()): Planned[] {
 let configured = false;
 
 async function configure() {
-  if (configured) return;
+  const Notifications = getNotifications();
+  if (configured || !Notifications) return;
   configured = true;
   Notifications.setNotificationHandler({
     handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
@@ -104,7 +105,8 @@ async function configure() {
 
 /** Ask for notification permission. Returns whether we may post notifications. */
 export async function requestReminderPermission(): Promise<boolean> {
-  if (process.env.EXPO_OS === 'web') return false;
+  const Notifications = getNotifications();
+  if (!Notifications) return false;
   await configure();
   const current = await Notifications.getPermissionsAsync();
   if (current.granted) return true;
@@ -116,7 +118,8 @@ let running: Promise<void> | null = null;
 
 /** Replace every scheduled reminder with a fresh week built from current progress. */
 export function rescheduleReminders(): Promise<void> {
-  if (process.env.EXPO_OS === 'web') return Promise.resolve();
+  const Notifications = getNotifications();
+  if (!Notifications) return Promise.resolve();
   running ??= (async () => {
     try {
       await configure();
@@ -143,7 +146,7 @@ let started = false;
 
 /** Keep reminders current: on launch, on foreground, and shortly after progress or settings change. */
 export function startReminders() {
-  if (started || process.env.EXPO_OS === 'web') return;
+  if (started || !getNotifications()) return;
   started = true;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const soon = () => {

@@ -1,16 +1,23 @@
-import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
 import { useEffect } from 'react';
+
+import { getNotifications } from '@/lib/notifications';
 
 const ROUTES = ['/', '/train', '/fuel', '/wealth'] as const;
 
 /** Opens the screen a tapped reminder points at. */
 export function NotificationRouter() {
-  const response = Notifications.useLastNotificationResponse();
   useEffect(() => {
-    const url = response?.notification.request.content.data?.url;
-    const target = ROUTES.find((r) => r === url);
-    if (target) router.navigate(target);
-  }, [response]);
+    const Notifications = getNotifications();
+    if (!Notifications) return;
+    const open = (url: unknown) => {
+      const target = ROUTES.find((r) => r === url);
+      if (target) router.navigate(target);
+    };
+    const last = Notifications.getLastNotificationResponse();
+    if (last) open(last.notification.request.content.data?.url);
+    const sub = Notifications.addNotificationResponseReceivedListener((r) => open(r.notification.request.content.data?.url));
+    return () => sub.remove();
+  }, []);
   return null;
 }
