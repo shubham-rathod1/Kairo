@@ -30,7 +30,7 @@ chmod 600 .env
 ## 4. Start / update
 
 ```bash
-docker compose -f docker-compose.prod.yml up -d --build
+docker compose -f docker-compose.prod.yml --profile caddy up -d --build
 curl https://$API_DOMAIN/health   # {"ok":true}
 ```
 

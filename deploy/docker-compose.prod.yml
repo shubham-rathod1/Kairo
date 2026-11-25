@@ -1,5 +1,6 @@
 # Production stack for one small VPS: Caddy (HTTPS) -> API -> Postgres.
 # Run from this folder:  docker compose -f docker-compose.prod.yml --env-file .env up -d --build
+name: kairo
 services:
   db:
     image: postgres:17-alpine
@@ -29,8 +30,13 @@ services:
       PORT: 4000
       DATABASE_URL: postgres://kairo:${POSTGRES_PASSWORD}@db:5432/kairo
     # Migrations run on every start (Dockerfile CMD), then the server starts.
+    # Loopback only: for a server that already has nginx in front (see README "Behind an existing nginx").
+    ports:
+      - "127.0.0.1:${API_HOST_PORT:-4010}:4000"
 
+  # Only on a fresh server with ports 80/443 free:  --profile caddy
   caddy:
+    profiles: ["caddy"]
     image: caddy:2-alpine
     restart: unless-stopped
     depends_on: [api]
