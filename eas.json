@@ -14,7 +14,7 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://173-212-201-56.sslip.io"
+        "EXPO_PUBLIC_API_URL": "https://173.212.201.56:8443"
       }
     },
     "production": {
@@ -23,7 +23,7 @@
         "buildType": "app-bundle"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://173-212-201-56.sslip.io"
+        "EXPO_PUBLIC_API_URL": "https://173.212.201.56:8443"
       }
     }
   },

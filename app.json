@@ -59,7 +59,8 @@
         {
           "color": "#7C5CFF"
         }
-      ]
+      ],
+      "./plugins/with-kairo-ca"
     ],
     "experiments": {
       "typedRoutes": true,
