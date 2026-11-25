@@ -51,6 +51,19 @@ services:
       - caddy-data:/data
       - caddy-config:/config
 
+  # IP:port HTTPS with Kairo's own certificate:  --profile ip
+  edge:
+    profiles: ["ip"]
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [api]
+    ports:
+      - "8443:8443"
+    volumes:
+      - ./Caddyfile.ip:/etc/caddy/Caddyfile:ro
+      - ./certs/server-chain.crt:/certs/server-chain.crt:ro
+      - ./certs/server.key:/certs/server.key:ro
+
 volumes:
   db-data:
   caddy-data:

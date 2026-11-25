@@ -1,0 +1,9 @@
+# HTTPS on the bare IP with Kairo's own CA (the app trusts that CA). Port 8443, no domain needed.
+{
+	auto_https off
+}
+:8443 {
+	tls /certs/server-chain.crt /certs/server.key
+	encode zstd gzip
+	reverse_proxy api:4000
+}
