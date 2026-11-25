@@ -11,6 +11,7 @@ import { startReminders } from '@/lib/reminders';
 import { startSync, syncNow } from '@/lib/sync';
 import { useAuth } from '@/store/auth';
 import { useGame } from '@/store/game';
+import { useJournal } from '@/store/journal';
 import { useTheme } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
@@ -30,7 +31,8 @@ export default function RootLayout() {
     useAuth
       .getState()
       .bootstrap()
-      .then(() => syncNow());
+      .then(() => syncNow())
+      .then(() => useJournal.getState().refresh());
   }, []);
 
   const ready = (fontsLoaded || fontError) && status !== 'loading';
@@ -57,6 +59,9 @@ export default function RootLayout() {
             <Stack.Screen name="account/password" options={{ ...stackOptions(c), headerShown: true, title: 'Change password', presentation: 'modal' }} />
             <Stack.Screen name="account/reminders" options={{ ...stackOptions(c), headerShown: true, title: 'Reminders', presentation: 'modal' }} />
             <Stack.Screen name="account/delete" options={{ ...stackOptions(c), headerShown: true, title: 'Delete account', presentation: 'modal' }} />
+            <Stack.Screen name="journal/new" options={{ ...stackOptions(c), headerShown: true, title: 'Daily log', presentation: 'modal' }} />
+            <Stack.Screen name="journal/[id]" options={{ ...stackOptions(c), headerShown: true, title: 'Journal' }} />
+            <Stack.Screen name="journal/index" options={{ ...stackOptions(c), headerShown: true, title: 'Journal' }} />
           </Stack.Protected>
         </Stack>
       </ThemeProvider>

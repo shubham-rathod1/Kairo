@@ -60,6 +60,13 @@
           "color": "#7C5CFF"
         }
       ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Kairo uses the microphone when you tap the mic to talk about your day.",
+          "speechRecognitionPermission": "Kairo turns what you say into text for your daily log."
+        }
+      ],
       "./plugins/with-kairo-ca"
     ],
     "experiments": {

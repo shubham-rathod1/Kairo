@@ -4,6 +4,7 @@ import { Pressable, View } from 'react-native';
 import { AppText } from '@/components/app-text';
 import { Avatar } from '@/components/avatar';
 import { WeekStrip } from '@/components/bits';
+import { JournalCard } from '@/components/journal-card';
 import { LevelUp } from '@/components/level-up';
 import { ProgressRing } from '@/components/progress-ring';
 import { QuestRow } from '@/components/quest-row';
@@ -75,6 +76,8 @@ export default function QuestsScreen() {
         </Surface>
 
         <ReminderPrompt />
+
+        <JournalCard />
 
         <Section
           title="Daily quests"

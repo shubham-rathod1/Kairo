@@ -20,6 +20,8 @@ export type Progress = {
   done: Record<string, string[]>;
   /** days on which at least one quest was completed */
   activeDays: string[];
+  /** Quests the user added on top of the plan (journal ideas, the journal quest itself). Kept across plan redos. */
+  extraQuests: ActiveQuest[];
 };
 
 type GameState = Progress & {
@@ -40,6 +42,9 @@ type GameState = Progress & {
   /** Go back through onboarding to build a new plan. XP and history are kept. */
   redoPlan: () => void;
   toggleQuest: (id: string) => void;
+  /** Add a quest on top of the plan. Returns false when it is already there. */
+  addQuest: (quest: Quest, id?: string) => boolean;
+  removeQuest: (id: string) => void;
   /** Complete the first open quest matching `match` (used when a log proves the quest was done). */
   autoComplete: (match: (q: ActiveQuest) => boolean) => void;
   clearLevelUp: () => void;
@@ -49,11 +54,17 @@ type GameState = Progress & {
 };
 
 const emptyStats: Record<Stat, number> = { strength: 0, discipline: 0, vitality: 0, wealth: 0, intellect: 0, charisma: 0 };
-const emptyProgress: Progress = { totalXp: 0, statXp: emptyStats, done: {}, activeDays: [] };
+const emptyProgress: Progress = { totalXp: 0, statXp: emptyStats, done: {}, activeDays: [], extraQuests: [] };
+
+/** Most quests a user can add on top of the plan, so the list stays short. */
+export const MAX_EXTRA_QUESTS = 6;
 
 export const periodKey = (q: Quest) => (q.cadence === 'weekly' ? weekKey() : dayKey());
 
-const toQuests = (plan: Plan): ActiveQuest[] => plan.quests.map((q, i) => ({ ...q, id: `q${i}` }));
+const toQuests = (plan: Plan | null, extra: ActiveQuest[] = []): ActiveQuest[] => [
+  ...(plan?.quests ?? []).map((q, i) => ({ ...q, id: `q${i}` })),
+  ...extra,
+];
 
 export const useGame = create<GameState>()(
   persist(
@@ -88,7 +99,7 @@ export const useGame = create<GameState>()(
         return { ok: true };
       },
 
-      setPlan: (profile, plan, introSeen = true) => set({ profile, plan, quests: toQuests(plan), draft: profile, introSeen }),
+      setPlan: (profile, plan, introSeen = true) => set({ profile, plan, quests: toQuests(plan, get().extraQuests), draft: profile, introSeen }),
 
       finishIntro: () => set({ introSeen: true }),
 
@@ -118,6 +129,27 @@ export const useGame = create<GameState>()(
         });
       },
 
+      addQuest: (quest, id) => {
+        const s = get();
+        const extra = s.extraQuests ?? [];
+        const title = quest.title.trim().toLowerCase();
+        if (s.quests.some((q) => q.id === id || q.title.trim().toLowerCase() === title)) return false;
+        // Keep the list short: the journal quest stays, the oldest added idea makes room.
+        let kept = [...extra, { ...quest, id: id ?? `x${Date.now().toString(36)}` }];
+        while (kept.length > MAX_EXTRA_QUESTS) {
+          const drop = kept.findIndex((q) => q.id !== 'journal');
+          kept = kept.filter((_, i) => i !== drop);
+        }
+        set({ extraQuests: kept, quests: toQuests(s.plan, kept), progressUpdatedAt: Date.now(), progressDirty: true });
+        return true;
+      },
+
+      removeQuest: (id) => {
+        const s = get();
+        const kept = (s.extraQuests ?? []).filter((q) => q.id !== id);
+        set({ extraQuests: kept, quests: toQuests(s.plan, kept), progressUpdatedAt: Date.now(), progressDirty: true });
+      },
+
       autoComplete: (match) => {
         const s = get();
         const q = s.quests.find((x) => match(x) && !(s.done[periodKey(x)] ?? []).includes(x.id));
@@ -128,7 +160,8 @@ export const useGame = create<GameState>()(
 
       applyRemoteProgress: (p, updatedAt) => {
         if (get().progressUpdatedAt > updatedAt) return;
-        set({ ...emptyProgress, ...p, progressUpdatedAt: updatedAt, progressDirty: false });
+        const extraQuests = p.extraQuests ?? [];
+        set({ ...emptyProgress, ...p, extraQuests, quests: toQuests(get().plan, extraQuests), progressUpdatedAt: updatedAt, progressDirty: false });
       },
 
       markProgressClean: (updatedAt) => {
@@ -143,7 +176,7 @@ export const useGame = create<GameState>()(
 );
 
 export function progressOf(s: Progress): Progress {
-  return { totalXp: s.totalXp, statXp: s.statXp, done: s.done, activeDays: s.activeDays };
+  return { totalXp: s.totalXp, statXp: s.statXp, done: s.done, activeDays: s.activeDays, extraQuests: s.extraQuests ?? [] };
 }
 
 /** Consecutive days (ending today or yesterday) with at least one completed quest. */
