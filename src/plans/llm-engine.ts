@@ -46,7 +46,7 @@ export type AiInput = {
 
 /** Anything that can turn an AiInput into a draft. The real one calls Claude; tests use a fake. */
 export interface PlanModel {
-  draft(input: AiInput): Promise<AiDraft | null>;
+  draft(input: AiInput, userId?: string): Promise<AiDraft | null>;
 }
 
 export function toAiInput(p: Profile, base: Plan): AiInput {
@@ -85,7 +85,7 @@ export class LlmPlanEngine implements PlanEngine {
     private log?: Logger,
   ) {}
 
-  async generate(profile: Profile): Promise<Plan> {
+  async generate(profile: Profile, ctx?: { userId?: string }): Promise<Plan> {
     const base = await this.template.generate(profile);
     const fallback = (why: string): Plan => {
       this.log?.warn({ why }, 'AI plan rejected, using template');
@@ -94,7 +94,7 @@ export class LlmPlanEngine implements PlanEngine {
 
     let draft: AiDraft | null;
     try {
-      draft = await this.model.draft(toAiInput(profile, base));
+      draft = await this.model.draft(toAiInput(profile, base), ctx?.userId);
     } catch (e) {
       return fallback(e instanceof Error && /timeout/i.test(e.message) ? 'timeout' : 'error');
     }

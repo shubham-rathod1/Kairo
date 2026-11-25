@@ -44,5 +44,5 @@ export interface Plan {
  */
 export interface PlanEngine {
   readonly name: string;
-  generate(profile: Profile): Promise<Plan>;
+  generate(profile: Profile, ctx?: { userId?: string }): Promise<Plan>;
 }

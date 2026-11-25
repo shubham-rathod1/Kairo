@@ -6,6 +6,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 
 import { config } from '../src/config.js';
+import { pool } from '../src/db/client.js';
 import { ClaudePlanModel } from '../src/plans/claude-model.js';
 import { LlmPlanEngine } from '../src/plans/llm-engine.js';
 import { TemplatePlanEngine } from '../src/plans/template-engine.js';
@@ -36,7 +37,7 @@ const profiles: Profile[] = Array.from({ length: 30 }, (_, i) =>
   }),
 );
 
-const ai = new LlmPlanEngine(new ClaudePlanModel(config.ANTHROPIC_API_KEY, config.AI_MODEL, config.AI_TIMEOUT_MS), {
+const ai = new LlmPlanEngine(new ClaudePlanModel(), {
   warn: (o, m) => console.warn(m, o),
 });
 const template = new TemplatePlanEngine();
@@ -72,3 +73,5 @@ const header = `Accepted ${accepted}/30. Fallbacks: ${JSON.stringify(reasons)}. 
 mkdirSync('reports', { recursive: true });
 writeFileSync('reports/plan-compare.md', out.replace('\n\n', `\n\n${header}`));
 console.log(header);
+// The usage ledger keeps a DB pool open; close it so the script exits.
+await pool.end();

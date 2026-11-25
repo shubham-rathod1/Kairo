@@ -1,4 +1,4 @@
-import { bigint, boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { bigint, boolean, date, index, integer, jsonb, pgTable, primaryKey, smallint, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 const ts = (name: string) => timestamp(name, { withTimezone: true });
 
@@ -78,4 +78,49 @@ export const records = pgTable(
     serverSeenAt: bigint('server_seen_at', { mode: 'number' }).notNull(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.kind, t.id] }), index('records_cursor_idx').on(t.userId, t.serverSeenAt)],
+);
+
+/**
+ * One row per model call (or per call the guardrails skipped). Drives per-user quotas,
+ * the monthly spend cap and the cost report. Cost is in micro-dollars.
+ */
+export const aiUsage = pgTable(
+  'ai_usage',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+    /** plan | journal | coach | refresh */
+    job: text('job').notNull(),
+    model: text('model').notNull(),
+    inputTokens: integer('input_tokens').notNull().default(0),
+    cachedTokens: integer('cached_tokens').notNull().default(0),
+    outputTokens: integer('output_tokens').notNull().default(0),
+    costMicros: integer('cost_micros').notNull().default(0),
+    /** ok | fallback:<reason> */
+    outcome: text('outcome').notNull(),
+    createdAt: ts('created_at').notNull().defaultNow(),
+  },
+  (t) => [index('ai_usage_user_job_idx').on(t.userId, t.job, t.createdAt), index('ai_usage_created_idx').on(t.createdAt)],
+);
+
+/**
+ * Daily journal. Text and the AI insight are encrypted at rest (see src/journal/crypto.ts);
+ * only the mood score and day stay readable so trends can be queried.
+ */
+export const journalEntries = pgTable(
+  'journal_entries',
+  {
+    userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    /** Client-made id, so an entry written offline keeps its id when it reaches the server. */
+    id: text('id').notNull(),
+    day: date('day', { mode: 'string' }).notNull(),
+    /** voice | typed */
+    source: text('source').notNull(),
+    textEnc: text('text_enc').notNull(),
+    insightEnc: text('insight_enc'),
+    mood: smallint('mood'),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.id] }), index('journal_user_day_idx').on(t.userId, t.day)],
 );

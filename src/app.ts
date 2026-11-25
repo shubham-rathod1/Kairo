@@ -9,6 +9,7 @@ import { ZodError } from 'zod';
 import { config, isProd } from './config.js';
 import { db } from './db/client.js';
 import { authRoutes } from './routes/auth.js';
+import { journalRoutes } from './routes/journal.js';
 import { meRoutes } from './routes/me.js';
 import { planRoutes } from './routes/plans.js';
 import { syncRoutes } from './routes/sync.js';
@@ -28,7 +29,7 @@ declare module 'fastify' {
 
 export async function buildApp() {
   const app = Fastify({
-    logger: config.NODE_ENV === 'test' ? false : { level: isProd ? 'info' : 'debug', redact: ['req.headers.authorization', 'body.password'] },
+    logger: config.NODE_ENV === 'test' ? false : { level: isProd ? 'info' : 'debug', redact: ['req.headers.authorization', 'body.password', 'body.text'] },
     trustProxy: true,
     bodyLimit: 1024 * 1024,
   });
@@ -68,6 +69,7 @@ export async function buildApp() {
   await app.register(meRoutes, { prefix: '/v1' });
   await app.register(planRoutes, { prefix: '/v1' });
   await app.register(syncRoutes, { prefix: '/v1' });
+  await app.register(journalRoutes, { prefix: '/v1' });
 
   return app;
 }

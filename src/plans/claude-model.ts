@@ -1,5 +1,4 @@
-import Anthropic from '@anthropic-ai/sdk';
-import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
+import { callStructured } from '../ai/structured.js';
 
 import { AiDraftSchema, type AiDraft, type AiInput, type PlanModel } from './llm-engine.js';
 
@@ -17,25 +16,14 @@ Rules you must follow:
 - Write in plain, warm, direct English. Motivate without shaming, and never comment on looks or body shape.`;
 
 export class ClaudePlanModel implements PlanModel {
-  private client: Anthropic;
-
-  constructor(
-    apiKey: string,
-    private model: string,
-    timeoutMs: number,
-  ) {
-    this.client = new Anthropic({ apiKey, timeout: timeoutMs, maxRetries: 1 });
-  }
-
-  async draft(input: AiInput): Promise<AiDraft | null> {
-    const response = await this.client.messages.parse({
-      model: this.model,
-      max_tokens: 4000,
-      output_config: { effort: 'low', format: zodOutputFormat(AiDraftSchema) },
-      system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }],
-      messages: [{ role: 'user', content: `Build the plan for this user:\n${JSON.stringify(input, null, 2)}` }],
+  async draft(input: AiInput, userId?: string): Promise<AiDraft | null> {
+    return callStructured({
+      job: 'plan',
+      userId,
+      system: SYSTEM,
+      user: `Build the plan for this user:\n${JSON.stringify(input, null, 2)}`,
+      schema: AiDraftSchema,
+      maxTokens: 4000,
     });
-    if (response.stop_reason === 'refusal' || response.stop_reason === 'max_tokens') return null;
-    return response.parsed_output ?? null;
   }
 }

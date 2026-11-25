@@ -11,11 +11,27 @@ const Env = z.object({
   /** template (free, default) | llm (cheap model, wired later) */
   PLAN_ENGINE: z.enum(['template', 'llm']).default('template'),
   /** Only read when PLAN_ENGINE=llm. Without it the API falls back to templates. */
-  ANTHROPIC_API_KEY: z.string().optional(),
+  ANTHROPIC_API_KEY: z
+    .string()
+    .optional()
+    .transform((v) => v || undefined),
   AI_MODEL: z.string().default('claude-haiku-5-5'),
   AI_TIMEOUT_MS: z.coerce.number().int().positive().default(8000),
   /** AI-built plans per user per day; beyond this the template is used. */
   AI_DAILY_PLAN_CAP: z.coerce.number().int().nonnegative().default(3),
+  /** Journal insights: on when a key is set, unless switched off here. */
+  AI_JOURNAL: z.enum(['on', 'off']).default('on'),
+  /** Hard ceiling on model spend per calendar month (UTC). At or over it, every AI job falls back. */
+  AI_MONTHLY_BUDGET_USD: z.coerce.number().nonnegative().default(20),
+  /** List prices per million tokens for AI_MODEL, used for the usage ledger and the budget. */
+  AI_PRICE_IN_PER_M: z.coerce.number().nonnegative().default(0.1),
+  AI_PRICE_OUT_PER_M: z.coerce.number().nonnegative().default(0.5),
+  /** 64 hex chars (openssl rand -hex 32). Encrypts journal text at rest. Without it a key is derived from JWT_SECRET. */
+  JOURNAL_KEY: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/i, 'JOURNAL_KEY must be 64 hex characters')
+    .optional()
+    .or(z.literal('').transform(() => undefined)),
   /** Optional: send password-reset emails through Resend. Without it, codes are logged (dev only). */
   RESEND_API_KEY: z.string().optional(),
   MAIL_FROM: z.string().default('Kairo <no-reply@kairo.app>'),

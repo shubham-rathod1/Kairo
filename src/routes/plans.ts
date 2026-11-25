@@ -1,6 +1,8 @@
 import { and, desc, eq, gte, like } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 
+import { monthSpendUsd } from '../ai/usage.js';
+import { config } from '../config.js';
 import { db } from '../db/client.js';
 import { plans, profiles } from '../db/schema.js';
 import { getPlanEngine } from '../plans/index.js';
@@ -29,8 +31,9 @@ export const planRoutes: FastifyPluginAsync = async (app) => {
       .from(plans)
       .where(and(eq(plans.userId, userId), gte(plans.createdAt, since), like(plans.engine, 'llm%')));
 
-    const engine = getPlanEngine({ aiPlansToday: recentAi.length, log: req.log });
-    const plan = await engine.generate(profile);
+    const overBudget = (await monthSpendUsd()) >= config.AI_MONTHLY_BUDGET_USD;
+    const engine = getPlanEngine({ aiPlansToday: recentAi.length, overBudget, log: req.log });
+    const plan = await engine.generate(profile, { userId });
     const source = plan.source ?? engine.name;
     // Count every AI attempt (even rejected ones) toward the cap, since each one cost a model call.
     const stored = engine.name === 'llm' && source !== 'llm' ? `llm:${source}` : source;
