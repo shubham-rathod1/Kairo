@@ -16,6 +16,28 @@ const Env = z.object({
     .optional()
     .transform((v) => v || undefined),
   AI_MODEL: z.string().default('claude-haiku-5-5'),
+  /** bedrock: Claude on Amazon Bedrock first, Claude API as fallback. anthropic: the other way round. */
+  AI_PROVIDER: z.enum(['anthropic', 'bedrock']).default('anthropic'),
+  /** Bedrock model id (anthropic. prefix) and region. */
+  BEDROCK_MODEL: z.string().default('anthropic.claude-haiku-5-5'),
+  AWS_REGION: z.string().default('us-east-1'),
+  /** Bedrock auth: a Bedrock API key, or an IAM access key pair, or a named AWS profile. */
+  BEDROCK_API_KEY: z
+    .string()
+    .optional()
+    .transform((v) => v || undefined),
+  AWS_ACCESS_KEY_ID: z
+    .string()
+    .optional()
+    .transform((v) => v || undefined),
+  AWS_SECRET_ACCESS_KEY: z
+    .string()
+    .optional()
+    .transform((v) => v || undefined),
+  AWS_PROFILE: z
+    .string()
+    .optional()
+    .transform((v) => v || undefined),
   AI_TIMEOUT_MS: z.coerce.number().int().positive().default(8000),
   /** AI-built plans per user per day; beyond this the template is used. */
   AI_DAILY_PLAN_CAP: z.coerce.number().int().nonnegative().default(3),

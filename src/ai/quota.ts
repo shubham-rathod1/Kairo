@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { config } from '../config.js';
 import { db } from '../db/client.js';
 import { users } from '../db/schema.js';
+import { aiConfigured } from './providers.js';
 import { callsSince, monthSpendUsd, type AiJob } from './usage.js';
 
 export type Tier = 'free' | 'pro';
@@ -46,7 +47,7 @@ export type GateResult = { ok: true } | { ok: false; reason: 'off' | 'no-key' | 
 /** Can this user run this AI job right now? Checks the switch, the key, the monthly budget, then the quota. */
 export async function aiGate(opts: { job: AiJob; quota?: QuotaState; enabled?: boolean; keyed?: boolean }): Promise<GateResult> {
   if (opts.enabled === false) return { ok: false, reason: 'off' };
-  if (!(opts.keyed ?? Boolean(config.ANTHROPIC_API_KEY))) return { ok: false, reason: 'no-key' };
+  if (!(opts.keyed ?? aiConfigured())) return { ok: false, reason: 'no-key' };
   if ((await monthSpendUsd()) >= config.AI_MONTHLY_BUDGET_USD) return { ok: false, reason: 'budget' };
   if (opts.quota && opts.quota.remaining <= 0) return { ok: false, reason: 'quota' };
   return { ok: true };

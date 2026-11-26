@@ -5,6 +5,7 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 
+import { aiConfigured } from '../src/ai/providers.js';
 import { config } from '../src/config.js';
 import { pool } from '../src/db/client.js';
 import { ClaudePlanModel } from '../src/plans/claude-model.js';
@@ -12,8 +13,8 @@ import { LlmPlanEngine } from '../src/plans/llm-engine.js';
 import { TemplatePlanEngine } from '../src/plans/template-engine.js';
 import { DIETS, ProfileSchema, type Plan, type Profile } from '../src/plans/types.js';
 
-if (!config.ANTHROPIC_API_KEY) {
-  console.error('Set ANTHROPIC_API_KEY in .env first.');
+if (!aiConfigured()) {
+  console.error('Set ANTHROPIC_API_KEY, or AI_PROVIDER=bedrock with Bedrock credentials, in .env first.');
   process.exit(1);
 }
 
@@ -52,7 +53,7 @@ const show = (p: Plan) =>
     `Dreams: ${p.dreams.map((d) => `${d.dream}: ${d.milestones.join(' → ')}`).join(' | ')}`,
   ].join('\n\n');
 
-let out = `# AI vs template plans\n\nModel: ${config.AI_MODEL}. Run ${new Date().toISOString()}.\n\n`;
+let out = `# AI vs template plans\n\nModel: ${config.AI_PROVIDER === 'bedrock' ? config.BEDROCK_MODEL : config.AI_MODEL} (${config.AI_PROVIDER}). Run ${new Date().toISOString()}.\n\n`;
 let accepted = 0;
 const reasons: Record<string, number> = {};
 const times: number[] = [];

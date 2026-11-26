@@ -2,6 +2,7 @@ import { and, desc, eq, lt } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 
+import { aiConfigured } from '../ai/providers.js';
 import { aiGate, quotaFor, tierOf } from '../ai/quota.js';
 import { config } from '../config.js';
 import { db } from '../db/client.js';
@@ -14,7 +15,7 @@ import type { Plan, Profile } from '../plans/types.js';
 /** Swappable so tests can run the AI path without a real model or key. */
 export const journalAi: { model: JournalModel; keyed: () => boolean } = {
   model: new ClaudeJournalModel(),
-  keyed: () => Boolean(config.ANTHROPIC_API_KEY),
+  keyed: aiConfigured,
 };
 
 const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'day must be YYYY-MM-DD');

@@ -50,6 +50,7 @@ Schema change: edit `src/db/schema.ts`, then `pnpm db:generate` and commit the n
 ## AI core (all jobs)
 - `src/ai/structured.ts` makes every model call: fixed cached system prompt, user data in the user turn, a zod schema the reply must match, low effort, and one row in `ai_usage` per call (tokens and cost).
 - `src/ai/quota.ts` holds the business rules: per-tier rolling quotas (`QUOTAS`) and `aiGate`, which checks the switch, the key, `AI_MONTHLY_BUDGET_USD` and the quota. Free gets 2 journal insights a week, Pro 5 a day.
+- Providers (`src/ai/providers.ts`): `AI_PROVIDER=bedrock` sends calls to Claude on Amazon Bedrock (`BEDROCK_MODEL`, `AWS_REGION`, and `BEDROCK_API_KEY` or an IAM key pair) with the Claude API as fallback; `anthropic` is the reverse. The fallback is used only for outages, throttling, timeouts and access errors, never for a bad request. Both go through the same schema, caching and guardrails. Set `AI_PRICE_IN_PER_M` / `AI_PRICE_OUT_PER_M` to the provider's rates so the ledger and the budget stay accurate.
 - `users.plan` is `free` or `pro`. Until Play Billing: `pnpm set-plan <email> pro`.
 - `pnpm ai-cost` prints this month's spend by job and the top users.
 
