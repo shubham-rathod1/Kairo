@@ -84,6 +84,14 @@
         "projectId": "cc6a34b9-9487-4b03-9df1-ecf65c3dd611"
       }
     },
-    "owner": "mrcleveer"
+    "owner": "mrcleveer",
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/cc6a34b9-9487-4b03-9df1-ecf65c3dd611",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    }
   }
 }
