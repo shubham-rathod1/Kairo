@@ -9,6 +9,7 @@ import { ZodError } from 'zod';
 import { config, isProd } from './config.js';
 import { db } from './db/client.js';
 import { authRoutes } from './routes/auth.js';
+import { billingRoutes } from './routes/billing.js';
 import { journalRoutes } from './routes/journal.js';
 import { meRoutes } from './routes/me.js';
 import { planRoutes } from './routes/plans.js';
@@ -70,6 +71,7 @@ export async function buildApp() {
   await app.register(planRoutes, { prefix: '/v1' });
   await app.register(syncRoutes, { prefix: '/v1' });
   await app.register(journalRoutes, { prefix: '/v1' });
+  await app.register(billingRoutes, { prefix: '/v1' });
 
   return app;
 }

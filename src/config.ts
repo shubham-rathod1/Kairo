@@ -41,6 +41,19 @@ const Env = z.object({
   AI_TIMEOUT_MS: z.coerce.number().int().positive().default(8000),
   /** AI-built plans per user per day; beyond this the template is used. */
   AI_DAILY_PLAN_CAP: z.coerce.number().int().nonnegative().default(3),
+  /** Days of full AI for every new account before Kairo Pro is needed. */
+  AI_TRIAL_DAYS: z.coerce.number().int().nonnegative().default(7),
+  /** RevenueCat: the webhook's Authorization header value, and a secret API key (sk_...) to read subscriber status. */
+  REVENUECAT_WEBHOOK_AUTH: z
+    .string()
+    .optional()
+    .transform((v) => v || undefined),
+  REVENUECAT_SECRET_KEY: z
+    .string()
+    .optional()
+    .transform((v) => v || undefined),
+  /** RevenueCat entitlement id that means Pro. */
+  REVENUECAT_ENTITLEMENT: z.string().default('pro'),
   /** Journal insights: on when a key is set, unless switched off here. */
   AI_JOURNAL: z.enum(['on', 'off']).default('on'),
   /** Hard ceiling on model spend per calendar month (UTC). At or over it, every AI job falls back. */

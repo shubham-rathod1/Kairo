@@ -2,6 +2,7 @@ import { and, desc, eq, gte, like } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 
 import { monthSpendUsd } from '../ai/usage.js';
+import { accessFor, hasAi } from '../billing/access.js';
 import { config } from '../config.js';
 import { db } from '../db/client.js';
 import { plans, profiles } from '../db/schema.js';
@@ -32,7 +33,9 @@ export const planRoutes: FastifyPluginAsync = async (app) => {
       .where(and(eq(plans.userId, userId), gte(plans.createdAt, since), like(plans.engine, 'llm%')));
 
     const overBudget = (await monthSpendUsd()) >= config.AI_MONTHLY_BUDGET_USD;
-    const engine = getPlanEngine({ aiPlansToday: recentAi.length, overBudget, log: req.log });
+    // AI plans are part of the trial and Pro; after that, the free template plan.
+    const allowed = hasAi(await accessFor(userId));
+    const engine = getPlanEngine({ aiPlansToday: allowed ? recentAi.length : Number.POSITIVE_INFINITY, overBudget, log: req.log });
     const plan = await engine.generate(profile, { userId });
     const source = plan.source ?? engine.name;
     // Count every AI attempt (even rejected ones) toward the cap, since each one cost a model call.

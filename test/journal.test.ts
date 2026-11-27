@@ -65,26 +65,40 @@ describe('journal', () => {
     expect(raw!.textEnc).not.toContain('Trained');
   });
 
-  it('adds an AI insight within the free quota, then stops at the limit', async () => {
+  it('gives a new account the trial allowance, then stops at the daily cap', async () => {
     journalAi.keyed = () => true;
     journalAi.model = fakeModel;
     const first = (await save(entry('Good session at the gym.'))).json();
+    expect(first.tier).toBe('trial');
     expect(first.entry.insight.source).toBe('ai');
     expect(first.entry.mood).toBe(4);
-    expect(first.quota).toMatchObject({ limit: 2, used: 1, remaining: 1 });
-    await save(entry('Another day.'));
-    const third = (await save(entry('And another.'))).json();
-    expect(third.entry.insight).toEqual({ source: 'none', reason: 'quota' });
-    expect(fakeModel.calls).toBe(2);
+    expect(first.quota).toMatchObject({ limit: 5, used: 1, remaining: 4 });
+    for (let i = 0; i < 4; i++) await save(entry(`Day ${i}.`));
+    const sixth = (await save(entry('One too many.'))).json();
+    expect(sixth.entry.insight).toEqual({ source: 'none', reason: 'quota' });
+    expect(fakeModel.calls).toBe(5);
     const usage = (await app.inject({ url: '/v1/ai/usage', headers: auth() })).json();
-    expect(usage.tier).toBe('free');
+    expect(usage.tier).toBe('trial');
     expect(usage.quotas.journal.remaining).toBe(0);
     expect(usage.quotas.journal.resetsAt).toBeTruthy();
+    await db.delete(aiUsage).where(eq(aiUsage.userId, userId));
   });
 
-  it('gives Pro a bigger allowance', async () => {
-    await db.update(users).set({ plan: 'pro' }).where(eq(users.id, userId));
-    const res = (await save(entry('Pro day.'))).json();
+  it('asks for Pro once the trial is over, and still saves the entry', async () => {
+    await db.update(users).set({ createdAt: new Date(Date.now() - 8 * 86_400_000) }).where(eq(users.id, userId));
+    const before = fakeModel.calls;
+    const res = (await save(entry('After the trial.'))).json();
+    expect(res.tier).toBe('free');
+    expect(res.entry.text).toBe('After the trial.');
+    expect(res.entry.insight).toEqual({ source: 'none', reason: 'subscription' });
+    expect(fakeModel.calls).toBe(before);
+    const usage = (await app.inject({ url: '/v1/ai/usage', headers: auth() })).json();
+    expect(usage).toMatchObject({ tier: 'free', available: false, reason: 'subscription' });
+  });
+
+  it('turns AI back on with an active subscription', async () => {
+    await db.update(users).set({ proUntil: new Date(Date.now() + 30 * 86_400_000), proStore: 'play_store' }).where(eq(users.id, userId));
+    const res = (await save(entry('Subscribed day.'))).json();
     expect(res.tier).toBe('pro');
     expect(res.entry.insight.source).toBe('ai');
   });

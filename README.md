@@ -39,6 +39,9 @@ Schema change: edit `src/db/schema.ts`, then `pnpm db:generate` and commit the n
 | POST | `/v1/journal` | `{id, day, text, source, insight?}` → `{entry, quota, tier}`; saves always, adds an AI insight when allowed |
 | GET | `/v1/journal` | `?before=YYYY-MM-DD&limit=30`, newest first |
 | DELETE | `/v1/journal/:id` | |
+| POST | `/v1/billing/revenuecat` | RevenueCat webhook, `Authorization` must equal `REVENUECAT_WEBHOOK_AUTH` |
+| GET | `/v1/billing/status` | `{access: {tier: trial|pro|free, trialEndsAt, proUntil, store}}` |
+| POST | `/v1/billing/sync` | after a purchase or restore: re-reads RevenueCat, returns `access` |
 | GET | `/v1/ai/usage` | `{tier, available, reason?, quotas: {journal, coach}}` |
 
 ## Plan engine
@@ -53,6 +56,11 @@ Schema change: edit `src/db/schema.ts`, then `pnpm db:generate` and commit the n
 - Providers (`src/ai/providers.ts`): `AI_PROVIDER=bedrock` sends calls to Claude on Amazon Bedrock (`BEDROCK_MODEL`, `AWS_REGION`, and `BEDROCK_API_KEY` or an IAM key pair) with the Claude API as fallback; `anthropic` is the reverse. The fallback is used only for outages, throttling, timeouts and access errors, never for a bad request. Both go through the same schema, caching and guardrails. Set `AI_PRICE_IN_PER_M` / `AI_PRICE_OUT_PER_M` to the provider's rates so the ledger and the budget stay accurate.
 - `users.plan` is `free` or `pro`. Until Play Billing: `pnpm set-plan <email> pro`.
 - `pnpm ai-cost` prints this month's spend by job and the top users.
+
+## Kairo Pro (trial and subscription)
+- `src/billing/access.ts`: every account gets `AI_TRIAL_DAYS` (7) days of the Pro AI allowance. After that AI needs Pro; the rest of the app stays free. Pro = `users.pro_until` in the future (from the store) or `plan = 'pro'` (manual grant).
+- Payments go through RevenueCat, which fronts Google Play Billing now and the App Store later with the same code. The app logs in to RevenueCat with the Kairo user id. The webhook and `/v1/billing/sync` both re-read RevenueCat's REST API when `REVENUECAT_SECRET_KEY` is set, so a client can never grant itself Pro.
+- RevenueCat setup: entitlement `pro`; products `kairo_pro_monthly` (₹149) and `kairo_pro_yearly` (₹999) in an offering marked current; webhook URL `https://<api>/v1/billing/revenuecat` with an Authorization header value you also put in `REVENUECAT_WEBHOOK_AUTH`.
 
 ## Journal
 - Text and insight are AES-256-GCM encrypted at rest (`src/journal/crypto.ts`); set `JOURNAL_KEY` once in production. Journal text is redacted from logs.

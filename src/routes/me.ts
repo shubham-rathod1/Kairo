@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 
+import { accessOf } from '../billing/access.js';
 import { db } from '../db/client.js';
 import { users } from '../db/schema.js';
 import { issueSession, revokeAllForUser } from '../services/auth.js';
@@ -13,7 +14,7 @@ export const meRoutes: FastifyPluginAsync = async (app) => {
   app.get('/me', async (req, reply) => {
     const user = await db.query.users.findFirst({ where: eq(users.id, req.user.sub) });
     if (!user) return reply.code(401).send({ error: 'unauthorized' });
-    return { user: { id: user.id, email: user.email, plan: user.plan, createdAt: user.createdAt } };
+    return { user: { id: user.id, email: user.email, plan: user.plan, createdAt: user.createdAt }, access: accessOf(user) };
   });
 
   /** Change password: signs out every other device and returns a fresh session for this one. */

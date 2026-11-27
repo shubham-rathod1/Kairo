@@ -6,8 +6,12 @@ export const users = pgTable('users', {
   id: uuid('id').primaryKey().defaultRandom(),
   email: text('email').notNull().unique(),
   passwordHash: text('password_hash').notNull(),
-  /** 'free' for now; subscriptions will set this later. */
+  /** 'pro' here is a manual, never-expiring grant (pnpm set-plan). Paid Pro lives in pro_until. */
   plan: text('plan').notNull().default('free'),
+  /** End of the paid Pro period, from the store via RevenueCat. Null = never subscribed. */
+  proUntil: ts('pro_until'),
+  /** play_store | app_store | promotional | ... as RevenueCat reports it. */
+  proStore: text('pro_store'),
   createdAt: ts('created_at').notNull().defaultNow(),
   updatedAt: ts('updated_at').notNull().defaultNow(),
 });

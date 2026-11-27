@@ -3,7 +3,8 @@ import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 
 import { aiConfigured } from '../ai/providers.js';
-import { aiGate, quotaFor, tierOf } from '../ai/quota.js';
+import { aiGate, quotaFor } from '../ai/quota.js';
+import { accessFor } from '../billing/access.js';
 import { config } from '../config.js';
 import { db } from '../db/client.js';
 import { journalEntries, plans, profiles } from '../db/schema.js';
@@ -70,8 +71,8 @@ export const journalRoutes: FastifyPluginAsync = async (app) => {
     const prevText = existing ? open(existing.textEnc) : null;
     const prevInsight = existing ? toEntry(existing).insight : null;
 
-    const tier = await tierOf(userId);
-    let quota = await quotaFor(userId, tier, 'journal');
+    const access = await accessFor(userId);
+    let quota = await quotaFor(userId, access, 'journal');
     let insight: Insight | null = prevText === body.text ? prevInsight : null;
     const needsNew = body.insight && (!insight || insight.source === 'none');
 
@@ -79,12 +80,12 @@ export const journalRoutes: FastifyPluginAsync = async (app) => {
       if (mentionsCrisis(body.text)) {
         insight = SUPPORT;
       } else {
-        const gate = await aiGate({ job: 'journal', quota, enabled: config.AI_JOURNAL === 'on', keyed: journalAi.keyed() });
+        const gate = await aiGate({ job: 'journal', access, quota, enabled: config.AI_JOURNAL === 'on', keyed: journalAi.keyed() });
         insight = gate.ok
           ? await buildInsight(body.text, await contextFor(userId), journalAi.model, userId)
           : { source: 'none', reason: gate.reason };
         if (gate.ok) {
-          quota = await quotaFor(userId, tier, 'journal');
+          quota = await quotaFor(userId, access, 'journal');
           if (insight.source === 'none') req.log.warn({ reason: insight.reason }, 'journal insight fell back');
         }
       }
@@ -103,7 +104,7 @@ export const journalRoutes: FastifyPluginAsync = async (app) => {
       .values({ userId, id: body.id, ...values })
       .onConflictDoUpdate({ target: [journalEntries.userId, journalEntries.id], set: values })
       .returning();
-    return { entry: toEntry(row!), quota, tier };
+    return { entry: toEntry(row!), quota, tier: access.tier, access };
   });
 
   /** Newest first. Page with ?before=<day of the last entry you have>. */
@@ -127,9 +128,9 @@ export const journalRoutes: FastifyPluginAsync = async (app) => {
   /** What AI this user has left, for the app to show "2 insights left this week" or a Pro prompt. */
   app.get('/ai/usage', async (req) => {
     const userId = req.user.sub;
-    const tier = await tierOf(userId);
-    const [journal, coach] = await Promise.all([quotaFor(userId, tier, 'journal'), quotaFor(userId, tier, 'coach')]);
-    const gate = await aiGate({ job: 'journal', enabled: config.AI_JOURNAL === 'on', keyed: journalAi.keyed() });
-    return { tier, available: gate.ok, reason: gate.ok ? undefined : gate.reason, quotas: { journal, coach } };
+    const access = await accessFor(userId);
+    const [journal, coach] = await Promise.all([quotaFor(userId, access, 'journal'), quotaFor(userId, access, 'coach')]);
+    const gate = await aiGate({ job: 'journal', access, enabled: config.AI_JOURNAL === 'on', keyed: journalAi.keyed() });
+    return { tier: access.tier, access, available: gate.ok, reason: gate.ok ? undefined : gate.reason, quotas: { journal, coach } };
   });
 };
