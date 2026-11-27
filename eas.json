@@ -15,6 +15,9 @@
       },
       "env": {
         "EXPO_PUBLIC_API_URL": "https://173.212.201.56:8443"
+      },
+      "ios": {
+        "simulator": false
       }
     },
     "production": {
@@ -24,10 +27,19 @@
       },
       "env": {
         "EXPO_PUBLIC_API_URL": "https://173.212.201.56:8443"
+      },
+      "ios": {}
+    },
+    "ios-simulator": {
+      "extends": "preview",
+      "ios": {
+        "simulator": true
       }
     }
   },
   "submit": {
-    "production": {}
+    "production": {
+      "ios": {}
+    }
   }
 }
