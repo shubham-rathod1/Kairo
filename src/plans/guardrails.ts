@@ -41,6 +41,11 @@ const UNSAFE = [
   'take a loan',
   'personal loan',
   'gambl',
+  'guaranteed return',
+  'double your money',
+  'intraday',
+  'futures and options',
+  'betting',
 ];
 
 const words = (text: string) => text.toLowerCase().match(/[a-z]+/g) ?? [];

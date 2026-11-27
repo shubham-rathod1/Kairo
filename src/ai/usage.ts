@@ -4,7 +4,7 @@ import { config } from '../config.js';
 import { db } from '../db/client.js';
 import { aiUsage } from '../db/schema.js';
 
-export type AiJob = 'plan' | 'journal' | 'coach' | 'refresh';
+export type AiJob = 'plan' | 'journal' | 'coach' | 'refresh' | 'money';
 
 export type TokenUsage = {
   input_tokens: number;
@@ -24,9 +24,9 @@ export function costMicros(u: TokenUsage, priceIn = config.AI_PRICE_IN_PER_M, pr
 let spendCache: { at: number; month: string; micros: number } | null = null;
 const monthKey = (d = new Date()) => d.toISOString().slice(0, 7);
 
-export async function recordUsage(row: { userId?: string; job: AiJob; model: string; usage?: TokenUsage; outcome: string }) {
+export async function recordUsage(row: { userId?: string; job: AiJob; model: string; usage?: TokenUsage; outcome: string; price?: { in: number; out: number } }) {
   const u = row.usage ?? { input_tokens: 0, output_tokens: 0 };
-  const micros = costMicros(u);
+  const micros = row.price ? costMicros(u, row.price.in, row.price.out) : costMicros(u);
   await db.insert(aiUsage).values({
     userId: row.userId ?? null,
     job: row.job,

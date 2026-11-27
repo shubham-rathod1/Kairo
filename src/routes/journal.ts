@@ -16,7 +16,7 @@ import type { Plan, Profile } from '../plans/types.js';
 /** Swappable so tests can run the AI path without a real model or key. */
 export const journalAi: { model: JournalModel; keyed: () => boolean } = {
   model: new ClaudeJournalModel(),
-  keyed: aiConfigured,
+  keyed: () => aiConfigured('journal'),
 };
 
 const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'day must be YYYY-MM-DD');

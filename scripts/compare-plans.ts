@@ -13,8 +13,8 @@ import { LlmPlanEngine } from '../src/plans/llm-engine.js';
 import { TemplatePlanEngine } from '../src/plans/template-engine.js';
 import { DIETS, ProfileSchema, type Plan, type Profile } from '../src/plans/types.js';
 
-if (!aiConfigured()) {
-  console.error('Set ANTHROPIC_API_KEY, or AI_PROVIDER=bedrock with Bedrock credentials, in .env first.');
+if (!aiConfigured('plan')) {
+  console.error('Set GROQ_API_KEY or GEMINI_API_KEY (both free) in .env first.');
   process.exit(1);
 }
 
@@ -53,7 +53,7 @@ const show = (p: Plan) =>
     `Dreams: ${p.dreams.map((d) => `${d.dream}: ${d.milestones.join(' → ')}`).join(' | ')}`,
   ].join('\n\n');
 
-let out = `# AI vs template plans\n\nModel: ${config.AI_PROVIDER === 'bedrock' ? config.BEDROCK_MODEL : config.AI_MODEL} (${config.AI_PROVIDER}). Run ${new Date().toISOString()}.\n\n`;
+let out = `# AI vs template plans\n\nProviders: ${config.AI_PROVIDERS}, Groq model ${config.GROQ_MODEL}. Run ${new Date().toISOString()}.\n\n`;
 let accepted = 0;
 const reasons: Record<string, number> = {};
 const times: number[] = [];

@@ -7,7 +7,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import { pool } from '../db/client.js';
-import type { Provider } from './providers.js';
+import type { AnthropicProvider, Provider } from './providers.js';
 import { shouldFailOver } from './providers.js';
 import { callStructured } from './structured.js';
 
@@ -41,8 +41,9 @@ const server = createServer((req, res) => {
 await new Promise<void>((r) => server.listen(0, r));
 const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 
-const bedrock: Provider = { name: 'bedrock', model: 'anthropic.claude-haiku-5-5', client: new AnthropicBedrockMantle({ baseURL: base, apiKey: 'test-bedrock-key', awsRegion: 'us-east-1', maxRetries: 0 }) };
-const direct: Provider = { name: 'anthropic', model: 'claude-haiku-5-5', client: new Anthropic({ baseURL: base, apiKey: 'test-key', maxRetries: 0 }) };
+const paid = { private: true, price: { in: 0.1, out: 0.5 } };
+const bedrock: AnthropicProvider = { kind: 'anthropic', ...paid, name: 'bedrock', model: 'anthropic.claude-haiku-5-5', client: new AnthropicBedrockMantle({ baseURL: base, apiKey: 'test-bedrock-key', awsRegion: 'us-east-1', maxRetries: 0 }) };
+const direct: AnthropicProvider = { kind: 'anthropic', ...paid, name: 'anthropic', model: 'claude-haiku-5-5', client: new Anthropic({ baseURL: base, apiKey: 'test-key', maxRetries: 0 }) };
 
 afterAll(async () => {
   server.close();
@@ -63,10 +64,10 @@ describe('AI providers', () => {
   it('falls back to the Claude API when Bedrock is overloaded', async () => {
     seen.length = 0;
     status = 529;
-    const busyBedrock: Provider = { ...bedrock };
-    const okDirect: Provider = {
+    const busyBedrock: AnthropicProvider = { ...bedrock };
+    const okDirect: AnthropicProvider = {
       ...direct,
-      client: { messages: { parse: async () => ({ ...reply({ answer: 'direct' }), parsed_output: { answer: 'direct' } }) } } as unknown as Provider['client'],
+      client: { messages: { parse: async () => ({ ...reply({ answer: 'direct' }), parsed_output: { answer: 'direct' } }) } } as unknown as AnthropicProvider['client'],
     };
     expect(await callStructured(opts, [busyBedrock, okDirect])).toEqual({ answer: 'direct' });
     expect(seen).toHaveLength(1);

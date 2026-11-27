@@ -13,10 +13,8 @@ let llm: LlmPlanEngine | null = null;
 /** The engine for this request. AI only when switched on, keyed, and the user is under today's cap. */
 export function getPlanEngine(opts: { aiPlansToday: number; overBudget?: boolean; log?: Logger }): PlanEngine {
   if (config.PLAN_ENGINE !== 'llm') return template;
-  if (!aiConfigured()) {
-    opts.log?.warn({}, 'PLAN_ENGINE=llm but no AI provider has credentials; using templates');
-    return template;
-  }
+  // No key yet (GROQ_API_KEY / GEMINI_API_KEY): the free template plan.
+  if (!aiConfigured('plan')) return template;
   if (opts.aiPlansToday >= config.AI_DAILY_PLAN_CAP || opts.overBudget) return template;
   llm ??= new LlmPlanEngine(new ClaudePlanModel(), opts.log);
   return llm;

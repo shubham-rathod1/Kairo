@@ -9,15 +9,36 @@ const Env = z.object({
   REFRESH_TOKEN_DAYS: z.coerce.number().int().positive().default(30),
   CORS_ORIGINS: z.string().default('*'),
   /** template (free, default) | llm (cheap model, wired later) */
-  PLAN_ENGINE: z.enum(['template', 'llm']).default('template'),
+  PLAN_ENGINE: z.enum(['template', 'llm']).default('llm'),
   /** Only read when PLAN_ENGINE=llm. Without it the API falls back to templates. */
   ANTHROPIC_API_KEY: z
     .string()
     .optional()
     .transform((v) => v || undefined),
   AI_MODEL: z.string().default('claude-haiku-5-5'),
-  /** bedrock: Claude on Amazon Bedrock first, Claude API as fallback. anthropic: the other way round. */
-  AI_PROVIDER: z.enum(['anthropic', 'bedrock']).default('anthropic'),
+  /** Order to try AI providers in. Only ones with a key are used. groq and gemini are free tiers. */
+  AI_PROVIDERS: z.string().default('groq,gemini,anthropic,bedrock'),
+  /** Groq (free tier, console.groq.com). The bigger model writes plans; the fast one reads journals and spending. */
+  GROQ_API_KEY: z
+    .string()
+    .optional()
+    .transform((v) => v || undefined),
+  GROQ_MODEL: z.string().default('openai/gpt-oss-120b'),
+  GROQ_FAST_MODEL: z.string().default('openai/gpt-oss-20b'),
+  /** 0 on the free tier. Set Groq's list prices if you move to its paid tier, so the budget counts them. */
+  GROQ_PRICE_IN_PER_M: z.coerce.number().nonnegative().default(0),
+  GROQ_PRICE_OUT_PER_M: z.coerce.number().nonnegative().default(0),
+  /** Google Gemini (free tier, aistudio.google.com). Free-tier requests may be used by Google for training, */
+  /** so Gemini only ever sees plan requests (no journal or spending text) unless GEMINI_PAID=true. */
+  GEMINI_API_KEY: z
+    .string()
+    .optional()
+    .transform((v) => v || undefined),
+  GEMINI_MODEL: z.string().default('gemini-3.5-flash-lite'),
+  GEMINI_PAID: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
   /** Bedrock model id (anthropic. prefix) and region. */
   BEDROCK_MODEL: z.string().default('anthropic.claude-haiku-5-5'),
   AWS_REGION: z.string().default('us-east-1'),
@@ -38,7 +59,7 @@ const Env = z.object({
     .string()
     .optional()
     .transform((v) => v || undefined),
-  AI_TIMEOUT_MS: z.coerce.number().int().positive().default(8000),
+  AI_TIMEOUT_MS: z.coerce.number().int().positive().default(15000),
   /** AI-built plans per user per day; beyond this the template is used. */
   AI_DAILY_PLAN_CAP: z.coerce.number().int().nonnegative().default(3),
   /** Days of full AI for every new account before Kairo Pro is needed. */

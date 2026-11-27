@@ -13,10 +13,11 @@ const WINDOW_MS: Record<Window, number> = { day: 86_400_000, week: 7 * 86_400_00
  * What each tier gets, per job, over a rolling window. AI is a Pro feature: every new account gets the
  * Pro allowance free for the trial, then needs Kairo Pro. The caps stop any one user running up a bill.
  */
-export const QUOTAS: Record<'journal' | 'coach' | 'refresh', Record<RuleTier, Rule>> = {
+export const QUOTAS: Record<'journal' | 'coach' | 'refresh' | 'money', Record<RuleTier, Rule>> = {
   journal: { free: { limit: 0, window: 'day' }, pro: { limit: 5, window: 'day' } },
   coach: { free: { limit: 0, window: 'day' }, pro: { limit: 10, window: 'day' } },
   refresh: { free: { limit: 0, window: 'day' }, pro: { limit: 2, window: 'week' } },
+  money: { free: { limit: 0, window: 'day' }, pro: { limit: 3, window: 'day' } },
 };
 
 export type QuotaState = { limit: number; used: number; remaining: number; window: Window; resetsAt: string | null };
@@ -40,7 +41,7 @@ export type GateResult = { ok: true } | { ok: false; reason: 'off' | 'no-key' | 
 export async function aiGate(opts: { job: AiJob; access?: Access; quota?: QuotaState; enabled?: boolean; keyed?: boolean }): Promise<GateResult> {
   if (opts.enabled === false) return { ok: false, reason: 'off' };
   if (opts.access && !hasAi(opts.access)) return { ok: false, reason: 'subscription' };
-  if (!(opts.keyed ?? aiConfigured())) return { ok: false, reason: 'no-key' };
+  if (!(opts.keyed ?? aiConfigured(opts.job))) return { ok: false, reason: 'no-key' };
   if ((await monthSpendUsd()) >= config.AI_MONTHLY_BUDGET_USD) return { ok: false, reason: 'budget' };
   if (opts.quota && opts.quota.remaining <= 0) return { ok: false, reason: 'quota' };
   return { ok: true };
