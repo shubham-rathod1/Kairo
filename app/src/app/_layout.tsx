@@ -1,0 +1,79 @@
+import { ChakraPetch_600SemiBold, ChakraPetch_700Bold, useFonts } from '@expo-google-fonts/chakra-petch';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
+import { useColorScheme } from 'react-native';
+
+import { stackOptions } from '@/components/stack-options';
+import { startBilling, useBilling } from '@/lib/billing';
+import { startReminders } from '@/lib/reminders';
+import { startSync, syncNow } from '@/lib/sync';
+import { useAuth } from '@/store/auth';
+import { useGame } from '@/store/game';
+import { useJournal } from '@/store/journal';
+import { useTheme } from '@/theme';
+
+SplashScreen.preventAutoHideAsync();
+startSync();
+startReminders();
+
+const queryClient = new QueryClient();
+
+export default function RootLayout() {
+  const light = useColorScheme() === 'light';
+  const c = useTheme();
+  const [fontsLoaded, fontError] = useFonts({ ChakraPetch_600SemiBold, ChakraPetch_700Bold });
+  const status = useAuth((s) => s.status);
+  const userId = useAuth((s) => s.user?.id);
+
+  useEffect(() => {
+    if (!userId) return;
+    void startBilling(userId);
+    void useBilling.getState().refresh();
+  }, [userId]);
+  const hasPlan = useGame((s) => s.profile !== null && s.plan !== null && s.introSeen);
+
+  useEffect(() => {
+    useAuth
+      .getState()
+      .bootstrap()
+      .then(() => syncNow())
+      .then(() => useJournal.getState().refresh());
+  }, []);
+
+  const ready = (fontsLoaded || fontError) && status !== 'loading';
+  useEffect(() => {
+    if (ready) SplashScreen.hideAsync();
+  }, [ready]);
+  if (!ready) return null;
+
+  const signedIn = status === 'signedIn';
+  const nav = light ? DefaultTheme : DarkTheme;
+  return (
+    <QueryClientProvider client={queryClient}>
+      <ThemeProvider value={{ ...nav, colors: { ...nav.colors, background: c.background, card: c.background, primary: c.primary, text: c.onSurface } }}>
+        <StatusBar style={light ? 'dark' : 'light'} />
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.background } }}>
+          <Stack.Protected guard={!signedIn}>
+            <Stack.Screen name="(auth)" />
+          </Stack.Protected>
+          <Stack.Protected guard={signedIn && !hasPlan}>
+            <Stack.Screen name="onboarding" options={{ gestureEnabled: false }} />
+          </Stack.Protected>
+          <Stack.Protected guard={signedIn && hasPlan}>
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="account/password" options={{ ...stackOptions(c), headerShown: true, title: 'Change password', presentation: 'modal' }} />
+            <Stack.Screen name="account/reminders" options={{ ...stackOptions(c), headerShown: true, title: 'Reminders', presentation: 'modal' }} />
+            <Stack.Screen name="account/delete" options={{ ...stackOptions(c), headerShown: true, title: 'Delete account', presentation: 'modal' }} />
+            <Stack.Screen name="journal/new" options={{ ...stackOptions(c), headerShown: true, title: 'Daily log', presentation: 'modal' }} />
+            <Stack.Screen name="journal/[id]" options={{ ...stackOptions(c), headerShown: true, title: 'Journal' }} />
+            <Stack.Screen name="journal/index" options={{ ...stackOptions(c), headerShown: true, title: 'Journal' }} />
+            <Stack.Screen name="pro" options={{ ...stackOptions(c), headerShown: true, title: 'Kairo Pro', presentation: 'modal' }} />
+          </Stack.Protected>
+        </Stack>
+      </ThemeProvider>
+    </QueryClientProvider>
+  );
+}

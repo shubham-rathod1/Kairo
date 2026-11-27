@@ -1,0 +1,168 @@
+import { AppState } from 'react-native';
+
+import { getNotifications } from '@/lib/notifications';
+import { dayKey, levelFromXp } from '@/lib/progress';
+import { useAuth } from '@/store/auth';
+import { periodKey, streak, useGame } from '@/store/game';
+import { useLogs, visible } from '@/store/logs';
+import { useReminders, type ReminderId } from '@/store/reminders';
+
+const CHANNEL = 'reminders';
+const DAYS_AHEAD = 7;
+
+/** Weekdays (0 = Sunday) we treat as training days for a given split length. */
+const TRAINING_DAYS: Record<number, number[]> = {
+  1: [3],
+  2: [2, 5],
+  3: [1, 3, 5],
+  4: [1, 2, 4, 5],
+  5: [1, 2, 3, 4, 5],
+  6: [1, 2, 3, 4, 5, 6],
+  7: [0, 1, 2, 3, 4, 5, 6],
+};
+
+type Planned = { id: ReminderId; date: Date; title: string; body: string; url: string };
+
+/**
+ * Build the next week of one-off reminders from the current plan and today's progress.
+ * One-off dates (not repeating rules) let us skip what's already done: no streak nag after
+ * every quest is cleared, no meal nudge once protein is hit, no workout ping on rest days.
+ */
+export function planReminders(now = new Date()): Planned[] {
+  const { items } = useReminders.getState();
+  const game = useGame.getState();
+  const logs = useLogs.getState();
+  if (!game.plan) return [];
+
+  const today = dayKey(now);
+  const daily = game.quests.filter((q) => q.cadence === 'daily');
+  const doneToday = daily.filter((q) => (game.done[periodKey(q)] ?? []).includes(q.id)).length;
+  const left = daily.length - doneToday;
+  const workouts = visible(logs.workouts);
+  const trainedToday = workouts.some((w) => w.day === today);
+  const proteinToday = visible(logs.meals)
+    .filter((m) => m.day === today)
+    .reduce((n, m) => n + m.proteinG, 0);
+  const target = game.plan.diet.dailyProteinG;
+  const split = game.plan.training.split;
+  const trainingDays = TRAINING_DAYS[Math.min(7, split.length)] ?? [1, 3, 5];
+  const xpToday = daily.reduce((n, q) => n + q.xp, 0);
+  const { level } = levelFromXp(game.totalXp);
+  const currentStreak = streak(game.activeDays);
+
+  const out: Planned[] = [];
+  for (let d = 0; d < DAYS_AHEAD; d++) {
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d);
+    const isToday = d === 0;
+    const at = (id: ReminderId) => new Date(day.getFullYear(), day.getMonth(), day.getDate(), Math.floor(items[id].minutes / 60), items[id].minutes % 60);
+    const push = (p: Planned) => {
+      if (items[p.id].on && p.date.getTime() > now.getTime() + 30_000) out.push(p);
+    };
+
+    push({ id: 'morning', date: at('morning'), title: 'Your daily quests are up', body: `${daily.length} quests, ${xpToday} XP on the table. Level ${level} is waiting.`, url: '/' });
+
+    if (trainingDays.includes(day.getDay()) && !(isToday && trainedToday)) {
+      const nth = trainingDays.indexOf(day.getDay());
+      push({ id: 'workout', date: at('workout'), title: `Training day: ${split[nth % split.length]}`, body: 'Log it when you are done for +25 Strength XP.', url: '/train' });
+    }
+
+    if (!(isToday && target && proteinToday >= target)) {
+      push({ id: 'meals', date: at('meals'), title: 'Fuel check', body: target ? `Log your meals to hit ${target} g of protein today.` : 'Log what you ate to keep your diet on track.', url: '/fuel' });
+    }
+
+    if (!(isToday && left === 0)) {
+      const body = isToday
+        ? `${left} quest${left === 1 ? '' : 's'} left today. ${currentStreak ? `Keep your ${currentStreak}-day streak alive.` : 'Start a streak tonight.'}`
+        : 'Clear at least one quest before midnight to keep your streak.';
+      push({ id: 'streak', date: at('streak'), title: 'Streak check', body, url: '/' });
+    }
+
+    if (day.getDay() === 0) {
+      push({ id: 'money', date: at('money'), title: 'Weekly money review', body: 'Two minutes: check your spending against this month’s budget.', url: '/wealth' });
+    }
+  }
+  return out;
+}
+
+let configured = false;
+
+async function configure() {
+  const Notifications = getNotifications();
+  if (configured || !Notifications) return;
+  configured = true;
+  Notifications.setNotificationHandler({
+    handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
+  });
+  if (process.env.EXPO_OS === 'android') {
+    await Notifications.setNotificationChannelAsync(CHANNEL, {
+      name: 'Reminders',
+      description: 'Daily quests, training days, meals, streak and money reviews',
+      importance: Notifications.AndroidImportance.HIGH,
+      lightColor: '#7C5CFF',
+    });
+  }
+}
+
+/** Ask for notification permission. Returns whether we may post notifications. */
+export async function requestReminderPermission(): Promise<boolean> {
+  const Notifications = getNotifications();
+  if (!Notifications) return false;
+  await configure();
+  const current = await Notifications.getPermissionsAsync();
+  if (current.granted) return true;
+  if (!current.canAskAgain) return false;
+  return (await Notifications.requestPermissionsAsync()).granted;
+}
+
+let running: Promise<void> | null = null;
+
+/** Replace every scheduled reminder with a fresh week built from current progress. */
+export function rescheduleReminders(): Promise<void> {
+  const Notifications = getNotifications();
+  if (!Notifications) return Promise.resolve();
+  running ??= (async () => {
+    try {
+      await configure();
+      await Notifications.cancelAllScheduledNotificationsAsync();
+      const signedIn = useAuth.getState().status === 'signedIn';
+      if (!signedIn || !useReminders.getState().enabled) return;
+      if (!(await Notifications.getPermissionsAsync()).granted) return;
+      for (const p of planReminders()) {
+        await Notifications.scheduleNotificationAsync({
+          content: { title: p.title, body: p.body, data: { url: p.url } },
+          trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: p.date, channelId: CHANNEL },
+        });
+      }
+    } catch {
+      // Scheduling is best effort; the next change or app open retries.
+    } finally {
+      running = null;
+    }
+  })();
+  return running;
+}
+
+let started = false;
+
+/** Keep reminders current: on launch, on foreground, and shortly after progress or settings change. */
+export function startReminders() {
+  if (started || !getNotifications()) return;
+  started = true;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const soon = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => void rescheduleReminders(), 2000);
+  };
+  useReminders.subscribe(soon);
+  useLogs.subscribe(soon);
+  useGame.subscribe((s, prev) => {
+    if (s.done !== prev.done || s.plan !== prev.plan) soon();
+  });
+  useAuth.subscribe((s, prev) => {
+    if (s.status !== prev.status) soon();
+  });
+  AppState.addEventListener('change', (state) => {
+    if (state === 'active') soon();
+  });
+  soon();
+}
