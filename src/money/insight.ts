@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { numbersFit } from '../ai/numbers.js';
 import { findViolation } from '../plans/guardrails.js';
 
 /** What the app sends: this month's totals, already added up on the phone. No notes, no merchants. */
@@ -23,6 +24,11 @@ export type Spending = z.infer<typeof SpendingSchema>;
 export type SpendingFacts = {
   spent: number;
   budget: number;
+  /** Share of the month's budget already spent, in percent. */
+  spentPct: number;
+  /** Budget left, and what that allows per remaining day (both 0 when over). */
+  left: number;
+  perDayLeft: number;
   projected: number;
   onTrack: boolean;
   savedSoFar: number;
@@ -37,7 +43,27 @@ export function factsOf(s: Spending): SpendingFacts {
     .sort((a, b) => b.total - a.total)
     .slice(0, 3)
     .map((c) => ({ name: c.name, total: Math.round(c.total), sharePct: spent ? Math.round((c.total / spent) * 100) : 0 }));
-  return { spent: Math.round(spent), budget: Math.round(budget), projected, onTrack: projected <= budget, savedSoFar: Math.round(s.income - spent), top };
+  const left = Math.max(0, Math.round(budget - spent));
+  const daysLeft = Math.max(1, s.daysInMonth - s.dayOfMonth + 1);
+  return {
+    spent: Math.round(spent),
+    budget: Math.round(budget),
+    spentPct: budget ? Math.round((spent / budget) * 100) : 0,
+    left,
+    perDayLeft: Math.round(left / daysLeft),
+    projected,
+    onTrack: projected <= budget,
+    savedSoFar: Math.round(s.income - spent),
+    top,
+  };
+}
+
+/** Every figure the model may quote: the rules' numbers and the user's own totals. */
+export function allowedNumbers(s: Spending, f: SpendingFacts) {
+  const amounts = [s.income, s.saveTarget, f.spent, f.budget, f.left, f.perDayLeft, f.projected, f.savedSoFar, Math.abs(f.projected - f.budget), s.dayOfMonth, s.daysInMonth, s.daysInMonth - s.dayOfMonth];
+  for (const c of s.categories) amounts.push(c.total, c.count);
+  const percents = [f.spentPct, ...f.top.map((t) => t.sharePct), s.income ? Math.round((s.saveTarget / s.income) * 100) : 0];
+  return { amounts, percents };
 }
 
 export const MoneyDraftSchema = z.object({
@@ -113,9 +139,19 @@ export async function buildMoneyInsight(s: Spending, model: MoneyModel, userId?:
   if (!d) return ruleInsight(s, facts, 'no-reply');
   const parsed = MoneyDraftSchema.safeParse(d);
   if (!parsed.success) return ruleInsight(s, facts, 'shape');
-  const clean = (xs: string[], n: number) => xs.map((x) => x.trim().slice(0, 160)).filter(Boolean).slice(0, n);
-  const out = { headline: parsed.data.headline.trim().slice(0, 200), observations: clean(parsed.data.observations, 3), tips: clean(parsed.data.tips, 3) };
-  if (!out.headline || out.tips.length < 2) return ruleInsight(s, facts, 'shape');
+  // Any sentence quoting a number the rules did not produce is dropped; the headline falls back to the rule one.
+  const allowed = allowedNumbers(s, facts);
+  const fits = (x: string) => numbersFit(x, allowed);
+  const rules = ruleInsight(s, facts);
+  const clean = (xs: string[], n: number) => xs.map((x) => x.trim().slice(0, 160)).filter((x) => x && fits(x)).slice(0, n);
+  const headline = parsed.data.headline.trim().slice(0, 200);
+  const tips = clean(parsed.data.tips, 3);
+  const out = {
+    headline: headline && fits(headline) ? headline : rules.headline,
+    observations: clean(parsed.data.observations, 3),
+    tips: tips.length >= 2 ? tips : [...tips, ...rules.tips.filter((t) => !tips.includes(t))].slice(0, 3),
+  };
+  if (!parsed.data.tips.length) return ruleInsight(s, facts, 'shape');
   const bad = findViolation([out.headline, ...out.observations, ...out.tips], 'any');
   if (bad) return ruleInsight(s, facts, bad);
   return { source: 'ai', ...out, facts };

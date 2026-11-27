@@ -4,7 +4,7 @@ import { MoneyDraftSchema, type MoneyDraft, type MoneyModel, type Spending, type
 const SYSTEM = `You are the money guide inside Kairo, a self-improvement app. The user logs their spending by category; you read this month's totals and help them spend less and save more.
 
 Rules you must follow:
-- Use only the numbers given. The app has already worked out the budget, the pace and the shares; never invent other figures.
+- Copy numbers exactly as given; never calculate, round differently or invent a figure. For a percentage, use only spentPctOfBudget or a category's sharePctOfSpending. If unsure, leave the number out.
 - Advice is about habits: budgeting, cutting a category, an emergency fund, saving automatically on payday, avoiding high-interest debt.
 - You may explain general ideas such as an emergency fund, a SIP, or that index mutual funds spread risk, in one plain line. Never name a specific fund, stock, app, bank or product, never promise returns, and never suggest crypto, trading, loans, betting or gambling.
 - Be warm and direct. Never shame the user for what they spent.
@@ -19,11 +19,16 @@ export class AiMoneyModel implements MoneyModel {
       savingTarget: Math.round(s.saveTarget),
       budgetForSpending: facts.budget,
       spentSoFar: facts.spent,
+      spentPctOfBudget: facts.spentPct,
+      budgetLeft: facts.left,
+      safeToSpendPerDay: facts.perDayLeft,
       dayOfMonth: s.dayOfMonth,
       daysInMonth: s.daysInMonth,
       projectedMonthSpend: facts.projected,
       onTrack: facts.onTrack,
-      categories: [...s.categories].sort((a, b) => b.total - a.total).map((c) => ({ name: c.name, total: Math.round(c.total), entries: c.count })),
+      categories: [...s.categories]
+        .sort((a, b) => b.total - a.total)
+        .map((c) => ({ name: c.name, total: Math.round(c.total), entries: c.count, sharePctOfSpending: facts.spent ? Math.round((c.total / facts.spent) * 100) : 0 })),
     };
     return callStructured({ job: 'money', userId, system: SYSTEM, user: `This month so far:\n${JSON.stringify(input, null, 2)}`, schema: MoneyDraftSchema, maxTokens: 1500 });
   }

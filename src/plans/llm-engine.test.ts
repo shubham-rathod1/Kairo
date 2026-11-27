@@ -43,6 +43,16 @@ class Fake implements PlanModel {
 }
 
 describe('LlmPlanEngine', () => {
+  it('replaces money milestones the saving plan cannot reach', async () => {
+    const plan = await new LlmPlanEngine(new Fake(good)).generate(profile);
+    const monthly = plan.money.monthlySaveTarget;
+    const over = { ...good, dreams: [good.dreams[0]!, { dream: 'Start a company', milestones: ['Open a savings pot', `Save ₹${monthly}`, 'Ship a prototype', `1 year: ₹${monthly * 20} saved`] }] };
+    const fixed = await new LlmPlanEngine(new Fake(over)).generate(profile);
+    expect(fixed.dreams[1]!.milestones).not.toContain(`1 year: ₹${monthly * 20} saved`);
+    const fine = { ...good, dreams: [good.dreams[0]!, { dream: 'Start a company', milestones: ['Open a savings pot', `Save ₹${monthly}`, 'Ship a prototype', `1 year: ₹${monthly * 12} saved`] }] };
+    expect((await new LlmPlanEngine(new Fake(fine)).generate(profile)).dreams[1]!.milestones[3]).toBe(`1 year: ₹${monthly * 12} saved`);
+  });
+
   it('uses the AI words but keeps rule-based numbers', async () => {
     const fake = new Fake(good);
     const plan = await new LlmPlanEngine(fake).generate(profile);

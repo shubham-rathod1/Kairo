@@ -39,6 +39,14 @@ describe('money insight', () => {
     expect(r.facts.spent).toBe(15000);
   });
 
+  it('drops sentences with numbers the rules did not produce, keeping the rest', async () => {
+    const r = await buildMoneyInsight(s, model({ headline: "You're on track, spending just 26% of your budget.", observations: ['Food is 60% of spending.', 'Shopping is 90%.'], tips: ['Pack lunch 3 days a week', 'Save ₹99,999 tomorrow', 'Move savings on payday'] }));
+    expect(r.source).toBe('ai');
+    expect(r.headline).toMatch(/At this pace/);
+    expect(r.observations).toEqual(['Food is 60% of spending.']);
+    expect(r.tips).toEqual(['Pack lunch 3 days a week', 'Move savings on payday']);
+  });
+
   it('throws out investment picks and falls back to rules', async () => {
     const r = await buildMoneyInsight(s, model({ headline: 'Ok', observations: [], tips: ['Put it in bitcoin', 'Save', 'Spend less'] }));
     expect(r).toMatchObject({ source: 'rules', reason: 'unsafe:bitcoin' });

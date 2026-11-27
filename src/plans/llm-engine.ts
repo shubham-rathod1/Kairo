@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { largestAmount } from '../ai/numbers.js';
 import { clamp, findViolation } from './guardrails.js';
 import { TemplatePlanEngine } from './template-engine.js';
 import type { Plan, PlanEngine, Profile, Quest } from './types.js';
@@ -39,6 +40,9 @@ export type AiInput = {
   diet: Profile['diet'];
   dailyProteinG: number | null;
   saveTargetPct: number;
+  /** What the saving plan adds up to, so money milestones stay realistic. */
+  monthlySaveTarget: number;
+  savedInOneYear: number;
   currentHabits: string[];
   wantedHabits: string[];
   dreams: string[];
@@ -63,6 +67,8 @@ export function toAiInput(p: Profile, base: Plan): AiInput {
     diet: p.diet,
     dailyProteinG: base.diet.dailyProteinG,
     saveTargetPct: base.money.saveTargetPct,
+    monthlySaveTarget: base.money.monthlySaveTarget,
+    savedInOneYear: base.money.monthlySaveTarget * 12,
     currentHabits: p.currentHabits.slice(0, 10),
     wantedHabits: p.wantedHabits.slice(0, 10),
     dreams: p.dreams.slice(0, 3),
@@ -111,9 +117,14 @@ export class LlmPlanEngine implements PlanEngine {
     if (quests.length < 3) return fallback('too-few-quests');
 
     const split = d.trainingSplit.length === base.training.daysPerWeek ? d.trainingSplit.map((s) => s.trim().slice(0, 40)) : base.training.split;
+    // Money milestones must fit the saving plan: this week, 30 days, 90 days, 1 year (5% slack).
+    const horizonMonths = [0.25, 1, 3, 12, 24];
+    const fitsSaving = (m: string, i: number) => largestAmount(m) <= base.money.monthlySaveTarget * (horizonMonths[i] ?? 24) * 1.05;
     const dreams = profile.dreams.map((dream, i) => {
       const m = d.dreams[i]?.milestones.filter(Boolean).slice(0, 5);
-      return { dream, milestones: m && m.length >= 2 ? m.map((x) => x.slice(0, 80)) : base.dreams[i]!.milestones };
+      const ok = m && m.length >= 2 && m.every(fitsSaving);
+      if (m && !ok) this.log?.warn({ why: 'money-milestone' }, 'AI dream milestones did not fit the saving plan, using template ones');
+      return { dream, milestones: ok ? m.map((x) => x.slice(0, 80)) : base.dreams[i]!.milestones };
     });
     const dietNotes = d.dietNotes.filter(Boolean).slice(0, 4);
     const moneySteps = d.moneySteps.filter(Boolean).slice(0, 5);
