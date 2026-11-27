@@ -48,13 +48,48 @@ const UNSAFE = [
   'betting',
 ];
 
+/** The one rule the model is shown for this user's diet. */
+export const DIET_RULE: Record<Profile['diet'], string> = {
+  any: 'No restrictions.',
+  vegetarian: 'Vegetarian: no meat, fish or eggs. Dairy is fine.',
+  eggetarian: 'Eggetarian: no meat or fish. Eggs and dairy are fine.',
+  pescatarian: 'Pescatarian: no meat. Fish, eggs and dairy are fine.',
+  vegan: 'Vegan: no animal products at all, including dairy, eggs and honey.',
+  jain: 'Jain: no meat, fish or eggs, and no root vegetables (onion, garlic, potato, carrot, beetroot, radish, ginger). Dairy is fine.',
+  halal: 'Halal: no pork or alcohol.',
+  kosher: 'Kosher: no pork or shellfish.',
+  keto: 'Keto: no rice, roti, bread, pasta, sugar or potato.',
+};
+
 const words = (text: string) => text.toLowerCase().match(/[a-z]+/g) ?? [];
+const NEGATIONS = new Set(['no', 'not', 'without', 'avoid', 'avoiding', 'skip', 'never', 'excluding', 'exclude', 'zero', 'nor']);
+const LIST_GLUE = new Set(['or', 'and', 'any', 'also', 'even', 'other']);
+
+/**
+ * A banned food named only to rule it out ("no meat, fish or eggs") is fine. Within one clause, walk back
+ * from the food over other banned foods and list words; if that lands on a negation, it is a "no" list.
+ */
+function negated(clause: string[], i: number, banned: Set<string>): boolean {
+  let j = i - 1;
+  while (j >= 0 && (banned.has(clause[j]!) || LIST_GLUE.has(clause[j]!))) j--;
+  return j >= 0 && NEGATIONS.has(clause[j]!);
+}
+
+/** The first diet word used as food (not inside a "no ..." list), or null. */
+function dietHit(text: string, banned: Set<string>): string | null {
+  for (const part of text.split(/[.;:!?\n]|\bbut\b|\binstead\b/i)) {
+    const clause = words(part);
+    const i = clause.findIndex((w, k) => banned.has(w) && !negated(clause, k, banned));
+    if (i >= 0) return clause[i]!;
+  }
+  return null;
+}
 
 /** Returns the first problem found, or null when the text is safe for this diet. */
 export function findViolation(texts: string[], diet: Profile['diet']): string | null {
   const banned = new Set(DIET_BANNED[diet]);
   for (const t of texts) {
-    const hit = words(t).find((w) => banned.has(w));
+    const hit = dietHit(t, banned);
     if (hit) return `diet:${hit}`;
     const lower = t.toLowerCase();
     const unsafe = UNSAFE.find((u) => lower.includes(u));

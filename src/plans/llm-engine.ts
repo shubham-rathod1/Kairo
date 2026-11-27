@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { largestAmount } from '../ai/numbers.js';
-import { clamp, findViolation } from './guardrails.js';
+import { clamp, DIET_RULE, findViolation } from './guardrails.js';
 import { TemplatePlanEngine } from './template-engine.js';
 import type { Plan, PlanEngine, Profile, Quest } from './types.js';
 
@@ -38,6 +38,8 @@ export type AiInput = {
   trainingLevel: Profile['trainingLevel'];
   trainingDaysPerWeek: number;
   diet: Profile['diet'];
+  /** The only diet rule the model sees, so it does not echo other diets' forbidden foods. */
+  dietRule: string;
   dailyProteinG: number | null;
   saveTargetPct: number;
   /** What the saving plan adds up to, so money milestones stay realistic. */
@@ -65,6 +67,7 @@ export function toAiInput(p: Profile, base: Plan): AiInput {
     trainingLevel: p.trainingLevel,
     trainingDaysPerWeek: base.training.daysPerWeek,
     diet: p.diet,
+    dietRule: DIET_RULE[p.diet],
     dailyProteinG: base.diet.dailyProteinG,
     saveTargetPct: base.money.saveTargetPct,
     monthlySaveTarget: base.money.monthlySaveTarget,
@@ -131,7 +134,11 @@ export class LlmPlanEngine implements PlanEngine {
 
     const texts = [d.summary, ...quests.map((q) => q.title), ...split, ...dietNotes, ...moneySteps, ...dreams.flatMap((x) => x.milestones)];
     const violation = findViolation(texts, profile.diet);
-    if (violation) return fallback(violation);
+    if (violation) {
+      // Plan text holds no private data; log the sentence so prompt problems can be fixed.
+      this.log?.warn({ why: violation, text: texts.find((t) => findViolation([t], profile.diet)) }, 'AI plan text rejected');
+      return fallback(violation);
+    }
 
     return {
       source: 'llm',

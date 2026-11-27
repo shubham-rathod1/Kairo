@@ -20,6 +20,14 @@ describe('numbers the model wrote', () => {
     expect(numbersFit('Save ₹5,000 more.', allowed)).toBe(false);
   });
 
+  it('checks day counts against the days actually left (the 27 days slip)', () => {
+    const allowed = { amounts: [38000, 9500], percents: [41], days: [4] };
+    expect(numbersFit('You have ₹38,000 left, enough for 27 days at ₹9,500/day.', allowed)).toBe(false);
+    expect(numbersFit('You have ₹38,000 left: ₹9,500/day for the last 4 days.', allowed)).toBe(true);
+    expect(numbersFit('Cook at home 3 days a week and read 20 pages.', allowed)).toBe(true);
+    expect(numbersFit('Spend 45 on snacks.', allowed)).toBe(false);
+  });
+
   it('counts only money as money', () => {
     expect(largestAmount('1 year: ₹300,000 saved')).toBe(300000);
     expect(largestAmount('Save 3 lakh')).toBe(300000);

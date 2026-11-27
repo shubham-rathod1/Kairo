@@ -72,6 +72,19 @@ describe('LlmPlanEngine', () => {
     expect(JSON.stringify(fake.seen)).not.toContain('80000');
   });
 
+  it('allows a diet note that only rules foods out', async () => {
+    const ok = { ...good, dietNotes: ['No meat, fish, eggs, onion or garlic: build meals on dal, paneer and curd.', 'Avoid potato; use sweet lauki instead.'] };
+    expect((await new LlmPlanEngine(new Fake(ok)).generate(profile)).source).toBe('llm');
+    const bad = { ...good, dietNotes: ['No meat, but add eggs to breakfast.'] };
+    expect((await new LlmPlanEngine(new Fake(bad)).generate(profile)).source).toBe('template:diet:eggs');
+  });
+
+  it('shows the model only this user\'s diet rule', async () => {
+    const fake = new Fake(good);
+    await new LlmPlanEngine(fake).generate(profile);
+    expect(fake.seen?.dietRule).toMatch(/^Jain/);
+  });
+
   it('falls back when the plan breaks the diet', async () => {
     const bad = { ...good, dietNotes: ['Add garlic and onion to your dal.'] };
     const plan = await new LlmPlanEngine(new Fake(bad)).generate(profile);

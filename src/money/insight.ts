@@ -29,6 +29,8 @@ export type SpendingFacts = {
   /** Budget left, and what that allows per remaining day (both 0 when over). */
   left: number;
   perDayLeft: number;
+  /** Days left in the month, counting today. */
+  daysLeft: number;
   projected: number;
   onTrack: boolean;
   savedSoFar: number;
@@ -51,6 +53,7 @@ export function factsOf(s: Spending): SpendingFacts {
     spentPct: budget ? Math.round((spent / budget) * 100) : 0,
     left,
     perDayLeft: Math.round(left / daysLeft),
+    daysLeft,
     projected,
     onTrack: projected <= budget,
     savedSoFar: Math.round(s.income - spent),
@@ -60,10 +63,10 @@ export function factsOf(s: Spending): SpendingFacts {
 
 /** Every figure the model may quote: the rules' numbers and the user's own totals. */
 export function allowedNumbers(s: Spending, f: SpendingFacts) {
-  const amounts = [s.income, s.saveTarget, f.spent, f.budget, f.left, f.perDayLeft, f.projected, f.savedSoFar, Math.abs(f.projected - f.budget), s.dayOfMonth, s.daysInMonth, s.daysInMonth - s.dayOfMonth];
+  const amounts = [s.income, s.saveTarget, f.spent, f.budget, f.left, f.perDayLeft, f.projected, f.savedSoFar, Math.abs(f.projected - f.budget)];
   for (const c of s.categories) amounts.push(c.total, c.count);
   const percents = [f.spentPct, ...f.top.map((t) => t.sharePct), s.income ? Math.round((s.saveTarget / s.income) * 100) : 0];
-  return { amounts, percents };
+  return { amounts, percents, days: [f.daysLeft] };
 }
 
 export const MoneyDraftSchema = z.object({

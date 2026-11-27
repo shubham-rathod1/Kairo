@@ -22,6 +22,7 @@ export class AiMoneyModel implements MoneyModel {
       spentPctOfBudget: facts.spentPct,
       budgetLeft: facts.left,
       safeToSpendPerDay: facts.perDayLeft,
+      daysLeftInMonth: facts.daysLeft,
       dayOfMonth: s.dayOfMonth,
       daysInMonth: s.daysInMonth,
       projectedMonthSpend: facts.projected,
