@@ -47,6 +47,8 @@ type JournalState = {
   save: (text: string, source: JournalEntry['source']) => Promise<JournalEntry>;
   /** Ask again for an insight that did not come through (error, timeout, offline). */
   retryInsight: (id: string) => Promise<JournalEntry | null>;
+  /** Change an entry's words. Kairo reads it again if the words changed. */
+  edit: (id: string, text: string) => Promise<JournalEntry | null>;
   remove: (id: string) => void;
   /** Push anything pending, then pull the latest entries and allowance. */
   refresh: () => Promise<void>;
@@ -95,6 +97,18 @@ export const useJournal = create<JournalState>()(
             return await push(e);
           } catch {
             return null;
+          }
+        },
+
+        edit: async (id, text) => {
+          const e = get().entries[id];
+          if (!e) return null;
+          const changed: JournalEntry = { ...e, text: text.trim(), updatedAt: Date.now(), pending: true };
+          set({ entries: upsert(get().entries, changed) });
+          try {
+            return await push(changed);
+          } catch {
+            return get().entries[id] ?? null;
           }
         },
 

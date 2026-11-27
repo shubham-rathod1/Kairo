@@ -49,6 +49,9 @@ const ICONS = {
   stop: { md: 'stop', sf: 'stop.fill' },
   support: { md: 'volunteer-activism', sf: 'hand.raised.fill' },
   call: { md: 'call', sf: 'phone.fill' },
+  edit: { md: 'edit', sf: 'pencil' },
+  school: { md: 'school', sf: 'graduationcap.fill' },
+  expand: { md: 'expand-more', sf: 'chevron.down' },
 } as const satisfies Record<string, { md: keyof typeof MaterialIcons.glyphMap; sf: string }>;
 
 export type IconName = keyof typeof ICONS;

@@ -75,6 +75,8 @@ export default function EntryScreen() {
         </Surface>
       </Section>
 
+      <Button label="Edit entry" variant="tonal" icon="edit" onPress={() => router.push({ pathname: '/journal/new', params: { id: entry.id } })} />
+
       <Button
         label="Delete entry"
         variant="text"

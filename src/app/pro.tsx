@@ -15,6 +15,7 @@ const PERKS: { icon: IconName; title: string; body: string }[] = [
   { icon: 'book', title: 'Kairo reads your day', body: 'A summary, your mood and what to try tomorrow after every log' },
   { icon: 'spark', title: 'Quest ideas made for you', body: 'Small daily quests from what you actually said' },
   { icon: 'refresh', title: 'Plans that keep up', body: 'Rebuild your training, diet and money plan with AI anytime' },
+  { icon: 'wallet', title: 'Personal spending tips', body: 'Kairo reads your month and shows where to save' },
   { icon: 'brain', title: 'Your mood over time', body: 'See which habits lift your days' },
 ];
 

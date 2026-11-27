@@ -7,6 +7,7 @@ import { onSignOut, useAuth } from '@/store/auth';
 import { progressOf, useGame, type Progress } from '@/store/game';
 import { stopBilling, useBilling } from '@/lib/billing';
 import { useJournal } from '@/store/journal';
+import { useMoney } from '@/store/money';
 import { payload, useLogs, type LogKind } from '@/store/logs';
 
 const CURSOR_KEY = 'kairo-sync-cursor';
@@ -100,6 +101,7 @@ export function startSync() {
     useLogs.getState().reset();
     useGame.getState().reset();
     useJournal.getState().reset();
+    useMoney.getState().reset();
     useBilling.getState().reset();
     void stopBilling();
     void kvStorage.removeItem(CURSOR_KEY);

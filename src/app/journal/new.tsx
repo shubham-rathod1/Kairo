@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 
@@ -19,11 +19,15 @@ const LANGS: { id: DictationLang; label: string }[] = [
 
 export default function NewEntry() {
   const c = useTheme();
-  const d = useDictation();
+  /** With an id, this screen edits that entry instead of starting a new one. */
+  const { id: editId } = useLocalSearchParams<{ id?: string }>();
+  const editing = useJournal((s) => (editId ? s.entries[editId] : undefined));
+  const d = useDictation(editing?.text ?? '');
   const [lang, setLang] = useState<DictationLang>('en-IN');
   const [usedVoice, setUsedVoice] = useState(false);
   const [saving, setSaving] = useState(false);
   const save = useJournal((s) => s.save);
+  const edit = useJournal((s) => s.edit);
   const usage = useJournal((s) => s.usage);
   const refresh = useJournal((s) => s.refresh);
   const addQuest = useGame((s) => s.addQuest);
@@ -55,6 +59,12 @@ export default function NewEntry() {
   const submit = async () => {
     if (d.listening) d.stop();
     setSaving(true);
+    if (editing) {
+      await edit(editing.id, d.text || d.interim);
+      setSaving(false);
+      router.back();
+      return;
+    }
     const entry = await save(d.text || d.interim, usedVoice ? 'voice' : 'typed');
     addQuest(JOURNAL_QUEST, 'journal');
     autoComplete((x) => x.id === 'journal');
@@ -64,9 +74,9 @@ export default function NewEntry() {
 
   return (
     <FormScreen
-      title="How did today go?"
-      body="Talk freely: training, food, money, work, how you felt. You can edit the words before saving."
-      cta={saving ? 'Reading your day…' : 'Save entry'}
+      title={editing ? 'Edit your entry' : 'How did today go?'}
+      body={editing ? 'Change the words, or tap the mic to add more.' : 'Talk or type freely: training, food, money, work, how you felt. You can edit the words before saving.'}
+      cta={saving ? 'Saving…' : editing ? 'Save changes' : 'Save entry'}
       canSubmit={(d.text + d.interim).trim().length > 2 && !saving}
       loading={saving}
       onSubmit={submit}

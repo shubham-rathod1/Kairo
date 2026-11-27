@@ -5,6 +5,7 @@ import { AppText } from '@/components/app-text';
 import { IconTile, Row, RoundAction, StatTile } from '@/components/bits';
 import { Button } from '@/components/button';
 import { InfoRow } from '@/components/info-row';
+import { MoneyBasics, MoneyCheck } from '@/components/money-check';
 import { EmptyRow, LogRow } from '@/components/log-row';
 import { TabScreen } from '@/components/screen';
 import { Section, Surface } from '@/components/section';
@@ -69,6 +70,8 @@ export default function WealthScreen() {
         <StatTile label="Per day" value={fmt.format(Math.max(0, left) / Math.max(1, daysLeft))} hint="Safe to spend daily" icon="wallet" color={c.secondary} />
       </Row>
 
+      <MoneyCheck month={month} currency={profile.currency} income={profile.monthlyIncome + extraIncome} saveTarget={plan.money.monthlySaveTarget} txns={thisMonth} />
+
       <Section title="Dreams">
         <View style={{ gap: space.sm }}>
           {plan.dreams.map((d) => (
@@ -128,6 +131,8 @@ export default function WealthScreen() {
           ))}
         </Surface>
       </Section>
+
+      <MoneyBasics />
     </TabScreen>
   );
 }
