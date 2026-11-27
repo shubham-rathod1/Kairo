@@ -64,6 +64,17 @@ services:
       - ./certs/server-chain.crt:/certs/server-chain.crt:ro
       - ./certs/server.key:/certs/server.key:ro
 
+  # Real HTTPS on https://<your-hostname> via Cloudflare Tunnel (no open ports, no certs):  --profile tunnel
+  # In Cloudflare: Zero Trust > Networks > Tunnels > create, public hostname -> http://api:4000
+  tunnel:
+    profiles: ["tunnel"]
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    depends_on: [api]
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+
 volumes:
   db-data:
   caddy-data:
