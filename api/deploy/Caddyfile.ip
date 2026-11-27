@@ -1,0 +1,17 @@
+# HTTPS on the bare IP with Kairo's own CA (the apps trust that CA). Port 8443, no domain needed.
+{
+	auto_https off
+}
+:8443 {
+	tls /certs/server-chain.crt /certs/server.key
+	encode zstd gzip
+	# Public CA certificate, for iPhones to install as a trusted profile.
+	handle /kairo-ca.crt {
+		header Content-Type application/x-x509-ca-cert
+		root * /certs
+		file_server
+	}
+	handle {
+		reverse_proxy api:4000
+	}
+}

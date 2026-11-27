@@ -1,0 +1,82 @@
+# Production stack for one small VPS: Caddy (HTTPS) -> API -> Postgres.
+# Run from this folder:  docker compose -f docker-compose.prod.yml --env-file .env up -d --build
+name: kairo
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: kairo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: kairo
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kairo -d kairo"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    # No ports published: only reachable from the api container.
+
+  api:
+    build: ..
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      DATABASE_URL: postgres://kairo:${POSTGRES_PASSWORD}@db:5432/kairo
+    # Migrations run on every start (Dockerfile CMD), then the server starts.
+    # Loopback only: for a server that already has nginx in front (see README "Behind an existing nginx").
+    ports:
+      - "127.0.0.1:${API_HOST_PORT:-4010}:4000"
+
+  # Only on a fresh server with ports 80/443 free:  --profile caddy
+  caddy:
+    profiles: ["caddy"]
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [api]
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      API_DOMAIN: ${API_DOMAIN:?set API_DOMAIN in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+  # IP:port HTTPS with Kairo's own certificate:  --profile ip
+  edge:
+    profiles: ["ip"]
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [api]
+    ports:
+      - "8443:8443"
+    volumes:
+      - ./Caddyfile.ip:/etc/caddy/Caddyfile:ro
+      - ./certs/server-chain.crt:/certs/server-chain.crt:ro
+      - ./certs/server.key:/certs/server.key:ro
+      - ./certs/ca.crt:/certs/kairo-ca.crt:ro
+
+  # Real HTTPS on https://<your-hostname> via Cloudflare Tunnel (no open ports, no certs):  --profile tunnel
+  # In Cloudflare: Zero Trust > Networks > Tunnels > create, public hostname -> http://api:4000
+  tunnel:
+    profiles: ["tunnel"]
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    depends_on: [api]
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+
+volumes:
+  db-data:
+  caddy-data:
+  caddy-config:

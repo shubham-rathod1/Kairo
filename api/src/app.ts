@@ -1,0 +1,79 @@
+import cors from '@fastify/cors';
+import helmet from '@fastify/helmet';
+import jwt from '@fastify/jwt';
+import rateLimit from '@fastify/rate-limit';
+import { sql } from 'drizzle-orm';
+import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
+import { ZodError } from 'zod';
+
+import { config, isProd } from './config.js';
+import { db } from './db/client.js';
+import { authRoutes } from './routes/auth.js';
+import { billingRoutes } from './routes/billing.js';
+import { journalRoutes } from './routes/journal.js';
+import { moneyRoutes } from './routes/money.js';
+import { meRoutes } from './routes/me.js';
+import { planRoutes } from './routes/plans.js';
+import { syncRoutes } from './routes/sync.js';
+
+declare module '@fastify/jwt' {
+  interface FastifyJWT {
+    payload: { sub: string };
+    user: { sub: string };
+  }
+}
+
+declare module 'fastify' {
+  interface FastifyInstance {
+    authenticate: (req: FastifyRequest, reply: FastifyReply) => Promise<void>;
+  }
+}
+
+export async function buildApp() {
+  const app = Fastify({
+    logger: config.NODE_ENV === 'test' ? false : { level: isProd ? 'info' : 'debug', redact: ['req.headers.authorization', 'body.password', 'body.text'] },
+    trustProxy: true,
+    bodyLimit: 1024 * 1024,
+  });
+
+  await app.register(helmet);
+  await app.register(cors, { origin: config.CORS_ORIGINS === '*' ? true : config.CORS_ORIGINS.split(','), methods: ['GET', 'POST', 'PUT', 'DELETE'] });
+  await app.register(rateLimit, { max: 300, timeWindow: '1 minute' });
+  await app.register(jwt, { secret: config.JWT_SECRET });
+
+  app.decorate('authenticate', async (req: FastifyRequest, reply: FastifyReply) => {
+    try {
+      await req.jwtVerify();
+    } catch {
+      return reply.code(401).send({ error: 'unauthorized', message: 'Sign in again' });
+    }
+  });
+
+  app.setErrorHandler((err: Error & { statusCode?: number }, req, reply) => {
+    if (err instanceof ZodError) {
+      return reply.code(400).send({ error: 'validation', message: err.issues[0]?.message ?? 'Invalid input', issues: err.issues });
+    }
+    const status = err.statusCode ?? 500;
+    if (status >= 500) req.log.error(err);
+    return reply.code(status).send({ error: status >= 500 ? 'server_error' : 'bad_request', message: status >= 500 ? 'Something went wrong' : err.message });
+  });
+
+  app.get('/health', async (_req, reply) => {
+    try {
+      await db.execute(sql`select 1`);
+      return { ok: true };
+    } catch {
+      return reply.code(503).send({ ok: false });
+    }
+  });
+
+  await app.register(authRoutes, { prefix: '/v1/auth' });
+  await app.register(meRoutes, { prefix: '/v1' });
+  await app.register(planRoutes, { prefix: '/v1' });
+  await app.register(syncRoutes, { prefix: '/v1' });
+  await app.register(journalRoutes, { prefix: '/v1' });
+  await app.register(billingRoutes, { prefix: '/v1' });
+  await app.register(moneyRoutes, { prefix: '/v1' });
+
+  return app;
+}
