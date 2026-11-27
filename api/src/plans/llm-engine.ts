@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { largestAmount } from '../ai/numbers.js';
+import { trimWords } from '../ai/text.js';
 import { clamp, DIET_RULE, findViolation } from './guardrails.js';
 import { TemplatePlanEngine } from './template-engine.js';
 import type { Plan, PlanEngine, Profile, Quest } from './types.js';
@@ -116,10 +117,10 @@ export class LlmPlanEngine implements PlanEngine {
     const quests: Quest[] = d.quests
       .filter((q) => q.title.trim().length > 0)
       .slice(0, 10)
-      .map((q) => ({ title: q.title.trim().slice(0, 60), stat: q.stat, cadence: q.cadence, xp: clamp(q.xp, 5, 30) }));
+      .map((q) => ({ title: trimWords(q.title, 60), stat: q.stat, cadence: q.cadence, xp: clamp(q.xp, 5, 30) }));
     if (quests.length < 3) return fallback('too-few-quests');
 
-    const split = d.trainingSplit.length === base.training.daysPerWeek ? d.trainingSplit.map((s) => s.trim().slice(0, 40)) : base.training.split;
+    const split = d.trainingSplit.length === base.training.daysPerWeek ? d.trainingSplit.map((s) => trimWords(s, 40)) : base.training.split;
     // Money milestones must fit the saving plan: this week, 30 days, 90 days, 1 year (5% slack).
     const horizonMonths = [0.25, 1, 3, 12, 24];
     const fitsSaving = (m: string, i: number) => largestAmount(m) <= base.money.monthlySaveTarget * (horizonMonths[i] ?? 24) * 1.05;
@@ -127,7 +128,7 @@ export class LlmPlanEngine implements PlanEngine {
       const m = d.dreams[i]?.milestones.filter(Boolean).slice(0, 5);
       const ok = m && m.length >= 2 && m.every(fitsSaving);
       if (m && !ok) this.log?.warn({ why: 'money-milestone' }, 'AI dream milestones did not fit the saving plan, using template ones');
-      return { dream, milestones: ok ? m.map((x) => x.slice(0, 80)) : base.dreams[i]!.milestones };
+      return { dream, milestones: ok ? m.map((x) => trimWords(x, 120)) : base.dreams[i]!.milestones };
     });
     const dietNotes = d.dietNotes.filter(Boolean).slice(0, 4);
     const moneySteps = d.moneySteps.filter(Boolean).slice(0, 5);
@@ -142,7 +143,7 @@ export class LlmPlanEngine implements PlanEngine {
 
     return {
       source: 'llm',
-      summary: d.summary.slice(0, 280) || base.summary,
+      summary: trimWords(d.summary, 280) || base.summary,
       quests,
       training: { daysPerWeek: base.training.daysPerWeek, split },
       diet: { ...base.diet, notes: dietNotes.length ? dietNotes : base.diet.notes },
