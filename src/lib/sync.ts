@@ -5,6 +5,7 @@ import { kvStorage } from '@/lib/kv';
 import type { Plan, Profile } from '@/lib/plan/types';
 import { onSignOut, useAuth } from '@/store/auth';
 import { progressOf, useGame, type Progress } from '@/store/game';
+import { stopBilling, useBilling } from '@/lib/billing';
 import { useJournal } from '@/store/journal';
 import { payload, useLogs, type LogKind } from '@/store/logs';
 
@@ -89,13 +90,18 @@ export function startSync() {
     if (s.progressDirty && s.progressUpdatedAt !== prev.progressUpdatedAt) soon();
   });
   AppState.addEventListener('change', (state) => {
-    if (state === 'active') void syncNow().then(() => useJournal.getState().refresh());
+    if (state === 'active') {
+      void syncNow().then(() => useJournal.getState().refresh());
+      void useBilling.getState().refresh();
+    }
   });
   onSignOut(() => {
     clearTimeout(timer);
     useLogs.getState().reset();
     useGame.getState().reset();
     useJournal.getState().reset();
+    useBilling.getState().reset();
+    void stopBilling();
     void kvStorage.removeItem(CURSOR_KEY);
   });
 }

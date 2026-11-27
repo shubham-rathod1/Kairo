@@ -50,6 +50,7 @@ export default function EntryScreen() {
         <Surface>
           <View style={{ gap: space.md }}>
             <AppText color="onSurfaceVariant">{noInsightText(insight, usage, entry.pending)}</AppText>
+            {insight?.reason === 'subscription' ? <Button label="See Kairo Pro" size="sm" icon="spark" onPress={() => router.push('/pro')} /> : null}
             {canRetry(insight, entry.pending) ? (
               <Button
                 label="Try again"

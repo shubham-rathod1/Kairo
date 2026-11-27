@@ -10,6 +10,7 @@ import { TabScreen } from '@/components/screen';
 import { Section, Surface } from '@/components/section';
 import { StatRadar } from '@/components/stat-radar';
 import { XpBar } from '@/components/xp-bar';
+import { trialDaysLeft, useBilling } from '@/lib/billing';
 import { confirm } from '@/lib/confirm';
 import { STAT_META, STATS, TIERS, levelFromXp, statLevel, tierForLevel } from '@/lib/progress';
 import type { Stat } from '@/lib/plan/types';
@@ -33,6 +34,16 @@ export default function StatusScreen() {
   const progressDirty = useGame((s) => s.progressDirty);
   const remindersOn = useReminders((s) => s.enabled);
   const journalCount = useJournal((s) => Object.keys(s.entries).length);
+  const access = useBilling((s) => s.access);
+  const trialDays = trialDaysLeft(access);
+  const proBody =
+    access?.tier === 'pro'
+      ? 'Active · every AI feature on'
+      : trialDays !== null
+        ? `Free AI trial · ${trialDays} day${trialDays === 1 ? '' : 's'} left`
+        : access
+          ? 'Trial ended · bring AI insights back'
+          : 'AI insights, quest ideas and plan refresh';
   const unsynced = pending + (progressDirty ? 1 : 0);
   const { level } = levelFromXp(totalXp);
   const tier = tierForLevel(level);
@@ -120,6 +131,7 @@ export default function StatusScreen() {
       <Section title="Account">
         <Surface padded={false}>
           <ActionRow icon="mail" title={email ?? 'Signed in'} body={unsynced ? `${unsynced} change${unsynced > 1 ? 's' : ''} waiting to sync` : 'Everything is backed up'} trailingIcon={unsynced ? 'cloudOff' : 'cloud'} tint={unsynced ? c.tertiary : c.success} />
+          <ActionRow icon="spark" title="Kairo Pro" body={proBody} tint={access?.tier === 'free' ? c.tertiary : access?.tier === 'pro' ? c.success : undefined} onPress={() => router.push('/pro')} divider />
           <ActionRow icon="book" title="Journal" body={journalCount ? `${journalCount} entr${journalCount === 1 ? 'y' : 'ies'} · mood and history` : 'Talk about your day; see your mood over time'} onPress={() => router.push('/journal')} divider />
           <ActionRow icon="schedule" title="Reminders" body={remindersOn ? 'On' : 'Off'} onPress={() => router.push('/account/reminders')} divider />
           <ActionRow icon="refresh" title="Redo my plan" body="Answer the questions again. XP and history stay." onPress={redoPlan} divider />

@@ -7,6 +7,7 @@ import { useEffect } from 'react';
 import { useColorScheme } from 'react-native';
 
 import { stackOptions } from '@/components/stack-options';
+import { startBilling, useBilling } from '@/lib/billing';
 import { startReminders } from '@/lib/reminders';
 import { startSync, syncNow } from '@/lib/sync';
 import { useAuth } from '@/store/auth';
@@ -25,6 +26,13 @@ export default function RootLayout() {
   const c = useTheme();
   const [fontsLoaded, fontError] = useFonts({ ChakraPetch_600SemiBold, ChakraPetch_700Bold });
   const status = useAuth((s) => s.status);
+  const userId = useAuth((s) => s.user?.id);
+
+  useEffect(() => {
+    if (!userId) return;
+    void startBilling(userId);
+    void useBilling.getState().refresh();
+  }, [userId]);
   const hasPlan = useGame((s) => s.profile !== null && s.plan !== null && s.introSeen);
 
   useEffect(() => {
@@ -62,6 +70,7 @@ export default function RootLayout() {
             <Stack.Screen name="journal/new" options={{ ...stackOptions(c), headerShown: true, title: 'Daily log', presentation: 'modal' }} />
             <Stack.Screen name="journal/[id]" options={{ ...stackOptions(c), headerShown: true, title: 'Journal' }} />
             <Stack.Screen name="journal/index" options={{ ...stackOptions(c), headerShown: true, title: 'Journal' }} />
+            <Stack.Screen name="pro" options={{ ...stackOptions(c), headerShown: true, title: 'Kairo Pro', presentation: 'modal' }} />
           </Stack.Protected>
         </Stack>
       </ThemeProvider>

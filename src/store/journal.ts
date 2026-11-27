@@ -34,9 +34,10 @@ export type JournalEntry = {
 };
 
 export type Quota = { limit: number; used: number; remaining: number; window: 'day' | 'week' | 'month'; resetsAt: string | null };
-export type AiUsage = { tier: 'free' | 'pro'; available: boolean; reason?: string; quotas: { journal: Quota; coach: Quota } };
+export type Tier = 'trial' | 'pro' | 'free';
+export type AiUsage = { tier: Tier; available: boolean; reason?: string; quotas: { journal: Quota; coach: Quota } };
 
-type SaveResponse = { entry: JournalEntry; quota: Quota; tier: 'free' | 'pro' };
+type SaveResponse = { entry: JournalEntry; quota: Quota; tier: Tier };
 
 type JournalState = {
   entries: Record<string, JournalEntry>;
@@ -150,12 +151,11 @@ export const moodOf = (n: number | null | undefined) => (n && n >= 1 && n <= 5 ?
 export function noInsightText(i: Insight | null, usage: AiUsage | null, pending?: boolean): string {
   if (pending) return 'Saved on your phone. Kairo will read it when you are back online.';
   const reason = i?.reason ?? '';
+  if (reason === 'subscription') return 'Your free AI trial has ended, so Kairo saved this entry without reading it. Kairo Pro brings insights back.';
   if (reason === 'quota') {
     const q = usage?.quotas.journal;
-    const when = q?.resetsAt ? new Date(q.resetsAt).toLocaleDateString(undefined, { weekday: 'long' }) : 'soon';
-    return usage?.tier === 'pro'
-      ? `You've had today's ${q?.limit ?? ''} insights. More from ${when}.`
-      : `You've used this week's ${q?.limit ?? 2} free insights. More on ${when}, or every day with Kairo Pro.`;
+    const when = q?.resetsAt ? new Date(q.resetsAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : 'tomorrow';
+    return `That's today's ${q?.limit ?? 5} insights. More from ${when}.`;
   }
   if (reason === 'off' || reason === 'no-key' || reason === 'budget') return 'Insights are resting for now. Your entry is saved.';
   if (reason === 'timeout' || reason === 'error' || reason === 'no-reply') return "Kairo couldn't read this one just now.";

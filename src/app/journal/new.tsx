@@ -6,6 +6,7 @@ import { AppText } from '@/components/app-text';
 import { Chip, ChipGroup } from '@/components/chip';
 import { FormScreen } from '@/components/form-screen';
 import { Icon } from '@/components/icon';
+import { trialDaysLeft, useBilling } from '@/lib/billing';
 import { useDictation, type DictationLang } from '@/lib/use-dictation';
 import { useGame } from '@/store/game';
 import { JOURNAL_QUEST, useJournal } from '@/store/journal';
@@ -33,16 +34,16 @@ export default function NewEntry() {
   }, [refresh]);
 
   const shown = d.interim ? `${d.text}${d.text ? ' ' : ''}${d.interim}` : d.text;
+  const access = useBilling((st) => st.access);
+  const days = trialDaysLeft(access);
   const q = usage?.quotas.journal;
   const allowance =
-    usage && !usage.available
-      ? null
-      : usage?.tier === 'pro'
-        ? null
-        : q
-          ? q.remaining > 0
-            ? `${q.remaining} of ${q.limit} free insights left this week`
-            : 'Free insights used this week. Your entry still saves.'
+    access?.tier === 'free'
+      ? 'Your free AI trial has ended. Your entry still saves; Kairo Pro adds the insight.'
+      : days !== null
+        ? `Free AI trial: ${days} day${days === 1 ? '' : 's'} left`
+        : q && q.remaining === 0
+          ? "That's today's insights. Your entry still saves."
           : null;
 
   const toggleMic = () => {
