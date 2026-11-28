@@ -71,3 +71,9 @@ export function weekKey(d = new Date()): string {
   copy.setDate(copy.getDate() - offset);
   return `w${dayKey(copy)}`;
 }
+
+/** Streak copy that never reads like a failure on day one. */
+export function streakLabel(days: number): string {
+  if (days <= 0) return 'Start a streak today';
+  return `${days} day streak`;
+}

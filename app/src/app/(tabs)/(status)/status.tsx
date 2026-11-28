@@ -15,11 +15,11 @@ import { StatRadar } from '@/components/stat-radar';
 import { XpBar } from '@/components/xp-bar';
 import { updateLabel } from '@/lib/app-update';
 import { trialDaysLeft, useBilling } from '@/lib/billing';
-import { STAT_META, STATS, TIERS, levelFromXp, statLevel, tierForLevel } from '@/lib/progress';
+import { STAT_META, STATS, TIERS, levelFromXp, statLevel, streakLabel, tierForLevel } from '@/lib/progress';
 import type { Stat } from '@/lib/plan/types';
 import { streak, useGame } from '@/store/game';
 import { useJournal } from '@/store/journal';
-import { INK, STAT_COLORS, TIER_COLORS, alpha, radius, space, useTheme } from '@/theme';
+import { HERO, INK, STAT_COLORS, TIER_COLORS, alpha, radius, space, useTheme } from '@/theme';
 
 export default function StatusScreen() {
   const c = useTheme();
@@ -63,7 +63,7 @@ export default function StatusScreen() {
       <View style={{ flexDirection: 'row', gap: space.sm, flexWrap: 'wrap', marginTop: -space.sm, paddingHorizontal: space.xs }}>
         <Pill label={`${tier.name} · LV ${level}`} color={colors[0]} icon="shield" />
         <Pill label={`${totalXp.toLocaleString()} XP`} color={c.tertiary} icon="spark" />
-        <Pill label={`${streak(activeDays)} day streak`} color="#FF8A3D" icon="flame" />
+        <Pill label={streakLabel(streak(activeDays))} color={HERO.streak[1]} icon="flame" />
       </View>
 
       <Surface tint={alpha(c.secondary, 0.1)}>

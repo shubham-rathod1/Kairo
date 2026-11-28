@@ -5,7 +5,7 @@ import { AppText } from '@/components/app-text';
 import { Pill } from '@/components/bits';
 import { ProgressRing } from '@/components/progress-ring';
 import { Surface } from '@/components/section';
-import { levelFromXp, nextTier, tierForLevel } from '@/lib/progress';
+import { levelFromXp, nextTier, streakLabel, tierForLevel } from '@/lib/progress';
 import { TIER_COLORS, alpha, space, useTheme } from '@/theme';
 
 /** Hero: tier-coloured level ring with the level number, XP to next level and next tier. */
@@ -47,7 +47,7 @@ export function StatusCard({ totalXp, streak }: { name: string; totalXp: number;
                 {(needed - into).toLocaleString()} XP to level {level + 1}
               </AppText>
             </View>
-            <Pill label={`${streak} day streak`} color={c.tertiary} icon="flame" />
+            <Pill label={streakLabel(streak)} color={c.tertiary} icon="flame" />
           </View>
         </View>
         {next ? (

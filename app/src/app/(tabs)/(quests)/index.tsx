@@ -23,7 +23,7 @@ import { loggerFor } from '@/lib/quests';
 import { periodKey, streak, useGame, useToday } from '@/store/game';
 import { useGuide } from '@/store/guide';
 import { useJournal } from '@/store/journal';
-import { HERO, TIER_COLORS, space, useTheme } from '@/theme';
+import { HERO, TIER_COLORS, alpha, space, useTheme } from '@/theme';
 
 function greeting() {
   const h = new Date().getHours();
@@ -110,7 +110,7 @@ export default function QuestsScreen() {
         </TourSpot>
 
         <TourSpot id="today">
-          <Surface>
+          <Surface tint={allClear ? alpha(c.success, 0.12) : undefined}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
               <ProgressRing progress={daily.length ? cleared / daily.length : 0} size={64} stroke={7} colors={[c.success, c.secondary]}>
                 <AppText variant="number" style={{ fontSize: 17 }}>
@@ -135,15 +135,18 @@ export default function QuestsScreen() {
           <JournalCard />
         </TourSpot>
 
-        <TourSpot id="next">
-          <NextMoveCard
-            move={move}
-            onMarkDone={(id) => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-              toggle(id);
-            }}
-          />
-        </TourSpot>
+        {/* Only when it adds something: a plain "Mark done" would just repeat the first quest row below. */}
+        {move.action && 'questId' in move.action ? null : (
+          <TourSpot id="next">
+            <NextMoveCard
+              move={move}
+              onMarkDone={(id) => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                toggle(id);
+              }}
+            />
+          </TourSpot>
+        )}
 
         <Section
           title="Daily quests"
