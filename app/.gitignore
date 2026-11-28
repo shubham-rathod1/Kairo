@@ -43,3 +43,7 @@ example
 /android
 
 .env*.local
+
+# EAS signing credentials (keystore passwords) - never commit
+credentials.json
+credentials/
