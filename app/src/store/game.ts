@@ -42,6 +42,8 @@ type GameState = Progress & {
 
   setDraft: (patch: Draft) => void;
   finishOnboarding: () => Promise<{ ok: true } | { ok: false; error: string }>;
+  /** Edit my plan: rebuild the plan from the edited answers. XP, history, added quests and planCreatedAt stay. */
+  savePlanEdit: () => Promise<{ ok: true } | { ok: false; error: string }>;
   setPlan: (profile: Profile, plan: Plan, introSeen?: boolean) => void;
   finishIntro: () => void;
   /** Go back through onboarding to build a new plan. XP and history are kept. */
@@ -71,6 +73,25 @@ const toQuests = (plan: Plan | null, extra: ActiveQuest[] = []): ActiveQuest[] =
   ...extra,
 ];
 
+/** Validate the draft and build a plan (server first, the same plan on device when offline). */
+async function buildPlan(get: () => GameState, introSeen: boolean): Promise<{ ok: true } | { ok: false; error: string }> {
+  const parsed = ProfileSchema.safeParse(get().draft);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? 'Some answers are missing' };
+  }
+  try {
+    const res = await api<{ plan: Plan }>('/v1/plans', { method: 'POST', json: parsed.data });
+    get().setPlan(parsed.data, res.plan, introSeen);
+  } catch (e) {
+    if (!(e instanceof ApiError) || e.code !== 'network') {
+      return { ok: false, error: e instanceof Error ? e.message : 'Could not build your plan' };
+    }
+    // Offline: build the same plan on device so the user can carry on right away.
+    get().setPlan(parsed.data, await new TemplatePlanEngine().generate(parsed.data), introSeen);
+  }
+  return { ok: true };
+}
+
 export const useGame = create<GameState>()(
   persist(
     (set, get) => ({
@@ -87,23 +108,9 @@ export const useGame = create<GameState>()(
 
       setDraft: (patch) => set({ draft: { ...get().draft, ...patch } }),
 
-      finishOnboarding: async () => {
-        const parsed = ProfileSchema.safeParse(get().draft);
-        if (!parsed.success) {
-          return { ok: false, error: parsed.error.issues[0]?.message ?? 'Some answers are missing' };
-        }
-        try {
-          const res = await api<{ plan: Plan }>('/v1/plans', { method: 'POST', json: parsed.data });
-          get().setPlan(parsed.data, res.plan, false);
-        } catch (e) {
-          if (!(e instanceof ApiError) || e.code !== 'network') {
-            return { ok: false, error: e instanceof Error ? e.message : 'Could not build your plan' };
-          }
-          // Offline: build the same plan on device so the user can start right away.
-          get().setPlan(parsed.data, await new TemplatePlanEngine().generate(parsed.data), false);
-        }
-        return { ok: true };
-      },
+      finishOnboarding: () => buildPlan(get, false),
+
+      savePlanEdit: () => buildPlan(get, true),
 
       setPlan: (profile, plan, introSeen = true) =>
         set({ profile, plan, quests: toQuests(plan, get().extraQuests), draft: profile, introSeen, planCreatedAt: get().planCreatedAt ?? Date.now() }),

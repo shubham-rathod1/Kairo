@@ -4,6 +4,7 @@ import { View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Chip, ChipGroup } from '@/components/chip';
+import { useStepEditing } from '@/components/step-flow';
 import { StepScreen } from '@/components/step-screen';
 import { TextField } from '@/components/text-field';
 import { useGame } from '@/store/game';
@@ -16,6 +17,8 @@ export default function Dreams() {
   const draft = useGame((s) => s.draft);
   const setDraft = useGame((s) => s.setDraft);
   const finish = useGame((s) => s.finishOnboarding);
+  const saveEdit = useGame((s) => s.savePlanEdit);
+  const editing = useStepEditing();
   const initial = draft.dreams ?? [];
   const [dreams, setDreams] = useState<string[]>([initial[0] ?? '', initial[1] ?? '', initial[2] ?? '']);
   const [error, setError] = useState<string>();
@@ -39,10 +42,11 @@ export default function Dreams() {
       onContinue={async () => {
         setSaving(true);
         setDraft({ dreams: filled });
-        const res = await finish();
+        const res = editing ? await saveEdit() : await finish();
         setSaving(false);
-        if (res.ok) router.replace('/onboarding/reveal');
-        else setError(res.error);
+        if (!res.ok) setError(res.error);
+        else if (editing) router.back();
+        else router.replace('/onboarding/reveal');
       }}>
       <View style={{ gap: space.md }}>
         {Array.from({ length: MAX }, (_, i) => (

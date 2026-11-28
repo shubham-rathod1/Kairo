@@ -1,10 +1,11 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { KeyboardAvoidingView, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
+import { useStepEditing } from '@/components/step-flow';
 import { space, useTheme } from '@/theme';
 
 export const STEP_COUNT = 6;
@@ -16,7 +17,7 @@ type Props = {
   children: ReactNode;
   cta?: string;
   canContinue: boolean;
-  onContinue: () => void;
+  onContinue: () => void | Promise<void>;
   loading?: boolean;
 };
 
@@ -24,6 +25,17 @@ type Props = {
 export function StepScreen({ step, title, body, children, cta = 'Continue', canContinue, onContinue, loading }: Props) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
+  // From Edit my plan: no progress bar, and the button saves.
+  const editing = useStepEditing();
+  const [busy, setBusy] = useState(false);
+  const press = async () => {
+    setBusy(true);
+    try {
+      await onContinue();
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.background }} behavior={process.env.EXPO_OS === 'ios' ? 'padding' : 'height'}>
       <ScrollView
@@ -31,23 +43,27 @@ export function StepScreen({ step, title, body, children, cta = 'Continue', canC
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingHorizontal: space.xl, paddingTop: space.sm, paddingBottom: space.xxl, gap: space.xxl }}>
         <View style={{ gap: space.md }}>
-          <View style={{ flexDirection: 'row', gap: 6 }}>
-            {Array.from({ length: STEP_COUNT }, (_, i) => (
-              <View key={i} style={{ flex: 1, height: 4, borderRadius: 2, overflow: 'hidden', backgroundColor: c.surfaceContainerHighest }}>
-                {i < step ? <LinearGradient colors={[c.accentStart, c.accentEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1 }} /> : null}
-              </View>
-            ))}
-          </View>
-          <AppText variant="labelSmall" color="primary" style={{ marginTop: space.sm }}>
-            Step {step} of {STEP_COUNT}
-          </AppText>
+          {editing ? null : (
+            <>
+            <View style={{ flexDirection: 'row', gap: 6 }}>
+              {Array.from({ length: STEP_COUNT }, (_, i) => (
+                <View key={i} style={{ flex: 1, height: 4, borderRadius: 2, overflow: 'hidden', backgroundColor: c.surfaceContainerHighest }}>
+                  {i < step ? <LinearGradient colors={[c.accentStart, c.accentEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1 }} /> : null}
+                </View>
+              ))}
+            </View>
+            <AppText variant="labelSmall" color="primary" style={{ marginTop: space.sm }}>
+              Step {step} of {STEP_COUNT}
+            </AppText>
+            </>
+          )}
           <AppText variant="headline">{title}</AppText>
           <AppText color="onSurfaceVariant">{body}</AppText>
         </View>
         <View style={{ gap: space.xl }}>{children}</View>
       </ScrollView>
       <View style={{ paddingHorizontal: space.xl, paddingTop: space.md, paddingBottom: Math.max(insets.bottom, space.lg), backgroundColor: c.background }}>
-        <Button label={cta} onPress={onContinue} disabled={!canContinue} loading={loading} fullWidth icon="forward" />
+        <Button label={editing ? 'Save and update my plan' : cta} onPress={() => void press()} disabled={!canContinue} loading={loading || busy} fullWidth icon={editing ? 'check' : 'forward'} />
       </View>
     </KeyboardAvoidingView>
   );

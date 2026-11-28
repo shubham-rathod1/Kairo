@@ -1,8 +1,8 @@
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
 import { OptionRow } from '@/components/option-row';
+import { useStepNext } from '@/components/step-flow';
 import { StepScreen } from '@/components/step-screen';
 import type { Profile } from '@/lib/plan/types';
 import { useGame } from '@/store/game';
@@ -21,6 +21,7 @@ const DIETS: { id: Profile['diet']; title: string; body: string }[] = [
 ];
 
 export default function Diet() {
+  const next = useStepNext();
   const draft = useGame((s) => s.draft);
   const setDraft = useGame((s) => s.setDraft);
   const [diet, setDiet] = useState<Profile['diet']>(draft.diet ?? 'any');
@@ -33,7 +34,7 @@ export default function Diet() {
       canContinue
       onContinue={() => {
         setDraft({ diet });
-        router.push('/onboarding/habits');
+        return next('/onboarding/habits');
       }}>
       <View style={{ gap: space.sm }}>
         {DIETS.map((d) => (

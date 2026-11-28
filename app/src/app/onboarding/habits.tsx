@@ -1,10 +1,10 @@
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { Chip, ChipGroup } from '@/components/chip';
+import { useStepNext } from '@/components/step-flow';
 import { StepScreen } from '@/components/step-screen';
 import { TextField } from '@/components/text-field';
 import { useGame } from '@/store/game';
@@ -24,6 +24,7 @@ const SUGGESTED = [
 ];
 
 export default function Habits() {
+  const next = useStepNext();
   const draft = useGame((s) => s.draft);
   const setDraft = useGame((s) => s.setDraft);
   const [picked, setPicked] = useState<string[]>(draft.wantedHabits ?? []);
@@ -46,7 +47,7 @@ export default function Habits() {
       cta={picked.length ? `Continue with ${picked.length}` : 'Skip for now'}
       onContinue={() => {
         setDraft({ wantedHabits: picked });
-        router.push('/onboarding/dreams');
+        return next('/onboarding/dreams');
       }}>
       <ChipGroup>
         {[...SUGGESTED, ...extras].map((h) => (

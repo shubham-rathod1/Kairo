@@ -1,9 +1,10 @@
 import { router } from 'expo-router';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { IconTile, Row, RoundAction, StatTile } from '@/components/bits';
 import { Button } from '@/components/button';
+import { Icon } from '@/components/icon';
 import { InfoRow } from '@/components/info-row';
 import { MoneyBasics, MoneyCheck } from '@/components/money-check';
 import { EmptyRow, LogRow } from '@/components/log-row';
@@ -73,6 +74,20 @@ export default function WealthScreen() {
               This month counts from the day you joined.
             </AppText>
           ) : null}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Monthly income ${fmt.format(profile.monthlyIncome)}. Edit`}
+            onPress={() => router.push({ pathname: '/plan/[section]', params: { section: 'money' } })}
+            hitSlop={8}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs, alignSelf: 'flex-start', minHeight: 32 }}>
+            <AppText variant="bodySmall" color="onSurfaceVariant">
+              Monthly income {fmt.format(profile.monthlyIncome)}
+            </AppText>
+            <Icon name="edit" size={14} color={c.primary} />
+            <AppText variant="label" color="primary" style={{ fontSize: 13 }}>
+              Edit
+            </AppText>
+          </Pressable>
           <View style={{ marginTop: space.xs }}>
             <Button label="Add transaction" icon="forward" fullWidth onPress={addTxn} colors={HERO.wealth} />
           </View>

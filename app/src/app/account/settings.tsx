@@ -17,7 +17,6 @@ export default function Settings() {
   const c = useTheme();
   const email = useAuth((s) => s.user?.email);
   const signOut = useAuth((s) => s.signOut);
-  const redoPlan = useGame((s) => s.redoPlan);
   const progressDirty = useGame((s) => s.progressDirty);
   const pending = useLogs((s) => Object.values(s.workouts).concat(Object.values(s.meals) as never, Object.values(s.transactions) as never).filter((r) => r.dirty).length);
   const remindersOn = useReminders((s) => s.enabled);
@@ -45,7 +44,7 @@ export default function Settings() {
         <Surface padded={false}>
           <ActionRow icon="mail" title={email ?? 'Signed in'} body={unsynced ? `${unsynced} change${unsynced > 1 ? 's' : ''} waiting to sync` : 'Everything is backed up'} trailingIcon={unsynced ? 'cloudOff' : 'cloud'} tint={unsynced ? c.tertiary : c.success} />
           <ActionRow icon="schedule" title="Reminders" body={remindersOn ? 'On' : 'Off'} onPress={() => router.push('/account/reminders')} divider />
-          <ActionRow icon="refresh" title="Redo my plan" body="Answer the questions again. XP and history stay." onPress={redoPlan} divider />
+          <ActionRow icon="edit" title="Edit my plan" body="Change your income, body, diet, habits or dreams" onPress={() => router.push('/plan')} divider />
           <ActionRow icon="lock" title="Change password" onPress={() => router.push('/account/password')} divider />
         </Surface>
       </Section>

@@ -1,8 +1,8 @@
-import { router } from 'expo-router';
 import { useState } from 'react';
 
 import { AppText } from '@/components/app-text';
 import { Chip, ChipGroup } from '@/components/chip';
+import { useStepNext } from '@/components/step-flow';
 import { StepScreen } from '@/components/step-screen';
 import { TextField } from '@/components/text-field';
 import { useGame } from '@/store/game';
@@ -10,6 +10,7 @@ import { useGame } from '@/store/game';
 const CURRENCIES = ['INR', 'USD', 'EUR', 'GBP', 'AED', 'SGD'];
 
 export default function Money() {
+  const next = useStepNext();
   const draft = useGame((s) => s.draft);
   const setDraft = useGame((s) => s.setDraft);
   const [income, setIncome] = useState(draft.monthlyIncome != null ? String(draft.monthlyIncome) : '');
@@ -23,7 +24,7 @@ export default function Money() {
       canContinue={income.length > 0}
       onContinue={() => {
         setDraft({ monthlyIncome: Number(income), currency });
-        router.push('/onboarding/body');
+        return next('/onboarding/body');
       }}>
       <TextField label="Monthly income" value={income} onChangeText={(t) => setIncome(t.replace(/[^0-9]/g, ''))} keyboardType="number-pad" suffix={currency} />
       <AppText variant="labelSmall" color="onSurfaceVariant">

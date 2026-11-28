@@ -1,8 +1,8 @@
-import { router } from 'expo-router';
 import { useState } from 'react';
 
 import { AppText } from '@/components/app-text';
 import { Chip, ChipGroup } from '@/components/chip';
+import { useStepNext } from '@/components/step-flow';
 import { StepScreen } from '@/components/step-screen';
 import { TextField } from '@/components/text-field';
 import { useGame } from '@/store/game';
@@ -10,6 +10,7 @@ import { useGame } from '@/store/game';
 const PROFESSIONS = ['Student', 'Engineer', 'Designer', 'Founder', 'Doctor', 'Teacher', 'Sales', 'Creator', 'Freelancer'];
 
 export default function Identity() {
+  const next = useStepNext();
   const draft = useGame((s) => s.draft);
   const setDraft = useGame((s) => s.setDraft);
   const [name, setName] = useState(draft.name ?? '');
@@ -28,7 +29,7 @@ export default function Identity() {
       canContinue={valid}
       onContinue={() => {
         setDraft({ name: name.trim(), age: ageNum, profession: profession.trim() });
-        router.push('/onboarding/money');
+        return next('/onboarding/money');
       }}>
       <TextField label="Name" value={name} onChangeText={setName} autoCapitalize="words" autoComplete="name" returnKeyType="next" />
       <TextField label="Age" value={age} onChangeText={(t) => setAge(t.replace(/[^0-9]/g, ''))} keyboardType="number-pad" maxLength={3} error={ageError} />

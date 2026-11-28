@@ -1,9 +1,9 @@
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
 import type { IconName } from '@/components/icon';
 import { OptionRow } from '@/components/option-row';
+import { useStepNext } from '@/components/step-flow';
 import { StepScreen } from '@/components/step-screen';
 import { TextField } from '@/components/text-field';
 import type { Profile } from '@/lib/plan/types';
@@ -18,6 +18,7 @@ const LEVELS: { id: Profile['trainingLevel']; title: string; body: string; icon:
 ];
 
 export default function Body() {
+  const next = useStepNext();
   const draft = useGame((s) => s.draft);
   const setDraft = useGame((s) => s.setDraft);
   const [height, setHeight] = useState(draft.heightCm ? String(draft.heightCm) : '');
@@ -32,7 +33,7 @@ export default function Body() {
       canContinue
       onContinue={() => {
         setDraft({ heightCm: height ? Number(height) : undefined, weightKg: weight ? Number(weight) : undefined, trainingLevel: level });
-        router.push('/onboarding/diet');
+        return next('/onboarding/diet');
       }}>
       <View style={{ flexDirection: 'row', gap: space.md }}>
         <View style={{ flex: 1 }}>
