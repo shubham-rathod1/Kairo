@@ -13,8 +13,10 @@ import { confirm } from '@/lib/confirm';
 import { leaveLogger } from '@/lib/nav';
 import { num } from '@/lib/format';
 import { weekKey } from '@/lib/progress';
+import { isTrainingQuest } from '@/lib/quests';
 import { useGame } from '@/store/game';
 import { useLogs, visible, type Exercise } from '@/store/logs';
+import { toastSaved } from '@/store/toast';
 import { space, useTheme } from '@/theme';
 
 const COMMON = ['Squat', 'Bench press', 'Deadlift', 'Overhead press', 'Barbell row', 'Pull-up', 'Push-up', 'Lunge', 'Plank', 'Run'];
@@ -58,10 +60,12 @@ export default function LogWorkout() {
       canSubmit={title.trim().length > 0 && valid.length > 0}
       onSubmit={() => {
         const exercises: Exercise[] = valid.map((r) => ({ name: r.name.trim(), sets: num(r.sets), reps: num(r.reps), weightKg: num(r.kg) }));
-        if (editing) updateLog('workouts', existing.id, { title: title.trim(), exercises });
-        else {
+        if (editing) {
+          updateLog('workouts', existing.id, { title: title.trim(), exercises });
+          toastSaved('Workout updated', null);
+        } else {
           add('workouts', { title: title.trim(), exercises });
-          autoComplete((q) => q.stat === 'strength' && q.title.startsWith('Training'));
+          toastSaved('Workout saved', autoComplete(isTrainingQuest));
         }
         leaveLogger(from);
       }}

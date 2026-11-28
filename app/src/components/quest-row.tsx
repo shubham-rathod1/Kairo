@@ -1,15 +1,15 @@
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Pressable, View } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 
 import { AppText } from '@/components/app-text';
 import { IconTile } from '@/components/bits';
 import { Icon } from '@/components/icon';
 import { STAT_META } from '@/lib/progress';
 import type { ActiveQuest } from '@/store/game';
-import { STAT_COLORS, alpha, radius, space, useTheme } from '@/theme';
+import { STAT_COLORS, alpha, motion, radius, space, useTheme } from '@/theme';
 
 /**
  * Quest card: stat-coloured tile, title, stat + cadence, XP reward and a big round check.
@@ -21,14 +21,27 @@ export function QuestRow({ quest, done, onToggle, onOpen }: { quest: ActiveQuest
   const pop = useSharedValue(1);
   const color = STAT_COLORS[quest.stat];
 
+  // "+N XP" floats up from the check when the quest is completed (by a tap or by a log), not on mount.
+  const float = useSharedValue(0);
+  const wasDone = useRef(done);
   useEffect(() => {
     if (done) pop.value = withSequence(withSpring(1.2, { damping: 7 }), withSpring(1));
-  }, [done, pop]);
+    if (done && !wasDone.current) {
+      float.value = 0;
+      float.value = withTiming(1, { duration: motion.slow + 300, easing: Easing.out(Easing.cubic) });
+    }
+    wasDone.current = done;
+  }, [done, pop, float]);
 
   const checkStyle = useAnimatedStyle(() => ({ transform: [{ scale: pop.value }] }));
+  const floatStyle = useAnimatedStyle(() => ({
+    opacity: float.value === 0 ? 0 : float.value < 0.2 ? float.value * 5 : 1 - (float.value - 0.2) / 0.8,
+    transform: [{ translateY: -22 * float.value }],
+  }));
   const meta = STAT_META[quest.stat];
   const toggle = () => {
-    Haptics.impactAsync(done ? Haptics.ImpactFeedbackStyle.Light : Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    if (done) Haptics.selectionAsync().catch(() => {});
+    else Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     onToggle();
   };
 
@@ -90,6 +103,11 @@ export function QuestRow({ quest, done, onToggle, onOpen }: { quest: ActiveQuest
               }}>
               {done ? <Icon name="check" size={20} color="#0A0A12" /> : null}
             </View>
+          </Animated.View>
+          <Animated.View pointerEvents="none" style={[{ position: 'absolute', right: space.sm, top: 26, alignItems: 'center' }, floatStyle]}>
+            <AppText variant="labelSmall" color="tertiary" style={{ letterSpacing: 0.4 }}>
+              +{quest.xp} XP
+            </AppText>
           </Animated.View>
         </Pressable>
       </View>

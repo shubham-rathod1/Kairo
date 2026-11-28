@@ -12,8 +12,10 @@ import { leaveLogger } from '@/lib/nav';
 import { foodsFor } from '@/lib/foods';
 import { num } from '@/lib/format';
 import { dayKey } from '@/lib/progress';
+import { isProteinQuest } from '@/lib/quests';
 import { useGame } from '@/store/game';
 import { useLogs, visible } from '@/store/logs';
+import { toastSaved } from '@/store/toast';
 import { space } from '@/theme';
 
 export default function LogMeal() {
@@ -65,9 +67,8 @@ export default function LogMeal() {
         if (editing) update('meals', existing.id, data);
         else add('meals', data);
         const today = visible(useLogs.getState().meals).filter((m) => m.day === dayKey());
-        if (target && today.reduce((n, m) => n + m.proteinG, 0) >= target) {
-          autoComplete((q) => q.stat === 'vitality' && q.title.toLowerCase().includes('protein'));
-        }
+        const cleared = target && today.reduce((n, m) => n + m.proteinG, 0) >= target ? autoComplete(isProteinQuest) : null;
+        toastSaved(editing ? 'Meal updated' : 'Meal saved', cleared);
         leaveLogger(from);
       }}>
       {editing ? <Stack.Screen options={{ title: 'Edit meal' }} /> : null}

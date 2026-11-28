@@ -50,8 +50,8 @@ type GameState = Progress & {
   /** Add a quest on top of the plan. Returns false when it is already there. */
   addQuest: (quest: Quest, id?: string) => boolean;
   removeQuest: (id: string) => void;
-  /** Complete the first open quest matching `match` (used when a log proves the quest was done). */
-  autoComplete: (match: (q: ActiveQuest) => boolean) => void;
+  /** Complete the first open quest matching `match` (used when a log proves the quest was done). Returns it, or null. */
+  autoComplete: (match: (q: ActiveQuest) => boolean) => ActiveQuest | null;
   clearLevelUp: () => void;
   applyRemoteProgress: (p: Progress, updatedAt: number) => void;
   markProgressClean: (updatedAt: number) => void;
@@ -160,7 +160,9 @@ export const useGame = create<GameState>()(
       autoComplete: (match) => {
         const s = get();
         const q = s.quests.find((x) => match(x) && !(s.done[periodKey(x)] ?? []).includes(x.id));
-        if (q) s.toggleQuest(q.id);
+        if (!q) return null;
+        s.toggleQuest(q.id);
+        return q;
       },
 
       clearLevelUp: () => set({ pendingLevelUp: null }),

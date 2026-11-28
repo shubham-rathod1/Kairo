@@ -10,8 +10,10 @@ import { TextField } from '@/components/text-field';
 import { confirm } from '@/lib/confirm';
 import { leaveLogger } from '@/lib/nav';
 import { money, num } from '@/lib/format';
+import { isExpenseQuest } from '@/lib/quests';
 import { useGame } from '@/store/game';
 import { useLogs } from '@/store/logs';
+import { toastSaved } from '@/store/toast';
 
 const CATEGORIES = {
   expense: ['Food', 'Groceries', 'Rent', 'Transport', 'Bills', 'Shopping', 'Health', 'Fun', 'Learning', 'Other'],
@@ -51,10 +53,12 @@ export default function LogMoney() {
       canSubmit={num(amount) > 0 && !!category}
       onSubmit={() => {
         const data = { type, amount: num(amount), category, note: note.trim() || undefined };
-        if (editing) update('transactions', existing.id, data);
-        else {
+        if (editing) {
+          update('transactions', existing.id, data);
+          toastSaved('Entry updated', null);
+        } else {
           add('transactions', data);
-          if (type === 'expense') autoComplete((q) => q.stat === 'wealth' && q.title.toLowerCase().includes('expense'));
+          toastSaved(type === 'expense' ? 'Expense saved' : 'Income saved', type === 'expense' ? autoComplete(isExpenseQuest) : null);
         }
         leaveLogger(from);
       }}

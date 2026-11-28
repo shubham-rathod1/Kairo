@@ -1,3 +1,4 @@
+import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 
@@ -73,7 +74,13 @@ export default function QuestsScreen() {
         }>
         <LevelStrip totalXp={totalXp} streak={streak(activeDays)} />
 
-        <NextMoveCard move={move} onMarkDone={toggle} />
+        <NextMoveCard
+          move={move}
+          onMarkDone={(id) => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+            toggle(id);
+          }}
+        />
 
         <Surface>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>

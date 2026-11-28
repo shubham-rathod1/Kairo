@@ -7,6 +7,7 @@ import { useEffect } from 'react';
 import { useColorScheme } from 'react-native';
 
 import { stackOptions } from '@/components/stack-options';
+import { Toast } from '@/components/toast';
 import { startBilling, useBilling } from '@/lib/billing';
 import { startReminders } from '@/lib/reminders';
 import { startSync, syncNow } from '@/lib/sync';
@@ -74,6 +75,7 @@ export default function RootLayout() {
             <Stack.Screen name="pro" options={{ ...stackOptions(c), headerShown: true, title: 'Kairo Pro', presentation: 'modal' }} />
           </Stack.Protected>
         </Stack>
+        <Toast />
       </ThemeProvider>
     </QueryClientProvider>
   );
