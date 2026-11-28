@@ -4,6 +4,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { ApiError, api } from '@/lib/api';
 import { kvStorage } from '@/lib/kv';
+import { MOOD_COLORS } from '@/theme/accents';
 import type { Stat } from '@/lib/plan/types';
 import { dayKey } from '@/lib/progress';
 
@@ -152,11 +153,11 @@ export const sortedEntries = (entries: Record<string, JournalEntry>) =>
   Object.values(entries).sort((a, b) => (a.day === b.day ? b.createdAt - a.createdAt : a.day < b.day ? 1 : -1));
 
 export const MOOD = [
-  { label: 'Very low', color: '#FF5C7A' },
-  { label: 'Low', color: '#FF9A5C' },
-  { label: 'Okay', color: '#F5C84B' },
-  { label: 'Good', color: '#7BE07B' },
-  { label: 'Great', color: '#4BE3C8' },
+  { label: 'Very low', color: MOOD_COLORS[0] },
+  { label: 'Low', color: MOOD_COLORS[1] },
+  { label: 'Okay', color: MOOD_COLORS[2] },
+  { label: 'Good', color: MOOD_COLORS[3] },
+  { label: 'Great', color: MOOD_COLORS[4] },
 ] as const;
 
 export const moodOf = (n: number | null | undefined) => (n && n >= 1 && n <= 5 ? MOOD[n - 1] : null);

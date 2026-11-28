@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
 import { DailyReportPanel } from '@/components/daily-report';
+import { PeriodReportPanel } from '@/components/period-report';
 import { Segmented } from '@/components/segmented';
 import { space, useTheme } from '@/theme';
 
@@ -22,7 +23,7 @@ export default function Reports() {
           { value: 'monthly', label: 'Month' },
         ]}
       />
-      <View>{range === 'daily' ? <DailyReportPanel /> : null}</View>
+      <View>{range === 'daily' ? <DailyReportPanel /> : <PeriodReportPanel range={range} />}</View>
     </ScrollView>
   );
 }

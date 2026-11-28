@@ -6,6 +6,7 @@ import { useAuth } from '@/store/auth';
 import { periodKey, streak, useGame } from '@/store/game';
 import { useLogs, visible } from '@/store/logs';
 import { useReminders, type ReminderId } from '@/store/reminders';
+import { NOTIFICATION_ACCENT } from '@/theme/accents';
 
 const CHANNEL = 'reminders';
 const DAYS_AHEAD = 7;
@@ -98,7 +99,7 @@ async function configure() {
       name: 'Reminders',
       description: 'Daily quests, training days, meals, streak and money reviews',
       importance: Notifications.AndroidImportance.HIGH,
-      lightColor: '#7C5CFF',
+      lightColor: NOTIFICATION_ACCENT,
     });
   }
 }

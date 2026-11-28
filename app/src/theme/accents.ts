@@ -35,6 +35,12 @@ export const HERO = {
   streak: ['#FFBE4D', '#FF7A3D'],
 } as const satisfies Record<string, readonly [string, string]>;
 
+/** Journal mood, 1 (very low) to 5 (great). */
+export const MOOD_COLORS = ['#FF5C7A', '#FF9A5C', '#F5C84B', '#7BE07B', '#4BE3C8'] as const;
+
+/** Notification LED / accent on Android (outside the React tree, so not from the palette hook). */
+export const NOTIFICATION_ACCENT = '#7C5CFF';
+
 /** `#RRGGBB` + opacity (0..1) → `#RRGGBBAA`. */
 export function alpha(hex: string, a: number): string {
   if (!hex.startsWith('#') || hex.length !== 7) return hex;
