@@ -1,12 +1,14 @@
-import { router } from 'expo-router';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
 import { AppText } from '@/components/app-text';
+import { Button } from '@/components/button';
 import { Chip, ChipGroup } from '@/components/chip';
 import { FormScreen } from '@/components/form-screen';
 import { Segmented } from '@/components/segmented';
 import { TextField } from '@/components/text-field';
-import { num } from '@/lib/format';
+import { confirm } from '@/lib/confirm';
+import { money, num } from '@/lib/format';
 import { useGame } from '@/store/game';
 import { useLogs } from '@/store/logs';
 
@@ -19,21 +21,58 @@ export default function LogMoney() {
   const currency = useGame((s) => s.profile?.currency ?? 'INR');
   const autoComplete = useGame((s) => s.autoComplete);
   const add = useLogs((s) => s.add);
-  const [type, setType] = useState<'expense' | 'income'>('expense');
-  const [amount, setAmount] = useState('');
-  const [category, setCategory] = useState('Food');
-  const [note, setNote] = useState('');
+  const update = useLogs((s) => s.update);
+  const remove = useLogs((s) => s.remove);
+  // With an id this screen edits that entry; without one it adds a new one.
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const existing = useLogs((s) => (id ? s.transactions[id] : undefined));
+  const editing = !!existing && !existing.deleted;
+  const [type, setType] = useState<'expense' | 'income'>(existing?.type ?? 'expense');
+  const [amount, setAmount] = useState(existing ? String(existing.amount) : '');
+  const [category, setCategory] = useState(existing?.category ?? 'Food');
+  const [note, setNote] = useState(existing?.note ?? '');
+  // Categories from older versions or other phones still show, so editing never drops them.
+  const categories = CATEGORIES[type].includes(category) ? CATEGORIES[type] : [category, ...CATEGORIES[type]];
+
+  if (id && !editing) {
+    return (
+      <FormScreen title="Entry not found" body="It was deleted, maybe on another phone." cta="Close" canSubmit onSubmit={() => router.back()}>
+        {null}
+      </FormScreen>
+    );
+  }
 
   return (
     <FormScreen
-      title={type === 'expense' ? 'Where did it go?' : 'Money in'}
-      cta="Save"
+      title={editing ? (type === 'expense' ? 'Edit expense' : 'Edit income') : type === 'expense' ? 'Where did it go?' : 'Money in'}
+      body={editing ? 'Your budget and spending check use the new numbers as soon as you save.' : undefined}
+      cta={editing ? 'Save changes' : 'Save'}
       canSubmit={num(amount) > 0 && !!category}
       onSubmit={() => {
-        add('transactions', { type, amount: num(amount), category, note: note.trim() || undefined });
-        if (type === 'expense') autoComplete((q) => q.stat === 'wealth' && q.title.toLowerCase().includes('expense'));
+        const data = { type, amount: num(amount), category, note: note.trim() || undefined };
+        if (editing) update('transactions', existing.id, data);
+        else {
+          add('transactions', data);
+          if (type === 'expense') autoComplete((q) => q.stat === 'wealth' && q.title.toLowerCase().includes('expense'));
+        }
         router.back();
-      }}>
+      }}
+      footer={
+        editing ? (
+          <Button
+            label={`Delete this ${existing.type}`}
+            variant="danger"
+            icon="delete"
+            onPress={() =>
+              confirm(`Delete this ${existing.type}?`, `${money(currency).format(existing.amount)} · ${existing.note || existing.category}. It is removed from this phone and your other devices.`, 'Delete', () => {
+                router.back();
+                remove('transactions', existing.id);
+              })
+            }
+          />
+        ) : undefined
+      }>
+      {editing ? <Stack.Screen options={{ title: 'Edit transaction' }} /> : null}
       <Segmented
         value={type}
         onChange={(v) => {
@@ -50,7 +89,7 @@ export default function LogMoney() {
         Category
       </AppText>
       <ChipGroup>
-        {CATEGORIES[type].map((cat) => (
+        {categories.map((cat) => (
           <Chip key={cat} label={cat} selected={category === cat} onPress={() => setCategory(cat)} />
         ))}
       </ChipGroup>

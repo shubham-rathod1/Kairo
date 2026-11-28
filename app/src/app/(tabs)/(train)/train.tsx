@@ -5,6 +5,7 @@ import { AppText } from '@/components/app-text';
 import { IconTile, Pill, Row, RoundAction, StatTile } from '@/components/bits';
 import { Button } from '@/components/button';
 import { EmptyRow, LogRow } from '@/components/log-row';
+import { confirm } from '@/lib/confirm';
 import { ProgressRing } from '@/components/progress-ring';
 import { TabScreen } from '@/components/screen';
 import { Section, Surface } from '@/components/section';
@@ -119,7 +120,8 @@ export default function TrainScreen() {
                 title={w.title}
                 body={`${dayLabel(w.day)} · ${w.exercises.length} exercises · ${sets} sets`}
                 value={volume ? `${Math.round(volume).toLocaleString()} kg` : undefined}
-                onDelete={() => remove('workouts', w.id)}
+                onPress={() => router.push({ pathname: '/log-workout', params: { id: w.id } })}
+                onDelete={() => confirm('Delete this workout?', `${w.title} · ${w.exercises.length} exercises. Your weekly count and volume update straight away.`, 'Delete', () => remove('workouts', w.id))}
                 divider={i > 0}
               />
             );

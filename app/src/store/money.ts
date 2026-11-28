@@ -3,6 +3,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { api } from '@/lib/api';
 import { kvStorage } from '@/lib/kv';
+import { categoryTotals, spendingBasis } from '@/lib/ledger';
 import type { Txn } from '@/store/logs';
 
 /** Mirror of kairo-api/src/money/insight.ts `MoneyInsight`. */
@@ -17,25 +18,11 @@ export type MoneyInsight = {
 
 type MoneyState = {
   /** The latest read, for the month it was made in. */
-  latest: { month: string; at: number; insight: MoneyInsight } | null;
+  /** basis: what the read was made from (see spendingBasis), so an edit or delete shows it is out of date. */
+  latest: { month: string; at: number; basis?: string; insight: MoneyInsight } | null;
   check: (input: { month: string; currency: string; income: number; saveTarget: number; txns: Txn[] }) => Promise<MoneyInsight>;
   reset: () => void;
 };
-
-/** Category totals for this month. Only totals leave the phone, never notes. */
-export function categoryTotals(txns: Txn[]) {
-  const by = new Map<string, { total: number; count: number }>();
-  for (const t of txns) {
-    if (t.type !== 'expense') continue;
-    const k = t.category.trim().slice(0, 40) || 'Other';
-    const cur = by.get(k) ?? { total: 0, count: 0 };
-    by.set(k, { total: cur.total + t.amount, count: cur.count + 1 });
-  }
-  return [...by.entries()]
-    .map(([name, v]) => ({ name, ...v }))
-    .sort((a, b) => b.total - a.total)
-    .slice(0, 20);
-}
 
 export const useMoney = create<MoneyState>()(
   persist(
@@ -55,7 +42,7 @@ export const useMoney = create<MoneyState>()(
             categories: categoryTotals(txns),
           },
         });
-        set({ latest: { month, at: Date.now(), insight } });
+        set({ latest: { month, at: Date.now(), basis: spendingBasis({ income, saveTarget, txns }), insight } });
         return insight;
       },
       reset: () => set({ latest: null }),

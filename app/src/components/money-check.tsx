@@ -8,6 +8,7 @@ import { Button } from '@/components/button';
 import { Icon, type IconName } from '@/components/icon';
 import { Section, Surface } from '@/components/section';
 import { useBilling } from '@/lib/billing';
+import { spendingBasis } from '@/lib/ledger';
 import type { Txn } from '@/store/logs';
 import { useMoney } from '@/store/money';
 import { STAT_COLORS, alpha, space, useTheme } from '@/theme';
@@ -24,6 +25,8 @@ export function MoneyCheck({ month, currency, income, saveTarget, txns }: { mont
   const [error, setError] = useState<string | null>(null);
   const insight = latest?.month === month ? latest.insight : null;
   const expenses = txns.filter((t) => t.type === 'expense').length;
+  // An entry was added, edited or deleted since this read: say so rather than show old numbers as today's.
+  const stale = !!insight && latest?.basis !== spendingBasis({ income, saveTarget, txns });
 
   const run = async () => {
     setBusy(true);
@@ -43,7 +46,12 @@ export function MoneyCheck({ month, currency, income, saveTarget, txns }: { mont
         <View style={{ gap: space.md }}>
           {insight ? (
             <>
-              <View style={{ flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' }}>
+              {stale ? (
+                <AppText variant="bodySmall" style={{ color: c.tertiary }}>
+                  Your entries changed since this check. Check again to see the new numbers.
+                </AppText>
+              ) : null}
+              <View style={{ flexDirection: 'row', gap: space.sm, flexWrap: 'wrap', opacity: stale ? 0.6 : 1 }}>
                 <Pill label={insight.facts.onTrack ? 'On track' : 'Over pace'} color={insight.facts.onTrack ? c.success : c.tertiary} />
                 {insight.source === 'ai' ? <Pill label="Read by Kairo AI" color={c.primary} icon="spark" /> : null}
               </View>
@@ -74,7 +82,7 @@ export function MoneyCheck({ month, currency, income, saveTarget, txns }: { mont
               {error}
             </AppText>
           ) : null}
-          <Button label={insight ? 'Check again' : 'Check my spending'} icon={insight ? 'refresh' : 'spark'} size="sm" variant="tonal" loading={busy} disabled={!expenses} onPress={run} />
+          <Button label={insight ? 'Check again' : 'Check my spending'} icon={insight ? 'refresh' : 'spark'} size="sm" variant={stale ? 'filled' : 'tonal'} loading={busy} disabled={!expenses} onPress={run} />
           {insight?.source === 'rules' && tier === 'free' ? (
             <Button label="Personal tips with Kairo Pro" variant="text" size="sm" icon="spark" onPress={() => router.push('/pro')} />
           ) : null}

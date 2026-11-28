@@ -10,7 +10,9 @@ import { EmptyRow, LogRow } from '@/components/log-row';
 import { TabScreen } from '@/components/screen';
 import { Section, Surface } from '@/components/section';
 import { XpBar } from '@/components/xp-bar';
+import { confirm } from '@/lib/confirm';
 import { dayLabel, money, monthKey } from '@/lib/format';
+import { monthSummary } from '@/lib/ledger';
 import { dayKey } from '@/lib/progress';
 import { useGame } from '@/store/game';
 import { useLogs, visible } from '@/store/logs';
@@ -29,11 +31,7 @@ export default function WealthScreen() {
   const fmt = money(profile.currency);
   const month = monthKey(dayKey());
   const txns = visible(table);
-  const thisMonth = txns.filter((t) => monthKey(t.day) === month);
-  const spent = thisMonth.filter((t) => t.type === 'expense').reduce((n, t) => n + t.amount, 0);
-  const extraIncome = thisMonth.filter((t) => t.type === 'income').reduce((n, t) => n + t.amount, 0);
-  const budget = Math.max(0, profile.monthlyIncome + extraIncome - plan.money.monthlySaveTarget);
-  const left = budget - spent;
+  const { inMonth: thisMonth, spent, extraIncome, budget, left } = monthSummary(txns, month, profile.monthlyIncome, plan.money.monthlySaveTarget);
   const over = left < 0;
   const now = new Date();
   const daysLeft = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate() + 1;
@@ -107,7 +105,7 @@ export default function WealthScreen() {
 
       <Section title="Recent">
         <Surface padded={false}>
-          {txns.length === 0 ? <EmptyRow icon="wallet" text="Log every expense for a week and you'll see exactly where your money goes." /> : null}
+          {txns.length === 0 ? <EmptyRow icon="wallet" text="Log every expense for a week and you'll see exactly where your money goes. Tap an entry later to fix or delete it." /> : null}
           {txns.slice(0, 30).map((t, i) => (
             <LogRow
               key={t.id}
@@ -117,7 +115,10 @@ export default function WealthScreen() {
               body={`${t.category} · ${dayLabel(t.day)}`}
               value={`${t.type === 'income' ? '+' : '−'}${fmt.format(t.amount)}`}
               valueColor={t.type === 'income' ? 'success' : 'onSurface'}
-              onDelete={() => remove('transactions', t.id)}
+              onPress={() => router.push({ pathname: '/log-money', params: { id: t.id } })}
+              onDelete={() =>
+                confirm(`Delete this ${t.type}?`, `${fmt.format(t.amount)} · ${t.note || t.category}. Your budget and spending check update straight away.`, 'Delete', () => remove('transactions', t.id))
+              }
               divider={i > 0}
             />
           ))}

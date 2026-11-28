@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
@@ -9,6 +9,7 @@ import { FormScreen } from '@/components/form-screen';
 import { Icon } from '@/components/icon';
 import { Surface } from '@/components/section';
 import { TextField } from '@/components/text-field';
+import { confirm } from '@/lib/confirm';
 import { num } from '@/lib/format';
 import { weekKey } from '@/lib/progress';
 import { useGame } from '@/store/game';
@@ -25,25 +26,60 @@ export default function LogWorkout() {
   const plan = useGame((s) => s.plan);
   const autoComplete = useGame((s) => s.autoComplete);
   const add = useLogs((s) => s.add);
+  const updateLog = useLogs((s) => s.update);
+  const remove = useLogs((s) => s.remove);
+  // With an id this screen edits that workout; without one it logs a new one.
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const existing = useLogs((s) => (id ? s.workouts[id] : undefined));
+  const editing = !!existing && !existing.deleted;
   const doneThisWeek = useLogs((s) => visible(s.workouts).filter((w) => weekKey(new Date(w.at)) === weekKey()).length);
   const split = plan?.training.split ?? ['Workout'];
-  const [title, setTitle] = useState(split[doneThisWeek % split.length] ?? 'Workout');
-  const [rows, setRows] = useState<Row[]>([blank()]);
+  const [title, setTitle] = useState(existing?.title ?? split[doneThisWeek % split.length] ?? 'Workout');
+  const [rows, setRows] = useState<Row[]>(
+    existing?.exercises.length ? existing.exercises.map((e) => ({ name: e.name, sets: String(e.sets), reps: String(e.reps), kg: e.weightKg ? String(e.weightKg) : '' })) : [blank()],
+  );
 
   const update = (i: number, patch: Partial<Row>) => setRows((r) => r.map((x, j) => (j === i ? { ...x, ...patch } : x)));
   const valid = rows.filter((r) => r.name.trim() && num(r.sets) > 0);
 
+  if (id && !editing) {
+    return (
+      <FormScreen title="Workout not found" body="It was deleted, maybe on another phone." cta="Close" canSubmit onSubmit={() => router.back()}>
+        {null}
+      </FormScreen>
+    );
+  }
+
   return (
     <FormScreen
-      title="What did you train?"
-      cta={`Save workout${valid.length ? ` · ${valid.length} exercise${valid.length > 1 ? 's' : ''}` : ''}`}
+      title={editing ? 'Edit workout' : 'What did you train?'}
+      cta={`${editing ? 'Save changes' : 'Save workout'}${valid.length ? ` · ${valid.length} exercise${valid.length > 1 ? 's' : ''}` : ''}`}
       canSubmit={title.trim().length > 0 && valid.length > 0}
       onSubmit={() => {
         const exercises: Exercise[] = valid.map((r) => ({ name: r.name.trim(), sets: num(r.sets), reps: num(r.reps), weightKg: num(r.kg) }));
-        add('workouts', { title: title.trim(), exercises });
-        autoComplete((q) => q.stat === 'strength' && q.title.startsWith('Training'));
+        if (editing) updateLog('workouts', existing.id, { title: title.trim(), exercises });
+        else {
+          add('workouts', { title: title.trim(), exercises });
+          autoComplete((q) => q.stat === 'strength' && q.title.startsWith('Training'));
+        }
         router.back();
-      }}>
+      }}
+      footer={
+        editing ? (
+          <Button
+            label="Delete this workout"
+            variant="danger"
+            icon="delete"
+            onPress={() =>
+              confirm('Delete this workout?', `${existing.title} · ${existing.exercises.length} exercises. It is removed from this phone and your other devices.`, 'Delete', () => {
+                router.back();
+                remove('workouts', existing.id);
+              })
+            }
+          />
+        ) : undefined
+      }>
+      {editing ? <Stack.Screen options={{ title: 'Edit workout' }} /> : null}
       <TextField label="Session name" value={title} onChangeText={setTitle} />
       {rows.map((r, i) => (
         <Surface key={i} tone="surfaceContainerLow">

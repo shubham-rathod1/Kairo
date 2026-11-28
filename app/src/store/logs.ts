@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { kvStorage } from '@/lib/kv';
+import { deletedRow, editedRow } from '@/lib/ledger';
 import { dayKey } from '@/lib/progress';
 
 export type Exercise = { name: string; sets: number; reps: number; weightKg: number };
@@ -17,6 +18,8 @@ type Table<T> = Record<string, T & Meta>;
 
 type LogsState = { [K in LogKind]: Table<Kinds[K]> } & {
   add: <K extends LogKind>(kind: K, data: Omit<Kinds[K], 'id' | 'day' | 'at'>) => Kinds[K];
+  /** Change a logged row in place. It keeps its id, day and time, and syncs as the newer version. */
+  update: <K extends LogKind>(kind: K, id: string, patch: Partial<Omit<Kinds[K], 'id' | 'day' | 'at'>>) => void;
   remove: (kind: LogKind, id: string) => void;
   applyRemote: (kind: LogKind, id: string, data: unknown, updatedAt: number, deleted: boolean) => void;
   markClean: (kind: LogKind, id: string, updatedAt: number) => void;
@@ -38,10 +41,16 @@ export const useLogs = create<LogsState>()(
         return row;
       },
 
+      update: (kind, id, patch) => {
+        const row = get()[kind][id];
+        if (!row || row.deleted) return;
+        set({ [kind]: { ...get()[kind], [id]: editedRow(row as never, patch as never, Date.now()) } } as Partial<LogsState>);
+      },
+
       remove: (kind, id) => {
         const row = get()[kind][id];
-        if (!row) return;
-        set({ [kind]: { ...get()[kind], [id]: { ...row, deleted: true, dirty: true, updatedAt: Date.now() } } } as Partial<LogsState>);
+        if (!row || row.deleted) return;
+        set({ [kind]: { ...get()[kind], [id]: deletedRow(row, Date.now()) } } as Partial<LogsState>);
       },
 
       applyRemote: (kind, id, data, updatedAt, deleted) => {

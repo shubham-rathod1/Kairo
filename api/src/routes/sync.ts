@@ -25,7 +25,9 @@ const SyncBody = z.object({
 
 /**
  * One round trip: push dirty rows (last-write-wins on updatedAt), pull everything
- * the server has seen since the client's cursor, return the new cursor.
+ * the server has seen since the client's cursor, return the new cursor. Editing a logged
+ * workout, meal or transaction is the same row with a newer updatedAt; deleting it is a
+ * tombstone (deleted: true) that other phones pull and hide.
  */
 export const syncRoutes: FastifyPluginAsync = async (app) => {
   app.addHook('onRequest', app.authenticate);
@@ -37,12 +39,14 @@ export const syncRoutes: FastifyPluginAsync = async (app) => {
 
     await db.transaction(async (tx) => {
       for (const c of changes) {
+        // A delete keeps only a tombstone: the amount, note and the rest are dropped from the server.
+        const data = c.deleted ? {} : c.data;
         await tx
         .insert(records)
-        .values({ userId, kind: c.kind, id: c.id, data: c.data, updatedAt: c.updatedAt, deleted: c.deleted, serverSeenAt: now })
+        .values({ userId, kind: c.kind, id: c.id, data, updatedAt: c.updatedAt, deleted: c.deleted, serverSeenAt: now })
         .onConflictDoUpdate({
           target: [records.userId, records.kind, records.id],
-          set: { data: c.data, updatedAt: c.updatedAt, deleted: c.deleted, serverSeenAt: now },
+          set: { data, updatedAt: c.updatedAt, deleted: c.deleted, serverSeenAt: now },
           setWhere: sql`${records.updatedAt} < ${c.updatedAt}`,
         });
       }

@@ -6,6 +6,7 @@ import { Pill, Row, RoundAction, StatTile } from '@/components/bits';
 import { Button } from '@/components/button';
 import { InfoRow } from '@/components/info-row';
 import { EmptyRow, LogRow } from '@/components/log-row';
+import { confirm } from '@/lib/confirm';
 import { ProgressRing } from '@/components/progress-ring';
 import { TabScreen } from '@/components/screen';
 import { Section, Surface } from '@/components/section';
@@ -78,7 +79,12 @@ export default function FuelScreen() {
         <Surface padded={false}>
           {today.length === 0 ? <EmptyRow icon="fuel" text="Nothing logged yet today. Every meal moves your Vitality." /> : null}
           {today.map((m, i) => (
-            <LogRow key={m.id} icon="fuel" tint={GREEN} title={m.name} body={`${m.calories} kcal`} value={`${m.proteinG} g`} onDelete={() => remove('meals', m.id)} divider={i > 0} />
+            <LogRow
+              key={m.id}
+              icon="fuel" tint={GREEN} title={m.name} body={`${m.calories} kcal`} value={`${m.proteinG} g`} onPress={() => router.push({ pathname: '/log-meal', params: { id: m.id } })}
+              onDelete={() => confirm('Delete this meal?', `${m.name} · ${m.proteinG} g protein. Today's totals update straight away.`, 'Delete', () => remove('meals', m.id))}
+              divider={i > 0}
+            />
           ))}
         </Surface>
       </Section>

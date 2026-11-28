@@ -96,6 +96,53 @@ describe('plans and sync', () => {
     expect(all.changes.find((c: { id: string }) => c.id === 'm1').data.name).toBe('Dal');
   });
 
+  it('syncs an edited and then deleted transaction to another phone', async () => {
+    const id = randomUUID();
+    const txn = { id, day: '2026-11-10', at: 1, type: 'expense', amount: 1200, category: 'Food', note: 'Dinner out' };
+    const phoneA = await post('/v1/sync', { since: 0, changes: [{ kind: 'transactions', id, data: txn, updatedAt: 100 }] }, token);
+    // Phone B starts from the same point and sees the original.
+    const phoneB = phoneA.json().cursor - 1;
+    const find = (res: { json: () => { changes: { id: string }[] } }) => res.json().changes.find((c) => c.id === id) as { data: Record<string, unknown>; deleted: boolean; updatedAt: number } | undefined;
+
+    // Phone A edits it: same id, newer updatedAt.
+    const edited = await post('/v1/sync', { since: phoneA.json().cursor, changes: [{ kind: 'transactions', id, data: { ...txn, amount: 900, category: 'Groceries' }, updatedAt: 200 }] }, token);
+    expect(edited.statusCode).toBe(200);
+    let seen = find(await post('/v1/sync', { since: phoneB, changes: [] }, token));
+    expect(seen?.data).toMatchObject({ amount: 900, category: 'Groceries' });
+    expect(seen?.deleted).toBe(false);
+
+    // A stale copy of the old version from a third phone does not undo the edit.
+    await post('/v1/sync', { since: 0, changes: [{ kind: 'transactions', id, data: txn, updatedAt: 150 }] }, token);
+    expect(find(await post('/v1/sync', { since: 0, changes: [] }, token))?.data.amount).toBe(900);
+
+    // Phone A deletes it: the server keeps a tombstone with no amount or note.
+    await post('/v1/sync', { since: 0, changes: [{ kind: 'transactions', id, data: { ...txn, amount: 900 }, updatedAt: 300, deleted: true }] }, token);
+    seen = find(await post('/v1/sync', { since: phoneB, changes: [] }, token));
+    expect(seen?.deleted).toBe(true);
+    expect(seen?.updatedAt).toBe(300);
+    expect(seen?.data).toEqual({});
+
+    // An older edit arriving late cannot bring it back.
+    await post('/v1/sync', { since: 0, changes: [{ kind: 'transactions', id, data: txn, updatedAt: 250 }] }, token);
+    expect(find(await post('/v1/sync', { since: 0, changes: [] }, token))?.deleted).toBe(true);
+  });
+
+  it('edits and deletes workouts and meals the same way', async () => {
+    const w = randomUUID();
+    const m = randomUUID();
+    await post('/v1/sync', { since: 0, changes: [
+      { kind: 'workouts', id: w, data: { title: 'Push', exercises: [] }, updatedAt: 10 },
+      { kind: 'meals', id: m, data: { name: 'Dal', proteinG: 12, calories: 300 }, updatedAt: 10 },
+    ] }, token);
+    await post('/v1/sync', { since: 0, changes: [
+      { kind: 'workouts', id: w, data: { title: 'Pull', exercises: [] }, updatedAt: 20 },
+      { kind: 'meals', id: m, data: { name: 'Dal' }, updatedAt: 20, deleted: true },
+    ] }, token);
+    const all = (await post('/v1/sync', { since: 0, changes: [] }, token)).json().changes as { id: string; data: Record<string, unknown>; deleted: boolean }[];
+    expect(all.find((c) => c.id === w)?.data.title).toBe('Pull');
+    expect(all.find((c) => c.id === m)).toMatchObject({ deleted: true, data: {} });
+  });
+
   it('deletes the account', async () => {
     const del = await app.inject({ method: 'DELETE', url: '/v1/me', payload: { password: 'new-password-2' }, headers: { authorization: `Bearer ${token}` } });
     expect(del.statusCode).toBe(204);
