@@ -53,7 +53,7 @@ export const STATS = Object.keys(STAT_META) as Stat[];
 /** Stats level faster than the main level so early effort is visible. */
 export function statLevel(xp: number) {
   const per = 60;
-  return { level: Math.floor(xp / per) + 1, progress: (xp % per) / per };
+  return { level: Math.floor(xp / per) + 1, progress: (xp % per) / per, into: xp % per, needed: per };
 }
 
 /** Local calendar day, e.g. 2026-11-22. */

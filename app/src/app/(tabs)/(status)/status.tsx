@@ -90,6 +90,11 @@ export default function StatusScreen() {
           Stat shape
         </AppText>
         <StatRadar levels={levels} size={320} />
+        {Object.values(levels).every((l) => l <= 1) ? (
+          <AppText variant="bodySmall" color="onSurfaceVariant" style={{ textAlign: 'center', marginTop: -space.sm }}>
+            Clear quests to grow your shape. Each quest feeds one stat.
+          </AppText>
+        ) : null}
       </Surface>
 
       <Section title="Stats">
@@ -108,7 +113,12 @@ export default function StatusScreen() {
                       </AppText>
                     </View>
                     <AppText variant="titleSmall">{STAT_META[stat].label}</AppText>
-                    <XpBar progress={s.progress} height={5} colors={[color, alpha(color, 0.6)]} />
+                    <View style={{ gap: space.xs }}>
+                      <XpBar progress={s.progress} height={5} colors={[color, alpha(color, 0.6)]} />
+                      <AppText variant="bodySmall" color="onSurfaceVariant" style={{ fontSize: 12, lineHeight: 16 }}>
+                        {s.into} / {s.needed} XP
+                      </AppText>
+                    </View>
                   </View>
                 </Surface>
               </View>
