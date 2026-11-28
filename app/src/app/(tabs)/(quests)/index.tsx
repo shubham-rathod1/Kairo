@@ -13,7 +13,7 @@ import { Section, Surface } from '@/components/section';
 import { StatusCard } from '@/components/status-card';
 import { TabScreen } from '@/components/screen';
 import { levelFromXp, tierForLevel } from '@/lib/progress';
-import { periodKey, streak, useGame } from '@/store/game';
+import { periodKey, streak, useGame, useToday } from '@/store/game';
 import { TIER_COLORS, space, useTheme } from '@/theme';
 
 function greeting() {
@@ -24,7 +24,7 @@ function greeting() {
 export default function QuestsScreen() {
   const c = useTheme();
   const profile = useGame((s) => s.profile);
-  const quests = useGame((s) => s.quests);
+  const { quests } = useToday();
   const done = useGame((s) => s.done);
   const totalXp = useGame((s) => s.totalXp);
   const activeDays = useGame((s) => s.activeDays);

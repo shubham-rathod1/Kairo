@@ -35,7 +35,7 @@ export class TemplatePlanEngine implements PlanEngine {
 
     const quests: Quest[] = [
       { title: 'Wake up at the same time', stat: 'discipline', cadence: 'daily', xp: 10 },
-      { title: `Training: ${split[0]}`, stat: 'strength', cadence: 'daily', xp: 25 },
+      { title: 'Training session', stat: 'strength', cadence: 'daily', xp: 25 },
       { title: 'Hit your protein target', stat: 'vitality', cadence: 'daily', xp: 15 },
       { title: 'Log every expense', stat: 'wealth', cadence: 'daily', xp: 10 },
       { title: 'Read or learn for 20 minutes', stat: 'intellect', cadence: 'daily', xp: 15 },

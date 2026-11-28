@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
@@ -6,6 +7,8 @@ import { kvStorage } from '@/lib/kv';
 import { TemplatePlanEngine } from '@/lib/plan/template-engine';
 import { ProfileSchema, type Plan, type Profile, type Quest, type Stat } from '@/lib/plan/types';
 import { dayKey, levelFromXp, weekKey } from '@/lib/progress';
+import { questsForToday, trainingDay, type TrainingDay } from '@/lib/quests';
+import { useLogs, visible } from '@/store/logs';
 
 export type ActiveQuest = Quest & { id: string };
 
@@ -190,4 +193,27 @@ export function streak(activeDays: string[]): number {
     d.setDate(d.getDate() - 1);
   }
   return n;
+}
+
+/**
+ * Today's quests as the Quests screen shows them: the training quest follows today's split day and
+ * hides on rest days (see questsForToday). Display only; saved plans and progress are untouched.
+ */
+export function useToday(): { quests: ActiveQuest[]; training: TrainingDay | null; workedOutToday: boolean } {
+  const quests = useGame((s) => s.quests);
+  const plan = useGame((s) => s.plan);
+  const done = useGame((s) => s.done);
+  const workouts = useLogs((s) => s.workouts);
+  const today = dayKey();
+  return useMemo(() => {
+    const week = visible(workouts).filter((w) => weekKey(new Date(w.at)) === weekKey());
+    const workedOutToday = week.some((w) => w.day === today);
+    const workoutsBeforeToday = week.filter((w) => w.day !== today).length;
+    const isDone = (q: ActiveQuest) => (done[periodKey(q)] ?? []).includes(q.id);
+    return {
+      quests: questsForToday(quests, plan, { workoutsBeforeToday, workedOutToday, isDone }),
+      training: plan ? trainingDay(plan, workoutsBeforeToday, workedOutToday) : null,
+      workedOutToday,
+    };
+  }, [quests, plan, done, workouts, today]);
 }
