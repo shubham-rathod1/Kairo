@@ -165,7 +165,7 @@ export const moodOf = (n: number | null | undefined) => (n && n >= 1 && n <= 5 ?
 export function noInsightText(i: Insight | null, usage: AiUsage | null, pending?: boolean): string {
   if (pending) return 'Saved on your phone. Kairo will read it when you are back online.';
   const reason = i?.reason ?? '';
-  if (reason === 'subscription') return 'Your free AI trial has ended, so Kairo saved this entry without reading it. Kairo Pro brings insights back.';
+  if (reason === 'subscription') return 'Saved. Your journal is free to keep. Kairo Pro adds the AI read-back: a summary, your mood and ideas for tomorrow.';
   if (reason === 'quota') {
     const q = usage?.quotas.journal;
     const when = q?.resetsAt ? new Date(q.resetsAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : 'tomorrow';

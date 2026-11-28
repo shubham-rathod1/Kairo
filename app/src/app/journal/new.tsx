@@ -43,7 +43,7 @@ export default function NewEntry() {
   const q = usage?.quotas.journal;
   const allowance =
     access?.tier === 'free'
-      ? 'Your free AI trial has ended. Your entry still saves; Kairo Pro adds the insight.'
+      ? 'Writing and talking are free and always save. Kairo Pro adds the AI read-back.'
       : days !== null
         ? `Free AI trial: ${days} day${days === 1 ? '' : 's'} left`
         : q && q.remaining === 0
