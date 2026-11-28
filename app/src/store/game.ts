@@ -7,10 +7,29 @@ import { kvStorage } from '@/lib/kv';
 import { TemplatePlanEngine } from '@/lib/plan/template-engine';
 import { ProfileSchema, type Plan, type Profile, type Quest, type Stat } from '@/lib/plan/types';
 import { dayKey, levelFromXp, weekKey } from '@/lib/progress';
-import { questsForToday, trainingDay, type TrainingDay } from '@/lib/quests';
+import {
+  applyPeriodEdits,
+  emptyEdits,
+  hideIn,
+  norm,
+  periodAdds,
+  prunePeriods,
+  remapEdits,
+  renameIn,
+  resolveQuests,
+  updatePeriod,
+  type PeriodEdits,
+  type PeriodKeys,
+  type QuestEdits,
+} from '@/lib/quest-edits';
+import { isTrainingQuest, questsForToday, trainingDay, type TrainingDay } from '@/lib/quests';
 import { useLogs, visible } from '@/store/logs';
 
-export type ActiveQuest = Quest & { id: string };
+/** `base` is the plan's title when the user renamed the quest. */
+export type ActiveQuest = Quest & { id: string; base?: string };
+
+/** "period": just today (just this week for a weekly quest). "always": every day from now. */
+export type EditScope = 'period' | 'always';
 
 /** Intake answers collected across onboarding steps before validation. */
 export type Draft = Partial<Profile>;
@@ -25,6 +44,10 @@ export type Progress = {
   activeDays: string[];
   /** Quests the user added on top of the plan (journal ideas, the journal quest itself). Kept across plan redos. */
   extraQuests: ActiveQuest[];
+  /** Renames and removals of plan quests, every day from now. Older records have none. */
+  questEdits: QuestEdits;
+  /** Renames, removals and adds for one day or week only, keyed by day/week key. Past periods are dropped. */
+  periodEdits: PeriodEdits;
 };
 
 type GameState = Progress & {
@@ -52,6 +75,12 @@ type GameState = Progress & {
   /** Add a quest on top of the plan. Returns false when it is already there. */
   addQuest: (quest: Quest, id?: string) => boolean;
   removeQuest: (id: string) => void;
+  /** Rename a quest. The id stays, so its done history, XP and alarm stay with it. */
+  renameQuest: (id: string, title: string, scope: EditScope) => void;
+  /** Take a quest off the list. XP already earned from it is kept. */
+  hideQuest: (id: string, scope: EditScope) => void;
+  /** The user's own new quest, from the Quests screen. */
+  createQuest: (quest: Quest, scope: EditScope) => 'ok' | 'duplicate' | 'full';
   /** Complete the first open quest matching `match` (used when a log proves the quest was done). Returns it, or null. */
   autoComplete: (match: (q: ActiveQuest) => boolean) => ActiveQuest | null;
   clearLevelUp: () => void;
@@ -61,17 +90,25 @@ type GameState = Progress & {
 };
 
 const emptyStats: Record<Stat, number> = { strength: 0, discipline: 0, vitality: 0, wealth: 0, intellect: 0, charisma: 0 };
-const emptyProgress: Progress = { totalXp: 0, statXp: emptyStats, done: {}, activeDays: [], extraQuests: [] };
+const emptyProgress: Progress = { totalXp: 0, statXp: emptyStats, done: {}, activeDays: [], extraQuests: [], questEdits: emptyEdits(), periodEdits: {} };
 
 /** Most quests a user can add on top of the plan, so the list stays short. */
-export const MAX_EXTRA_QUESTS = 6;
+export const MAX_EXTRA_QUESTS = 12;
+
+const nowKeys = (): PeriodKeys => ({ day: dayKey(), week: weekKey() });
 
 export const periodKey = (q: Quest) => (q.cadence === 'weekly' ? weekKey() : dayKey());
 
-const toQuests = (plan: Plan | null, extra: ActiveQuest[] = []): ActiveQuest[] => [
-  ...(plan?.quests ?? []).map((q, i) => ({ ...q, id: `q${i}` })),
-  ...extra,
-];
+const planQuests = (plan: Plan | null): ActiveQuest[] => (plan?.quests ?? []).map((q, i) => ({ ...q, id: `q${i}` }));
+
+/** The user's quest list every day: the plan with their permanent edits, then the quests they added. */
+const toQuests = (plan: Plan | null, extra: ActiveQuest[] = [], edits?: QuestEdits): ActiveQuest[] => resolveQuests(planQuests(plan), extra, edits);
+
+/** Every quest that can be ticked right now, including today's one-off adds (for XP lookups). */
+const tickable = (s: Pick<GameState, 'quests' | 'periodEdits'>): ActiveQuest[] => [...s.quests, ...periodAdds(s.periodEdits, nowKeys())];
+
+/** Plan quest ids are positions (q0, q1...). */
+const isPlanId = (id: string) => /^q\d+$/.test(id);
 
 /** Validate the draft and build a plan (server first, the same plan on device when offline). */
 async function buildPlan(get: () => GameState, introSeen: boolean): Promise<{ ok: true } | { ok: false; error: string }> {
@@ -112,8 +149,27 @@ export const useGame = create<GameState>()(
 
       savePlanEdit: () => buildPlan(get, true),
 
-      setPlan: (profile, plan, introSeen = true) =>
-        set({ profile, plan, quests: toQuests(plan, get().extraQuests), draft: profile, introSeen, planCreatedAt: get().planCreatedAt ?? Date.now() }),
+      setPlan: (profile, plan, introSeen = true) => {
+        const s = get();
+        // Same plan (sign-in hydrate, offline fallback): edits stay as they are. New plan: carry edits over by title.
+        const same = s.plan != null && JSON.stringify(s.plan.quests) === JSON.stringify(plan.quests);
+        const questEdits = same ? (s.questEdits ?? emptyEdits()) : remapEdits(s.questEdits, planQuests(plan), (old, q) => isTrainingQuest({ ...q, title: old }) && isTrainingQuest(q));
+        const periodEdits = same
+          ? prunePeriods(s.periodEdits, nowKeys())
+          : Object.fromEntries(Object.entries(prunePeriods(s.periodEdits, nowKeys())).map(([k, e]) => [k, { renamed: {}, hidden: e.hidden.filter((id) => !isPlanId(id)), added: e.added }]));
+        const changed = JSON.stringify(questEdits) !== JSON.stringify(s.questEdits ?? emptyEdits());
+        set({
+          profile,
+          plan,
+          questEdits,
+          periodEdits,
+          quests: toQuests(plan, s.extraQuests, questEdits),
+          draft: profile,
+          introSeen,
+          planCreatedAt: s.planCreatedAt ?? Date.now(),
+          ...(changed ? { progressUpdatedAt: Date.now(), progressDirty: true } : null),
+        });
+      },
 
       finishIntro: () => set({ introSeen: true }),
 
@@ -121,7 +177,7 @@ export const useGame = create<GameState>()(
 
       toggleQuest: (id) => {
         const s = get();
-        const quest = s.quests.find((q) => q.id === id);
+        const quest = tickable(s).find((q) => q.id === id);
         if (!quest) return;
         const key = periodKey(quest);
         const list = s.done[key] ?? [];
@@ -154,19 +210,53 @@ export const useGame = create<GameState>()(
           const drop = kept.findIndex((q) => q.id !== 'journal');
           kept = kept.filter((_, i) => i !== drop);
         }
-        set({ extraQuests: kept, quests: toQuests(s.plan, kept), progressUpdatedAt: Date.now(), progressDirty: true });
+        set({ extraQuests: kept, quests: toQuests(s.plan, kept, s.questEdits), progressUpdatedAt: Date.now(), progressDirty: true });
         return true;
       },
 
       removeQuest: (id) => {
         const s = get();
         const kept = (s.extraQuests ?? []).filter((q) => q.id !== id);
-        set({ extraQuests: kept, quests: toQuests(s.plan, kept), progressUpdatedAt: Date.now(), progressDirty: true });
+        set({ extraQuests: kept, quests: toQuests(s.plan, kept, s.questEdits), progressUpdatedAt: Date.now(), progressDirty: true });
+      },
+
+      renameQuest: (id, title, scope) => {
+        const s = get();
+        const next = renameIn(s, id, title, scope, nowKeys());
+        if (next) set({ ...next, quests: toQuests(s.plan, next.extraQuests, next.questEdits), progressUpdatedAt: Date.now(), progressDirty: true });
+      },
+
+      hideQuest: (id, scope) => {
+        const s = get();
+        const next = hideIn(s, id, scope, nowKeys());
+        if (next) set({ ...next, quests: toQuests(s.plan, next.extraQuests, next.questEdits), progressUpdatedAt: Date.now(), progressDirty: true });
+      },
+
+      createQuest: (quest, scope) => {
+        const s = get();
+        const keys = nowKeys();
+        const title = norm(quest.title);
+        if (!title) return 'duplicate';
+        const shown = applyPeriodEdits(s.quests, s.periodEdits, keys);
+        if (shown.some((q) => norm(q.title) === title)) return 'duplicate';
+        const id = `${scope === 'period' ? 't' : 'x'}${Date.now().toString(36)}`;
+        const added: ActiveQuest = { ...quest, title: quest.title.trim(), id };
+        if (scope === 'period') {
+          const key = quest.cadence === 'weekly' ? keys.week : keys.day;
+          const periodEdits = updatePeriod(s.periodEdits, keys, key, (e) => ({ ...e, added: [...e.added, added] }));
+          set({ periodEdits, progressUpdatedAt: Date.now(), progressDirty: true });
+          return 'ok';
+        }
+        if ((s.extraQuests ?? []).length >= MAX_EXTRA_QUESTS) return 'full';
+        const extraQuests = [...(s.extraQuests ?? []), added];
+        set({ extraQuests, quests: toQuests(s.plan, extraQuests, s.questEdits), progressUpdatedAt: Date.now(), progressDirty: true });
+        return 'ok';
       },
 
       autoComplete: (match) => {
         const s = get();
-        const q = s.quests.find((x) => match(x) && !(s.done[periodKey(x)] ?? []).includes(x.id));
+        // Only quests on today's list: one the user took off for today is not ticked by a log.
+        const q = applyPeriodEdits(s.quests, s.periodEdits, nowKeys()).find((x) => match(x) && !(s.done[periodKey(x)] ?? []).includes(x.id));
         if (!q) return null;
         s.toggleQuest(q.id);
         return q;
@@ -176,8 +266,12 @@ export const useGame = create<GameState>()(
 
       applyRemoteProgress: (p, updatedAt) => {
         if (get().progressUpdatedAt > updatedAt) return;
+        const s = get();
         const extraQuests = p.extraQuests ?? [];
-        set({ ...emptyProgress, ...p, extraQuests, quests: toQuests(get().plan, extraQuests), progressUpdatedAt: updatedAt, progressDirty: false });
+        // A record from an older app has no edits: keep this device's rather than wiping them.
+        const questEdits = p.questEdits ?? s.questEdits ?? emptyEdits();
+        const periodEdits = prunePeriods(p.periodEdits ?? s.periodEdits, nowKeys());
+        set({ ...emptyProgress, ...p, extraQuests, questEdits, periodEdits, quests: toQuests(s.plan, extraQuests, questEdits), progressUpdatedAt: updatedAt, progressDirty: false });
       },
 
       markProgressClean: (updatedAt) => {
@@ -192,7 +286,15 @@ export const useGame = create<GameState>()(
 );
 
 export function progressOf(s: Progress): Progress {
-  return { totalXp: s.totalXp, statXp: s.statXp, done: s.done, activeDays: s.activeDays, extraQuests: s.extraQuests ?? [] };
+  return {
+    totalXp: s.totalXp,
+    statXp: s.statXp,
+    done: s.done,
+    activeDays: s.activeDays,
+    extraQuests: s.extraQuests ?? [],
+    questEdits: s.questEdits ?? emptyEdits(),
+    periodEdits: prunePeriods(s.periodEdits, nowKeys()),
+  };
 }
 
 /** Consecutive days (ending today or yesterday) with at least one completed quest. */
@@ -214,6 +316,7 @@ export function streak(activeDays: string[]): number {
  */
 export function useToday(): { quests: ActiveQuest[]; training: TrainingDay | null; workedOutToday: boolean } {
   const quests = useGame((s) => s.quests);
+  const periodEdits = useGame((s) => s.periodEdits);
   const plan = useGame((s) => s.plan);
   const done = useGame((s) => s.done);
   const workouts = useLogs((s) => s.workouts);
@@ -224,9 +327,9 @@ export function useToday(): { quests: ActiveQuest[]; training: TrainingDay | nul
     const workoutsBeforeToday = week.filter((w) => w.day !== today).length;
     const isDone = (q: ActiveQuest) => (done[periodKey(q)] ?? []).includes(q.id);
     return {
-      quests: questsForToday(quests, plan, { workoutsBeforeToday, workedOutToday, isDone }),
+      quests: questsForToday(applyPeriodEdits(quests, periodEdits, nowKeys()), plan, { workoutsBeforeToday, workedOutToday, isDone }),
       training: plan ? trainingDay(plan, workoutsBeforeToday, workedOutToday) : null,
       workedOutToday,
     };
-  }, [quests, plan, done, workouts, today]);
+  }, [quests, periodEdits, plan, done, workouts, today]);
 }

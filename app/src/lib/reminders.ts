@@ -127,7 +127,8 @@ export function plannedQuestAlarms(now = new Date()) {
   const { alarms } = useQuestAlarms.getState();
   return planQuestAlarms(alarms, game.quests, (q, day) => {
     const key = q.cadence === 'weekly' ? weekKey(day) : dayKey(day);
-    return (game.done[key] ?? []).includes(q.id);
+    // Taken off the list for just today (or this week): no alarm for it then either.
+    return (game.done[key] ?? []).includes(q.id) || (game.periodEdits?.[key]?.hidden ?? []).includes(q.id);
   }, now);
 }
 

@@ -4,14 +4,17 @@
  */
 import type { Plan, Quest } from './plan/types';
 
-type Q = Quest & { id: string };
+type Q = Quest & { id: string; base?: string };
+
+/** Smart quests are recognised by the plan's own title, so renaming one keeps its logger and split-day rules. */
+const planTitle = (q: Quest & { base?: string }) => (q.base ?? q.title).trim();
 
 /** Screens a quest can open so the user logs the proof instead of ticking a box. */
 export type LoggerRoute = '/log-workout' | '/log-meal' | '/log-money' | '/journal/new';
 
-export const isTrainingQuest = (q: Quest) => q.stat === 'strength' && q.cadence === 'daily' && /^training\b/i.test(q.title.trim());
-export const isProteinQuest = (q: Quest) => q.stat === 'vitality' && /protein/i.test(q.title);
-export const isExpenseQuest = (q: Quest) => q.stat === 'wealth' && /expense/i.test(q.title);
+export const isTrainingQuest = (q: Quest & { base?: string }) => q.stat === 'strength' && q.cadence === 'daily' && /^training\b/i.test(planTitle(q));
+export const isProteinQuest = (q: Quest & { base?: string }) => q.stat === 'vitality' && /protein/i.test(planTitle(q));
+export const isExpenseQuest = (q: Quest & { base?: string }) => q.stat === 'wealth' && /expense/i.test(planTitle(q));
 
 /** The logger a quest row opens, or null when tapping it just ticks it. */
 export function loggerFor(q: Q): LoggerRoute | null {
@@ -51,7 +54,9 @@ export function questsForToday<T extends Q>(quests: T[], plan: Pick<Plan, 'train
     const done = ctx.isDone(q);
     if (isTrainingQuest(q) && day) {
       if (day.rest && !done) continue;
-      out.push(day.rest ? q : { ...q, title: `Training: ${day.name}` });
+      // A title the user chose wins over the split-day name; rest days still hide it.
+      const renamed = q.base != null && q.base !== q.title;
+      out.push(day.rest || renamed ? q : { ...q, title: `Training: ${day.name}` });
       continue;
     }
     if (isProteinQuest(q) && plan.diet.dailyProteinG == null && !done) continue;
