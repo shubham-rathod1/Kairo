@@ -66,9 +66,13 @@ export default function WealthScreen() {
             </AppText>
             <AppText variant="bodySmall" color="onSurfaceVariant">
               of {fmt.format(budget)}
-              {share < 1 ? ' · from the day you joined' : ''}
             </AppText>
           </View>
+          {share < 1 ? (
+            <AppText variant="bodySmall" color="onSurfaceVariant" style={{ marginTop: -space.sm, opacity: 0.8 }}>
+              This month counts from the day you joined.
+            </AppText>
+          ) : null}
           <View style={{ marginTop: space.xs }}>
             <Button label="Add transaction" icon="forward" fullWidth onPress={addTxn} colors={HERO.wealth} />
           </View>
@@ -76,11 +80,17 @@ export default function WealthScreen() {
       </Surface>
 
       <Row>
-        <StatTile label="Saving" value={fmt.format(plan.money.monthlySaveTarget)} hint={share < 1 ? `${fmt.format(saveThisMonth)} this first month` : `${plan.money.saveTargetPct}% of income, every month`} icon="savings" color={c.success} />
+        <StatTile
+          label="Saving"
+          value={fmt.format(share < 1 ? saveThisMonth : plan.money.monthlySaveTarget)}
+          hint={share < 1 ? `This month. Then ${fmt.format(plan.money.monthlySaveTarget)} a month` : `${plan.money.saveTargetPct}% of income, every month`}
+          icon="savings"
+          color={c.success}
+        />
         {expenses >= 3 ? (
           <StatTile label="Per day" value={fmt.format(Math.max(0, left) / Math.max(1, daysLeft))} hint="Safe to spend daily" icon="wallet" color={c.secondary} />
         ) : (
-          <StatTile label="Per day" value={`${expenses}/3`} hint="Log 3 expenses to see your daily limit" icon="wallet" color={c.secondary} />
+          <StatTile label="Per day" value="—" hint={`Log 3 expenses to see your daily limit · ${expenses} of 3`} icon="wallet" color={c.secondary} />
         )}
       </Row>
 
