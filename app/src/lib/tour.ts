@@ -11,7 +11,7 @@ export type TourStep = { target: TourTarget; title: string; body: string };
 export const TOUR_STEPS: TourStep[] = [
   { target: 'level', title: 'Your level', body: 'Every quest gives XP. Climb from Ember to Mythic.' },
   { target: 'today', title: 'Today', body: "Clear today's quests to keep your streak." },
-  { target: 'quest', title: 'Your quests', body: 'Tap the circle to tick it. Tap the row to log it.' },
+  { target: 'quest', title: 'Your quests', body: 'Tap the circle to tick it. Tap the row to log it. Long-press to set an alarm.' },
   { target: 'journal', title: 'Your AI journal', body: 'Talk for a minute each evening. Kairo reads your day back.' },
   { target: 'tabs', title: 'Where you log', body: 'Train, Fuel and Wealth are where you log. Status is your character.' },
   { target: 'next', title: "You're set", body: 'Start with your Next move.' },

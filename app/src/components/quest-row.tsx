@@ -16,7 +16,24 @@ import { INK, STAT_COLORS, alpha, motion, radius, space, useTheme } from '@/them
  * Completed cards dim, the check fills with the stat colour and pops. With onOpen the row body opens
  * that quest's logger (a chevron shows it) and only the check ticks it.
  */
-export function QuestRow({ quest, done, onToggle, onOpen }: { quest: ActiveQuest; done: boolean; onToggle: () => void; onOpen?: () => void; divider?: boolean }) {
+export function QuestRow({
+  quest,
+  done,
+  onToggle,
+  onOpen,
+  onAlarm,
+  alarm,
+}: {
+  quest: ActiveQuest;
+  done: boolean;
+  onToggle: () => void;
+  onOpen?: () => void;
+  /** Long-press: set an alarm on this quest. */
+  onAlarm?: () => void;
+  /** The alarm time, e.g. "21:00", when one is on. */
+  alarm?: string;
+  divider?: boolean;
+}) {
   const c = useTheme();
   const pop = useSharedValue(1);
   const color = STAT_COLORS[quest.stat];
@@ -54,6 +71,9 @@ export function QuestRow({ quest, done, onToggle, onOpen }: { quest: ActiveQuest
           accessibilityState={onOpen ? undefined : { checked: done }}
           accessibilityLabel={onOpen ? `${quest.title}, ${quest.xp} XP. Opens the logger` : `${quest.title}, ${quest.xp} XP`}
           onPress={onOpen ?? toggle}
+          onLongPress={onAlarm}
+          accessibilityActions={onAlarm ? [{ name: 'longpress', label: 'Set an alarm' }] : undefined}
+          onAccessibilityAction={(e) => (e.nativeEvent.actionName === 'longpress' ? onAlarm?.() : undefined)}
           android_ripple={{ color: alpha(color, 0.18) }}
           style={({ pressed }) => ({
             flex: 1,
@@ -78,6 +98,15 @@ export function QuestRow({ quest, done, onToggle, onOpen }: { quest: ActiveQuest
               <AppText variant="bodySmall" color="tertiary" style={{ fontWeight: '700' }}>
                 +{quest.xp} XP
               </AppText>
+              {alarm ? (
+                <>
+                  <View style={{ width: 3, height: 3, borderRadius: 2, backgroundColor: c.outline }} />
+                  <Icon name="schedule" size={12} color={c.onSurfaceVariant} />
+                  <AppText variant="bodySmall" color="onSurfaceVariant">
+                    {alarm}
+                  </AppText>
+                </>
+              ) : null}
             </View>
           </View>
           {onOpen ? <Icon name="chevron" size={20} color={c.outline} /> : null}

@@ -25,7 +25,9 @@
       "predictiveBackGestureEnabled": false,
       "package": "com.kairo.app",
       "permissions": [
-        "POST_NOTIFICATIONS"
+        "POST_NOTIFICATIONS",
+        "SCHEDULE_EXACT_ALARM",
+        "VIBRATE"
       ]
     },
     "web": {
@@ -61,7 +63,10 @@
       [
         "expo-notifications",
         {
-          "color": "#7C5CFF"
+          "color": "#7C5CFF",
+          "sounds": [
+            "./assets/sounds/kairo_alarm.wav"
+          ]
         }
       ],
       [

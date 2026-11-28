@@ -1,13 +1,14 @@
 import { Host, Switch } from '@expo/ui';
 import { useState } from 'react';
-import { Linking, Pressable, ScrollView, View } from 'react-native';
+import { Linking, ScrollView, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { Icon, type IconName } from '@/components/icon';
 import { Section, Surface } from '@/components/section';
+import { TimeStepper } from '@/components/time-stepper';
 import { requestReminderPermission, rescheduleReminders } from '@/lib/reminders';
-import { formatTime, useReminders, type ReminderId } from '@/store/reminders';
+import { useReminders, type ReminderId } from '@/store/reminders';
 import { radius, space, useTheme } from '@/theme';
 
 const ROWS: { id: ReminderId; icon: IconName; title: string; body: string }[] = [
@@ -85,33 +86,5 @@ export default function RemindersScreen() {
         </Surface>
       </Section>
     </ScrollView>
-  );
-}
-
-/** 15-minute steps; long press jumps an hour. */
-function TimeStepper({ minutes, onChange, label }: { minutes: number; onChange: (m: number) => void; label: string }) {
-  const c = useTheme();
-  const shift = (delta: number) => onChange((minutes + delta + 1440) % 1440);
-  const btn = (icon: IconName, delta: number, a11y: string) => (
-    <View style={{ borderRadius: radius.full, overflow: 'hidden' }}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={a11y}
-        onPress={() => shift(delta)}
-        onLongPress={() => shift(delta * 4)}
-        android_ripple={{ color: c.ripple }}
-        style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surfaceContainerHighest }}>
-        <Icon name={icon} size={20} color={c.onSurface} />
-      </Pressable>
-    </View>
-  );
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingLeft: 38 }}>
-      {btn('minus', -15, `${label} 15 minutes earlier`)}
-      <AppText variant="headline" accessibilityLiveRegion="polite" style={{ minWidth: 104, textAlign: 'center' }}>
-        {formatTime(minutes)}
-      </AppText>
-      {btn('add', 15, `${label} 15 minutes later`)}
-    </View>
   );
 }

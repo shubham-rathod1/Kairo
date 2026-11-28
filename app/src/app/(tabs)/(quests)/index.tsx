@@ -21,10 +21,12 @@ import { GuidedTour, TourSpot } from '@/components/tour';
 import { UpdateBanner } from '@/components/update-banner';
 import { nextMove } from '@/lib/next-move';
 import { dayKey, levelFromXp, tierForLevel } from '@/lib/progress';
+import { clock } from '@/lib/quest-alarms';
 import { loggerFor } from '@/lib/quests';
 import { periodKey, streak, useGame, useToday } from '@/store/game';
 import { useGuide } from '@/store/guide';
 import { useJournal } from '@/store/journal';
+import { useQuestAlarms } from '@/store/quest-alarms';
 import { HERO, TIER_COLORS, alpha, space, useTheme } from '@/theme';
 
 function greeting() {
@@ -54,6 +56,11 @@ export default function QuestsScreen() {
   const tier = tierForLevel(levelFromXp(totalXp).level);
   const colors = TIER_COLORS[tier.id] ?? [c.accentStart, c.accentEnd];
   const name = profile?.name ?? '';
+  const alarms = useQuestAlarms((s) => s.alarms);
+  const alarmOf = (id: string) => {
+    const a = alarms[id];
+    return a?.on ? clock(a.minutes - a.lead) : undefined;
+  };
   const openerFor = (q: (typeof quests)[number]) => {
     const route = loggerFor(q);
     return route ? () => router.push({ pathname: route, params: { from: 'quests' } }) : undefined;
@@ -167,7 +174,7 @@ export default function QuestsScreen() {
           }>
           <View style={{ gap: space.sm }}>
             {daily.map((q, i) => {
-              const row = <QuestRow key={q.id} quest={q} done={isDone(q.id, periodKey(q))} onToggle={() => toggle(q.id)} onOpen={openerFor(q)} />;
+              const row = <QuestRow key={q.id} quest={q} done={isDone(q.id, periodKey(q))} onToggle={() => toggle(q.id)} onOpen={openerFor(q)} onAlarm={() => router.push({ pathname: '/quest-alarm', params: { id: q.id } })} alarm={alarmOf(q.id)} />;
               return i === 0 ? (
                 <TourSpot key={q.id} id="quest">
                   {row}
@@ -183,7 +190,7 @@ export default function QuestsScreen() {
           <Section title="Weekly quests">
             <View style={{ gap: space.sm }}>
               {weekly.map((q) => (
-                <QuestRow key={q.id} quest={q} done={isDone(q.id, periodKey(q))} onToggle={() => toggle(q.id)} onOpen={openerFor(q)} />
+                <QuestRow key={q.id} quest={q} done={isDone(q.id, periodKey(q))} onToggle={() => toggle(q.id)} onOpen={openerFor(q)} onAlarm={() => router.push({ pathname: '/quest-alarm', params: { id: q.id } })} alarm={alarmOf(q.id)} />
               ))}
             </View>
           </Section>

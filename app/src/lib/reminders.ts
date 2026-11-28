@@ -1,14 +1,20 @@
 import { AppState } from 'react-native';
 
 import { getNotifications } from '@/lib/notifications';
-import { dayKey, levelFromXp } from '@/lib/progress';
+import { dayKey, levelFromXp, weekKey } from '@/lib/progress';
+import { planQuestAlarms } from '@/lib/quest-alarms';
 import { useAuth } from '@/store/auth';
 import { periodKey, streak, useGame } from '@/store/game';
 import { useLogs, visible } from '@/store/logs';
+import { useQuestAlarms } from '@/store/quest-alarms';
 import { useReminders, type ReminderId } from '@/store/reminders';
 import { NOTIFICATION_ACCENT } from '@/theme/accents';
 
 const CHANNEL = 'reminders';
+/** Quest alarms: their own channel at the highest importance, with vibration and Kairo's tone. Android
+ * fixes a channel's sound when it is first made, so a new sound needs a new channel id. */
+const ALARM_CHANNEL = 'quest-alarms-v1';
+const ALARM_SOUND = 'kairo_alarm.wav';
 const DAYS_AHEAD = 7;
 
 /** Weekdays (0 = Sunday) we treat as training days for a given split length. */
@@ -101,7 +107,28 @@ async function configure() {
       importance: Notifications.AndroidImportance.HIGH,
       lightColor: NOTIFICATION_ACCENT,
     });
+    await Notifications.setNotificationChannelAsync(ALARM_CHANNEL, {
+      name: 'Quest alarms',
+      description: 'Alarms you set on individual quests',
+      importance: Notifications.AndroidImportance.MAX,
+      sound: ALARM_SOUND,
+      vibrationPattern: [0, 400, 250, 400, 250, 600],
+      enableVibrate: true,
+      lightColor: NOTIFICATION_ACCENT,
+      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+      bypassDnd: false,
+    });
   }
+}
+
+/** Alarms the user set on individual quests, for the next week, skipping what is already done. */
+export function plannedQuestAlarms(now = new Date()) {
+  const game = useGame.getState();
+  const { alarms } = useQuestAlarms.getState();
+  return planQuestAlarms(alarms, game.quests, (q, day) => {
+    const key = q.cadence === 'weekly' ? weekKey(day) : dayKey(day);
+    return (game.done[key] ?? []).includes(q.id);
+  }, now);
 }
 
 /** Ask for notification permission. Returns whether we may post notifications. */
@@ -126,12 +153,23 @@ export function rescheduleReminders(): Promise<void> {
       await configure();
       await Notifications.cancelAllScheduledNotificationsAsync();
       const signedIn = useAuth.getState().status === 'signedIn';
-      if (!signedIn || !useReminders.getState().enabled) return;
+      if (!signedIn) return;
       if (!(await Notifications.getPermissionsAsync()).granted) return;
-      for (const p of planReminders()) {
+      // General reminders follow the Reminders switch; a quest alarm is on when the user set it on that quest.
+      if (useReminders.getState().enabled) {
+        for (const p of planReminders()) {
+          await Notifications.scheduleNotificationAsync({
+            content: { title: p.title, body: p.body, data: { url: p.url } },
+            trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: p.date, channelId: CHANNEL },
+          });
+        }
+      }
+      // On Android this uses an exact alarm when "Alarms & reminders" is allowed for Kairo, otherwise the
+      // system may deliver it a few minutes late.
+      for (const a of plannedQuestAlarms()) {
         await Notifications.scheduleNotificationAsync({
-          content: { title: p.title, body: p.body, data: { url: p.url } },
-          trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: p.date, channelId: CHANNEL },
+          content: { title: a.title, body: a.body, data: { url: '/' }, sound: ALARM_SOUND, priority: Notifications.AndroidNotificationPriority.MAX, vibrate: [0, 400, 250, 400, 250, 600] },
+          trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: a.date, channelId: ALARM_CHANNEL },
         });
       }
     } catch {
@@ -155,6 +193,7 @@ export function startReminders() {
     timer = setTimeout(() => void rescheduleReminders(), 2000);
   };
   useReminders.subscribe(soon);
+  useQuestAlarms.subscribe(soon);
   useLogs.subscribe(soon);
   useGame.subscribe((s, prev) => {
     if (s.done !== prev.done || s.plan !== prev.plan) soon();
