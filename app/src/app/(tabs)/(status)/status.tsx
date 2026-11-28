@@ -82,7 +82,8 @@ export default function StatusScreen() {
       </Surface>
 
       <Surface padded={false}>
-        <ActionRow icon="spark" title="Kairo Pro" body={proBody} tint={access?.tier === 'free' ? c.tertiary : access?.tier === 'pro' ? c.success : undefined} onPress={() => router.push('/pro')} />
+        <ActionRow icon="trophy" title="Reports" body="Today, this week and this month in numbers" onPress={() => router.push('/reports')} />
+        <ActionRow divider icon="spark" title="Kairo Pro" body={proBody} tint={access?.tier === 'free' ? c.tertiary : access?.tier === 'pro' ? c.success : undefined} onPress={() => router.push('/pro')} />
       </Surface>
 
       <Surface tint={alpha(c.accentStart, 0.1)}>

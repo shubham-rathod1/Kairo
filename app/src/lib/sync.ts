@@ -8,6 +8,7 @@ import { progressOf, useGame, type Progress } from '@/store/game';
 import { stopBilling, useBilling } from '@/lib/billing';
 import { useJournal } from '@/store/journal';
 import { useMoney } from '@/store/money';
+import { useReport } from '@/store/report';
 import { useWater } from '@/store/water';
 import { payload, useLogs, type LogKind } from '@/store/logs';
 
@@ -105,6 +106,7 @@ export function startSync() {
     useMoney.getState().reset();
     useBilling.getState().reset();
     useWater.getState().reset();
+    useReport.getState().reset();
     void stopBilling();
     void kvStorage.removeItem(CURSOR_KEY);
   });

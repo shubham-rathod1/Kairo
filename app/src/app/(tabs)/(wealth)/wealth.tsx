@@ -13,12 +13,10 @@ import { TabHint } from '@/components/tab-hint';
 import { Section, Surface } from '@/components/section';
 import { XpBar } from '@/components/xp-bar';
 import { confirm } from '@/lib/confirm';
-import { dayLabel, money, monthKey } from '@/lib/format';
-import { monthShare, monthSummary, startDay } from '@/lib/ledger';
-import { dayKey } from '@/lib/progress';
-import { useAuth } from '@/store/auth';
+import { dayLabel } from '@/lib/format';
 import { useGame } from '@/store/game';
-import { useLogs, visible } from '@/store/logs';
+import { useLogs } from '@/store/logs';
+import { useMonthMoney } from '@/store/month-money';
 import { HERO, STAT_COLORS, alpha, radius, space, useTheme } from '@/theme';
 
 const GOLD = STAT_COLORS.wealth;
@@ -27,24 +25,13 @@ export default function WealthScreen() {
   const c = useTheme();
   const plan = useGame((s) => s.plan);
   const profile = useGame((s) => s.profile);
-  const table = useLogs((s) => s.transactions);
-  const planCreatedAt = useGame((s) => s.planCreatedAt);
-  const accountCreatedAt = useAuth((s) => s.user?.createdAt);
   const remove = useLogs((s) => s.remove);
-  if (!plan || !profile) return null;
+  const m = useMonthMoney();
+  if (!plan || !profile || !m) return null;
 
-  const fmt = money(profile.currency);
-  const month = monthKey(dayKey());
-  const txns = visible(table);
-  // The month the user joined only gets the days they were here for; every month after is a full one.
-  const firstTxnDay = txns.length ? txns.reduce((d, t) => (t.day < d ? t.day : d), txns[0]!.day) : null;
-  const start = startDay([planCreatedAt ? dayKey(new Date(planCreatedAt)) : null, accountCreatedAt ? dayKey(new Date(accountCreatedAt)) : null, firstTxnDay], dayKey());
-  const share = monthShare(month, start);
-  const { inMonth: thisMonth, spent, extraIncome, budget, left, expenses } = monthSummary(txns, month, profile.monthlyIncome, plan.money.monthlySaveTarget, share);
-  const saveThisMonth = Math.round(plan.money.monthlySaveTarget * share);
+  const { fmt, month, txns, share, inMonth: thisMonth, spent, extraIncome, budget, left, expenses, saveThisMonth, daysLeft } = m;
   const over = left < 0;
   const now = new Date();
-  const daysLeft = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate() + 1;
   const monthName = now.toLocaleDateString(undefined, { month: 'long' });
   const addTxn = () => router.push('/log-money');
 

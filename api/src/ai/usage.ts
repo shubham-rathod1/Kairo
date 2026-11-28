@@ -4,7 +4,7 @@ import { config } from '../config.js';
 import { db } from '../db/client.js';
 import { aiUsage } from '../db/schema.js';
 
-export type AiJob = 'plan' | 'journal' | 'coach' | 'refresh' | 'money';
+export type AiJob = 'plan' | 'journal' | 'coach' | 'refresh' | 'money' | 'report';
 
 export type TokenUsage = {
   input_tokens: number;

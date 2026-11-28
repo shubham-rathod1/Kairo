@@ -6,6 +6,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { AppText } from '@/components/app-text';
 import { Avatar } from '@/components/avatar';
 import { WeekStrip } from '@/components/bits';
+import { DailyReportCard } from '@/components/daily-report';
 import { Icon } from '@/components/icon';
 import { JournalCard } from '@/components/journal-card';
 import { LevelUp } from '@/components/level-up';
@@ -87,6 +88,7 @@ export default function QuestsScreen() {
       scrollRef.current?.scrollTo({ y, animated: false });
     },
   }));
+  const eveningReport = new Date().getHours() >= 20 && !(move.action && 'route' in move.action && (move.action.route === '/journal/new' || move.action.route === '/log-workout'));
   const date = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' });
 
   return (
@@ -141,7 +143,10 @@ export default function QuestsScreen() {
         </TourSpot>
 
         {/* Only when it adds something: a plain "Mark done" would just repeat the first quest row below. */}
-        {move.action && 'questId' in move.action ? null : (
+        {/* After 8 PM the day's report takes this slot, unless the next move is the journal or a workout. */}
+        {eveningReport ? (
+          <DailyReportCard />
+        ) : move.action && 'questId' in move.action ? null : (
           <TourSpot id="next">
             <NextMoveCard
               move={move}
