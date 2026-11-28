@@ -1,6 +1,7 @@
 import * as Haptics from 'expo-haptics';
-import { router } from 'expo-router';
-import { Pressable, View } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
+import { Pressable, ScrollView, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Avatar } from '@/components/avatar';
@@ -14,11 +15,13 @@ import { ReminderPrompt } from '@/components/reminder-prompt';
 import { Section, Surface } from '@/components/section';
 import { TabScreen } from '@/components/screen';
 import { StatusCard } from '@/components/status-card';
+import { GuidedTour, TourSpot } from '@/components/tour';
 import { UpdateBanner } from '@/components/update-banner';
 import { nextMove } from '@/lib/next-move';
 import { dayKey, levelFromXp, tierForLevel } from '@/lib/progress';
 import { loggerFor } from '@/lib/quests';
 import { periodKey, streak, useGame, useToday } from '@/store/game';
+import { useGuide } from '@/store/guide';
 import { useJournal } from '@/store/journal';
 import { TIER_COLORS, space, useTheme } from '@/theme';
 
@@ -60,6 +63,23 @@ export default function QuestsScreen() {
     journaledToday,
     daily: daily.map((q) => ({ id: q.id, title: q.title, xp: q.xp, done: isDone(q.id, periodKey(q)), logger: loggerFor(q) })),
   });
+  // First-run guide: once per device (Settings can replay it), after the screen has laid out.
+  const tourSeen = useGuide((s) => s.tourSeen);
+  const finishTour = useGuide((s) => s.finishTour);
+  const [tourReady, setTourReady] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (tourSeen) return;
+      const t = setTimeout(() => setTourReady(true), 700);
+      return () => {
+        clearTimeout(t);
+        setTourReady(false);
+      };
+    }, [tourSeen]),
+  );
+  const scrollRef = useRef<ScrollView>(null);
+  const offset = useRef(0);
+  const [tourScroll] = useState(() => ({ offset: () => offset.current, to: (y: number) => scrollRef.current?.scrollTo({ y, animated: true }) }));
   const date = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' });
 
   return (
@@ -68,6 +88,10 @@ export default function QuestsScreen() {
         eyebrow={date}
         title={`${greeting()}${name ? `, ${name.split(' ')[0]}` : ''}`}
         glow={colors[0]}
+        scrollRef={scrollRef}
+        onScrollY={(y) => {
+          offset.current = y;
+        }}
         accessory={
           <Pressable accessibilityRole="button" accessibilityLabel="Open status" onPress={() => router.navigate('/status')} hitSlop={8}>
             <Avatar name={name} colors={colors} />
@@ -75,37 +99,45 @@ export default function QuestsScreen() {
         }>
         <UpdateBanner />
 
-        <StatusCard name={name} totalXp={totalXp} streak={streak(activeDays)} />
+        <TourSpot id="level">
+          <StatusCard name={name} totalXp={totalXp} streak={streak(activeDays)} />
+        </TourSpot>
 
-        <Surface>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
-            <ProgressRing progress={daily.length ? cleared / daily.length : 0} size={64} stroke={7} colors={[c.success, c.secondary]}>
-              <AppText variant="number" style={{ fontSize: 17 }}>
-                {cleared}/{daily.length}
-              </AppText>
-            </ProgressRing>
-            <View style={{ flex: 1, gap: space.xxs }}>
-              <AppText variant="title">{allClear ? 'Day cleared' : 'Today'}</AppText>
-              <AppText variant="bodySmall" color="onSurfaceVariant">
-                {allClear ? `+${xpToday} XP earned. Come back tomorrow to keep the streak.` : `+${xpToday} XP earned · ${xpLeft} XP still on the table`}
-              </AppText>
+        <TourSpot id="today">
+          <Surface>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
+              <ProgressRing progress={daily.length ? cleared / daily.length : 0} size={64} stroke={7} colors={[c.success, c.secondary]}>
+                <AppText variant="number" style={{ fontSize: 17 }}>
+                  {cleared}/{daily.length}
+                </AppText>
+              </ProgressRing>
+              <View style={{ flex: 1, gap: space.xxs }}>
+                <AppText variant="title">{allClear ? 'Day cleared' : 'Today'}</AppText>
+                <AppText variant="bodySmall" color="onSurfaceVariant">
+                  {allClear ? `+${xpToday} XP earned. Come back tomorrow to keep the streak.` : `+${xpToday} XP earned · ${xpLeft} XP still on the table`}
+                </AppText>
+              </View>
             </View>
-          </View>
-          <View style={{ height: 1, backgroundColor: c.hairline, marginVertical: space.lg }} />
-          <WeekStrip activeDays={activeDays} colors={[c.tertiary, '#FF7A3D']} />
-        </Surface>
+            <View style={{ height: 1, backgroundColor: c.hairline, marginVertical: space.lg }} />
+            <WeekStrip activeDays={activeDays} colors={[c.tertiary, '#FF7A3D']} />
+          </Surface>
+        </TourSpot>
 
         <ReminderPrompt />
 
-        <JournalCard />
+        <TourSpot id="journal">
+          <JournalCard />
+        </TourSpot>
 
-        <NextMoveCard
-          move={move}
-          onMarkDone={(id) => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-            toggle(id);
-          }}
-        />
+        <TourSpot id="next">
+          <NextMoveCard
+            move={move}
+            onMarkDone={(id) => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+              toggle(id);
+            }}
+          />
+        </TourSpot>
 
         <Section
           title="Daily quests"
@@ -115,9 +147,16 @@ export default function QuestsScreen() {
             </AppText>
           }>
           <View style={{ gap: space.sm }}>
-            {daily.map((q) => (
-              <QuestRow key={q.id} quest={q} done={isDone(q.id, periodKey(q))} onToggle={() => toggle(q.id)} onOpen={openerFor(q)} />
-            ))}
+            {daily.map((q, i) => {
+              const row = <QuestRow key={q.id} quest={q} done={isDone(q.id, periodKey(q))} onToggle={() => toggle(q.id)} onOpen={openerFor(q)} />;
+              return i === 0 ? (
+                <TourSpot key={q.id} id="quest">
+                  {row}
+                </TourSpot>
+              ) : (
+                row
+              );
+            })}
           </View>
         </Section>
 
@@ -132,6 +171,7 @@ export default function QuestsScreen() {
         ) : null}
       </TabScreen>
       <LevelUp level={pendingLevelUp} onClose={clearLevelUp} />
+      <GuidedTour visible={!tourSeen && tourReady && pendingLevelUp === null} onDone={finishTour} scroll={tourScroll} />
     </>
   );
 }

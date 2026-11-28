@@ -1,0 +1,214 @@
+import * as Haptics from 'expo-haptics';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Modal, Pressable, View, type LayoutChangeEvent } from 'react-native';
+import Animated, { FadeIn, FadeInDown, FadeOut } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Path, Rect } from 'react-native-svg';
+
+import { AppText } from '@/components/app-text';
+import { Button } from '@/components/button';
+import { TOUR_STEPS, stepAfter, tooltipPlacement, type TourTarget } from '@/lib/tour';
+import { radius, space, useTheme } from '@/theme';
+
+type Box = { x: number; y: number; width: number; height: number };
+
+/** Native bottom tabs can't be measured from JS; this is the standard Material bar height. */
+const TAB_BAR_HEIGHT = 80;
+const PAD = 6;
+
+/** Elements the tour can spotlight register here while mounted. */
+const spots = new Map<TourTarget, View>();
+
+/** Wrap anything the guided tour should be able to point at. */
+export function TourSpot({ id, children }: { id: TourTarget; children: ReactNode }) {
+  const ref = useRef<View>(null);
+  useEffect(() => {
+    const node = ref.current;
+    if (node) spots.set(id, node);
+    return () => {
+      if (node && spots.get(id) === node) spots.delete(id);
+    };
+  }, [id]);
+  return (
+    <View ref={ref} collapsable={false}>
+      {children}
+    </View>
+  );
+}
+
+const measure = (node: View) => new Promise<Box>((resolve) => node.measureInWindow((x, y, width, height) => resolve({ x, y, width, height })));
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Rounded-rectangle hole in a full-screen rectangle, drawn with the even-odd rule. */
+function cutout(w: number, h: number, b: Box, r: number) {
+  const x = b.x;
+  const y = b.y;
+  const x2 = b.x + b.width;
+  const y2 = b.y + b.height;
+  const rr = Math.min(r, b.width / 2, b.height / 2);
+  return (
+    `M0 0H${w}V${h}H0Z ` +
+    `M${x + rr} ${y}H${x2 - rr}Q${x2} ${y} ${x2} ${y + rr}V${y2 - rr}Q${x2} ${y2} ${x2 - rr} ${y2}H${x + rr}Q${x} ${y2} ${x} ${y2 - rr}V${y + rr}Q${x} ${y} ${x + rr} ${y}Z`
+  );
+}
+
+/**
+ * First-run coach marks: dims the screen, cuts a hole around one element at a time and explains it,
+ * with Next / Skip and step dots. `scroll` lets the tour bring an element into view first.
+ */
+export function GuidedTour({ visible, onDone, scroll }: { visible: boolean; onDone: () => void; scroll?: { offset: () => number; to: (y: number) => void } }) {
+  const c = useTheme();
+  const insets = useSafeAreaInsets();
+  const [size, setSize] = useState<{ w: number; h: number } | null>(null);
+  const [step, setStep] = useState<number | null>(null);
+  const [box, setBox] = useState<Box | null>(null);
+
+  // Once finished, don't restart while the parent is still hiding the tour.
+  const ended = useRef(false);
+  useEffect(() => {
+    if (visible) ended.current = false;
+  }, [visible]);
+
+  const finish = useCallback(() => {
+    ended.current = true;
+    setStep(null);
+    setBox(null);
+    onDone();
+  }, [onDone]);
+
+  useEffect(() => {
+    if (visible && size && step === null && !ended.current) setStep(stepAfter(-1, (t) => spots.has(t)));
+  }, [visible, size, step]);
+
+  // Measure the current step's element, scrolling it into view when it is off screen or under the tooltip.
+  useEffect(() => {
+    if (step === null || !size) return;
+    let live = true;
+    const target = TOUR_STEPS[step]!.target;
+    (async () => {
+      setBox(null);
+      if (target === 'tabs') {
+        const h = TAB_BAR_HEIGHT + insets.bottom;
+        if (live) setBox({ x: 0, y: size.h - h, width: size.w, height: h });
+        return;
+      }
+      const node = spots.get(target);
+      if (!node) {
+        const next = stepAfter(step, (t) => spots.has(t));
+        if (next === null) finish();
+        else setStep(next);
+        return;
+      }
+      let b = await measure(node);
+      const roomTop = insets.top + space.lg;
+      const roomBottom = size.h - TAB_BAR_HEIGHT - insets.bottom - 200;
+      if (scroll && (b.y < roomTop || b.y + Math.min(b.height, 240) > roomBottom)) {
+        scroll.to(Math.max(0, scroll.offset() + b.y - size.h * 0.22));
+        await wait(380);
+        b = await measure(node);
+      }
+      if (live) setBox(b);
+    })();
+    return () => {
+      live = false;
+    };
+  }, [step, size, insets.top, insets.bottom, scroll, finish]);
+
+  const next = () => {
+    Haptics.selectionAsync().catch(() => {});
+    const n = step === null ? null : stepAfter(step, (t) => spots.has(t));
+    if (n === null) finish();
+    else setStep(n);
+  };
+
+  const onLayout = (e: LayoutChangeEvent) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height });
+  const s = step === null ? null : TOUR_STEPS[step]!;
+  const hole = box ? { x: box.x - PAD, y: box.y - PAD, width: box.width + PAD * 2, height: box.height + PAD * 2 } : null;
+  const last = step !== null && stepAfter(step, (t) => spots.has(t)) === null;
+  const place = hole && size ? tooltipPlacement(hole, size.h) : 'below';
+
+  return (
+    <Modal visible={visible} transparent statusBarTranslucent navigationBarTranslucent animationType="none" onRequestClose={finish}>
+      <View style={{ flex: 1 }} onLayout={onLayout}>
+        {size ? (
+          <Animated.View entering={FadeIn.duration(250)} exiting={FadeOut.duration(200)} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}>
+            <Svg width={size.w} height={size.h}>
+              {hole ? (
+                <>
+                  <Path d={cutout(size.w, size.h, hole, s?.target === 'tabs' ? 0 : radius.lg + PAD)} fill={c.scrim} fillRule="evenodd" />
+                  <Rect x={hole.x} y={hole.y} width={hole.width} height={hole.height} rx={s?.target === 'tabs' ? 0 : radius.lg + PAD} fill="none" stroke={c.primary} strokeWidth={2} />
+                </>
+              ) : (
+                <Rect x={0} y={0} width={size.w} height={size.h} fill={c.scrim} />
+              )}
+            </Svg>
+          </Animated.View>
+        ) : null}
+
+        {/* Taps on the dimmed area do nothing; only the buttons move the tour on. */}
+        <Pressable style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} onPress={() => {}} accessible={false} />
+
+        {s && hole && size ? (
+          <Animated.View
+            key={step}
+            entering={FadeInDown.duration(260)}
+            style={{
+              position: 'absolute',
+              left: space.lg,
+              right: space.lg,
+              ...(place === 'below' ? { top: Math.min(hole.y + hole.height + space.md, size.h - 220) } : { bottom: Math.max(size.h - hole.y + space.md, insets.bottom + space.lg) }),
+              padding: space.lg,
+              gap: space.md,
+              borderRadius: radius.lg,
+              borderCurve: 'continuous',
+              backgroundColor: c.surfaceContainerHigh,
+              borderWidth: 1,
+              borderColor: c.hairline,
+            }}
+            accessibilityViewIsModal
+            accessibilityLiveRegion="polite">
+            <View style={{ gap: space.xs }}>
+              <AppText variant="title">{s.title}</AppText>
+              <AppText variant="body" color="onSurfaceVariant">
+                {s.body}
+              </AppText>
+            </View>
+            {s.target === 'tabs' ? <TabPointers count={5} width={size.w} /> : null}
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <View style={{ flexDirection: 'row', gap: 6 }} accessibilityLabel={`Step ${step! + 1} of ${TOUR_STEPS.length}`}>
+                {TOUR_STEPS.map((_, i) => (
+                  <View key={i} style={{ width: i === step ? 16 : 6, height: 6, borderRadius: 3, backgroundColor: i === step ? c.primary : c.outline }} />
+                ))}
+              </View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
+                {!last ? <Button label="Skip" variant="text" size="sm" onPress={finish} /> : null}
+                <Button label={last ? "Let's go" : 'Next'} size="sm" icon={last ? 'forward' : undefined} onPress={next} />
+              </View>
+            </View>
+          </Animated.View>
+        ) : null}
+      </View>
+    </Modal>
+  );
+}
+
+/** Small labels pointing at the bottom tabs, left to right. */
+function TabPointers({ count, width }: { count: number; width: number }) {
+  const c = useTheme();
+  const labels = ['Quests', 'Train', 'Fuel', 'Wealth', 'Status'].slice(0, count);
+  const inner = width - space.lg * 2 - space.lg * 2;
+  return (
+    <View style={{ flexDirection: 'row', width: inner }}>
+      {labels.map((l) => (
+        <View key={l} style={{ flex: 1, alignItems: 'center', gap: 2 }}>
+          <AppText variant="labelSmall" style={{ fontSize: 9.5, letterSpacing: 0.4, color: l === 'Quests' || l === 'Status' ? c.onSurfaceVariant : c.primary }}>
+            {l}
+          </AppText>
+          <AppText variant="labelSmall" color="onSurfaceVariant" style={{ fontSize: 11, letterSpacing: 0 }}>
+            ↓
+          </AppText>
+        </View>
+      ))}
+    </View>
+  );
+}

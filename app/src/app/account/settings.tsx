@@ -7,6 +7,7 @@ import { updateLabel, useAppUpdate } from '@/lib/app-update';
 import { confirm } from '@/lib/confirm';
 import { useAuth } from '@/store/auth';
 import { useGame } from '@/store/game';
+import { useGuide } from '@/store/guide';
 import { useLogs } from '@/store/logs';
 import { useReminders } from '@/store/reminders';
 import { space, useTheme } from '@/theme';
@@ -21,6 +22,7 @@ export default function Settings() {
   const pending = useLogs((s) => Object.values(s.workouts).concat(Object.values(s.meals) as never, Object.values(s.transactions) as never).filter((r) => r.dirty).length);
   const remindersOn = useReminders((s) => s.enabled);
   const unsynced = pending + (progressDirty ? 1 : 0);
+  const replayGuide = useGuide((s) => s.replay);
   const updateStatus = useAppUpdate((s) => s.status);
   const checkUpdate = useAppUpdate((s) => s.check);
   const restart = useAppUpdate((s) => s.restart);
@@ -51,7 +53,17 @@ export default function Settings() {
       <Section title="App">
         <Surface padded={false}>
           <ActionRow
+            icon="flag"
+            title="Replay the guide"
+            body="Walk through the home screen and the tab tips again"
+            onPress={() => {
+              replayGuide();
+              router.navigate('/');
+            }}
+          />
+          <ActionRow
             icon="refresh"
+            divider
             title={updateStatus === 'ready' ? 'Restart to update' : 'Check for updates'}
             body={updateBody}
             onPress={updateStatus === 'ready' ? () => void restart() : updateStatus === 'unavailable' || updateStatus === 'checking' ? undefined : () => void checkUpdate()}

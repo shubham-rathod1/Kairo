@@ -1,5 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import type { ReactNode } from 'react';
+import type { RefObject, ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -21,12 +21,33 @@ export function Glow({ color, height = 420 }: { color: string; height?: number }
  * and a scrolling body. Native headers are hidden on tab roots so the glow runs
  * edge to edge under the status bar.
  */
-export function TabScreen({ eyebrow, title, accessory, glow, children }: { eyebrow?: string; title: string; accessory?: ReactNode; glow: string; children: ReactNode }) {
+export function TabScreen({
+  eyebrow,
+  title,
+  accessory,
+  glow,
+  children,
+  scrollRef,
+  onScrollY,
+}: {
+  eyebrow?: string;
+  title: string;
+  accessory?: ReactNode;
+  glow: string;
+  children: ReactNode;
+  /** Optional, so a caller (the guided tour) can scroll and track the scroll offset. */
+  scrollRef?: RefObject<ScrollView | null>;
+  onScrollY?: (y: number) => void;
+}) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
-      <ScrollView contentContainerStyle={{ paddingTop: insets.top + space.lg, paddingHorizontal: space.lg, paddingBottom: space.xxxl, gap: space.xl }} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        ref={scrollRef}
+        onScroll={onScrollY ? (e) => onScrollY(e.nativeEvent.contentOffset.y) : undefined}
+        scrollEventThrottle={onScrollY ? 32 : undefined}
+        contentContainerStyle={{ paddingTop: insets.top + space.lg, paddingHorizontal: space.lg, paddingBottom: space.xxxl, gap: space.xl }} showsVerticalScrollIndicator={false}>
         <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0 }}>
           <Glow color={glow} />
         </View>
