@@ -47,7 +47,8 @@ export function trainingDay(plan: Pick<Plan, 'training'>, workoutsBeforeToday: n
 
 /**
  * The quests to show today: the training quest is named after today's split day and hidden on rest
- * days. A quest already ticked in its period always stays, so earned XP never vanishes from the list.
+ * days, and the protein quest is hidden while the plan has no protein target (it would never clear).
+ * A quest already ticked in its period always stays, so earned XP never vanishes from the list.
  */
 export function questsForToday<T extends Q>(quests: T[], plan: Pick<Plan, 'training' | 'diet'> | null, ctx: { workoutsBeforeToday: number; workedOutToday: boolean; isDone: (q: T) => boolean }): T[] {
   if (!plan) return quests;
@@ -60,6 +61,7 @@ export function questsForToday<T extends Q>(quests: T[], plan: Pick<Plan, 'train
       out.push(day.rest ? q : { ...q, title: `Training: ${day.name}` });
       continue;
     }
+    if (isProteinQuest(q) && plan.diet.dailyProteinG == null && !done) continue;
     out.push(q);
   }
   return out;

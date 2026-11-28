@@ -52,6 +52,14 @@ describe('training quest', () => {
   });
 });
 
+describe('protein quest', () => {
+  it('hides when the plan has no protein target', () => {
+    const ctx = { workoutsBeforeToday: 0, workedOutToday: false, isDone: notDone };
+    assert.equal(questsForToday(quests, plan(['A'], 1, null), ctx).some((q) => q.id === 'q2'), false);
+    assert.equal(questsForToday(quests, plan(['A'], 1, 120), ctx).some((q) => q.id === 'q2'), true);
+  });
+});
+
 describe('quest loggers', () => {
   it('maps training, protein, expense and journal quests to their logger', () => {
     assert.deepEqual(
