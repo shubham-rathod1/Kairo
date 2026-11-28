@@ -1,20 +1,22 @@
 import { Stack, router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
-import { Chip, ChipGroup } from '@/components/chip';
 import { FormScreen } from '@/components/form-screen';
 import { Icon } from '@/components/icon';
+import { QuickPicks } from '@/components/quick-picks';
 import { Surface } from '@/components/section';
 import { TextField } from '@/components/text-field';
 import { confirm } from '@/lib/confirm';
 import { leaveLogger } from '@/lib/nav';
 import { num } from '@/lib/format';
+import { itemKey, rankItems, searchItems } from '@/lib/items';
 import { weekKey } from '@/lib/progress';
 import { isTrainingQuest } from '@/lib/quests';
 import { useGame } from '@/store/game';
+import { useItems } from '@/store/items';
 import { useLogs, visible, type Exercise } from '@/store/logs';
 import { toastSaved } from '@/store/toast';
 import { space, useTheme } from '@/theme';
@@ -42,6 +44,27 @@ export default function LogWorkout() {
     existing?.exercises.length ? existing.exercises.map((e) => ({ name: e.name, sets: String(e.sets), reps: String(e.reps), kg: e.weightKg ? String(e.weightKg) : '' })) : [blank()],
   );
 
+  const saved = useItems((s) => s.exercises);
+  const saveExercise = useItems((s) => s.saveExercise);
+  const workouts = useLogs((s) => s.workouts);
+  const [now] = useState(() => Date.now());
+  // Typing an exercise name searches My exercises; the row shows the best matches.
+  const [activeRow, setActiveRow] = useState<number | null>(null);
+  const query = activeRow != null ? (rows[activeRow]?.name ?? '') : '';
+  const options = useMemo(() => {
+    const mine = rankItems(Object.values(saved), now);
+    const common = COMMON.filter((n) => !saved[itemKey(n)]).map((name) => ({ key: itemKey(name), name, sets: 3, reps: 10, weightKg: 0, uses: 0, lastUsed: 0 }));
+    const all = [...mine, ...common];
+    const q = all.some((o) => o.name === query.trim()) ? '' : query;
+    return (q.trim() ? searchItems(all, q, (o) => o.name, now) : all).slice(0, 24);
+  }, [saved, query, now]);
+  // The last session with this name ("Push"), to repeat it in one tap.
+  const last = useMemo(() => (editing ? undefined : visible(workouts).find((w) => itemKey(w.title) === itemKey(title) && w.exercises.length)), [workouts, title, editing]);
+  const fromSaved = (name: string): Row => {
+    const s = saved[itemKey(name)];
+    return s ? { name: s.name, sets: String(s.sets), reps: String(s.reps), kg: s.weightKg ? String(s.weightKg) : '' } : blank(name);
+  };
+
   const update = (i: number, patch: Partial<Row>) => setRows((r) => r.map((x, j) => (j === i ? { ...x, ...patch } : x)));
   const valid = rows.filter((r) => r.name.trim() && num(r.sets) > 0);
 
@@ -65,6 +88,8 @@ export default function LogWorkout() {
           toastSaved('Workout updated', null);
         } else {
           add('workouts', { title: title.trim(), exercises });
+          // Each exercise joins My exercises with its latest sets, reps and weight.
+          exercises.forEach(saveExercise);
           toastSaved('Workout saved', autoComplete(isTrainingQuest));
         }
         leaveLogger(from);
@@ -86,25 +111,33 @@ export default function LogWorkout() {
       }>
       {editing ? <Stack.Screen options={{ title: 'Edit workout' }} /> : null}
       <TextField label="Session name" value={title} onChangeText={setTitle} />
-      <AppText variant="labelSmall" color="onSurfaceVariant">
-        Quick add
-      </AppText>
-      <ChipGroup>
-        {COMMON.map((name) => (
-          <Chip
-            key={name}
-            label={name}
-            selected={rows.some((r) => r.name === name)}
-            onPress={() =>
-              setRows((r) => {
-                if (r.some((x) => x.name === name)) return r.filter((x) => x.name !== name).concat(r.length === 1 ? [blank()] : []);
-                const empty = r.findIndex((x) => !x.name.trim());
-                return empty >= 0 ? r.map((x, j) => (j === empty ? { ...x, name } : x)) : [...r, blank(name)];
-              })
-            }
-          />
-        ))}
-      </ChipGroup>
+      {last ? (
+        <Button
+          label={`Repeat last ${last.title} · ${last.exercises.length} exercise${last.exercises.length > 1 ? 's' : ''}`}
+          variant="tonal"
+          size="sm"
+          icon="refresh"
+          onPress={() => setRows(last.exercises.map((e) => ({ name: e.name, sets: String(e.sets), reps: String(e.reps), kg: e.weightKg ? String(e.weightKg) : '' })))}
+        />
+      ) : null}
+      <QuickPicks
+        title={Object.keys(saved).length ? 'My exercises' : 'Quick add'}
+        manage="exercises"
+        picks={options.map((o) => ({ key: o.key, label: o.name }))}
+        selected={rows.map((r) => itemKey(r.name))}
+        onPick={(key) => {
+          const name = options.find((o) => o.key === key)?.name;
+          if (!name) return;
+          setRows((r) => {
+            const i = r.findIndex((x) => itemKey(x.name) === key);
+            if (i >= 0) return r.filter((_, j) => j !== i).concat(r.length === 1 ? [blank()] : []);
+            // Fill the row being typed in (or the first empty one) with the last sets, reps and weight.
+            const target = activeRow != null && r[activeRow] && !saved[itemKey(r[activeRow]!.name)] ? activeRow : r.findIndex((x) => !x.name.trim());
+            return target >= 0 ? r.map((x, j) => (j === target ? fromSaved(name) : x)) : [...r, fromSaved(name)];
+          });
+          setActiveRow(null);
+        }}
+      />
       {rows.map((r, i) => (
         <Surface key={i} tone="surfaceContainerLow">
           <View style={{ gap: space.md }}>
@@ -118,7 +151,7 @@ export default function LogWorkout() {
                 </Pressable>
               ) : null}
             </View>
-            <TextField label="Exercise" value={r.name} onChangeText={(v) => update(i, { name: v })} autoCapitalize="words" />
+            <TextField label="Exercise" value={r.name} onChangeText={(v) => update(i, { name: v })} onFocus={() => setActiveRow(i)} placeholder="Search or type" autoCapitalize="words" />
             <View style={{ flexDirection: 'row', gap: space.sm }}>
               <View style={{ flex: 1 }}>
                 <TextField label="Sets" value={r.sets} onChangeText={(v) => update(i, { sets: v.replace(/\D/g, '') })} keyboardType="number-pad" maxLength={2} />

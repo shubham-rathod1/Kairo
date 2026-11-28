@@ -1,19 +1,22 @@
 import { Stack, router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
-import { Chip, ChipGroup } from '@/components/chip';
+import { Chip } from '@/components/chip';
 import { FormScreen } from '@/components/form-screen';
+import { QuickPicks } from '@/components/quick-picks';
 import { TextField } from '@/components/text-field';
 import { confirm } from '@/lib/confirm';
 import { leaveLogger } from '@/lib/nav';
 import { foodsFor } from '@/lib/foods';
+import { foodChanged, itemKey, rankItems, searchItems } from '@/lib/items';
 import { num } from '@/lib/format';
 import { dayKey } from '@/lib/progress';
 import { isProteinQuest } from '@/lib/quests';
 import { useGame } from '@/store/game';
+import { useItems } from '@/store/items';
 import { useLogs, visible } from '@/store/logs';
 import { toastSaved } from '@/store/toast';
 import { space } from '@/theme';
@@ -32,6 +35,36 @@ export default function LogMeal() {
   const [name, setName] = useState(existing?.name ?? '');
   const [protein, setProtein] = useState(existing ? String(existing.proteinG) : '');
   const [calories, setCalories] = useState(existing ? String(existing.calories) : '');
+  const saved = useItems((s) => s.foods);
+  const saveFood = useItems((s) => s.saveFood);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [updateSaved, setUpdateSaved] = useState(false);
+
+  // My foods first (recent and most used), then the built-in portions for this diet. Typing a name searches both.
+  const [now] = useState(() => Date.now());
+  const options = useMemo(() => {
+    const mine = rankItems(Object.values(saved), now);
+    const builtIn = foodsFor(diet)
+      .filter((f) => !saved[itemKey(f.name)])
+      .map((f) => ({ key: itemKey(f.name), name: f.name, calories: f.calories, proteinG: f.proteinG, uses: 0, lastUsed: 0 }));
+    const all = [...mine, ...builtIn];
+    const query = picked ? '' : name;
+    return (query.trim() ? searchItems(all, query, (f) => f.name, now) : all).slice(0, 24);
+  }, [saved, diet, name, picked, now]);
+  const savedFood = saved[itemKey(name)];
+  const changedSaved = foodChanged(savedFood, Math.round(num(calories)), Math.round(num(protein)));
+
+  const logMeal = (data: { name: string; proteinG: number; calories: number }) => {
+    if (editing) update('meals', existing.id, data);
+    else add('meals', data);
+    // New meals join My meals; a known one counts a use and keeps its saved numbers unless the user asked to update them.
+    const known = saved[itemKey(data.name)];
+    if (!editing || updateSaved) saveFood(data, { keepValues: !!known && foodChanged(known, data.calories, data.proteinG) && !updateSaved });
+    const today = visible(useLogs.getState().meals).filter((m) => m.day === dayKey());
+    const cleared = target && today.reduce((n, m) => n + m.proteinG, 0) >= target ? autoComplete(isProteinQuest) : null;
+    toastSaved(editing ? 'Meal updated' : 'Meal saved', cleared);
+    leaveLogger(from);
+  };
 
   if (id && !editing) {
     return (
@@ -44,7 +77,7 @@ export default function LogMeal() {
   return (
     <FormScreen
       title={editing ? 'Edit meal' : 'What did you eat?'}
-      body={editing ? "Today's protein and calories use the new numbers as soon as you save." : 'Pick a common portion or type your own.'}
+      body={editing ? "Today's protein and calories use the new numbers as soon as you save." : 'Tap a meal you had before, or type a new one. New meals are saved for next time.'}
       cta={editing ? 'Save changes' : 'Save meal'}
       canSubmit={name.trim().length > 0}
       footer={
@@ -64,29 +97,42 @@ export default function LogMeal() {
       }
       onSubmit={() => {
         const data = { name: name.trim(), proteinG: Math.round(num(protein)), calories: Math.round(num(calories)) };
-        if (editing) update('meals', existing.id, data);
-        else add('meals', data);
-        const today = visible(useLogs.getState().meals).filter((m) => m.day === dayKey());
-        const cleared = target && today.reduce((n, m) => n + m.proteinG, 0) >= target ? autoComplete(isProteinQuest) : null;
-        toastSaved(editing ? 'Meal updated' : 'Meal saved', cleared);
-        leaveLogger(from);
+        logMeal(data);
       }}>
       {editing ? <Stack.Screen options={{ title: 'Edit meal' }} /> : null}
-      <ChipGroup>
-        {foodsFor(diet).map((f) => (
-          <Chip
-            key={f.name}
-            label={f.name}
-            selected={name === f.name}
-            onPress={() => {
-              setName(f.name);
-              setProtein(String(f.proteinG));
-              setCalories(String(f.calories));
-            }}
-          />
-        ))}
-      </ChipGroup>
-      <TextField label="Meal" value={name} onChangeText={setName} autoCapitalize="sentences" />
+      <QuickPicks
+        title={Object.keys(saved).length ? 'My meals' : 'Quick picks'}
+        manage="foods"
+        picks={options.map((f) => ({ key: f.key, label: f.name }))}
+        selected={picked ? [picked] : []}
+        onPick={(key) => {
+          const f = options.find((o) => o.key === key);
+          if (!f) return;
+          setPicked(key);
+          setUpdateSaved(false);
+          setName(f.name);
+          setProtein(String(f.proteinG));
+          setCalories(String(f.calories));
+        }}
+        onRepeat={
+          editing
+            ? undefined
+            : (key) => {
+                const f = options.find((o) => o.key === key);
+                if (f) logMeal({ name: f.name, proteinG: f.proteinG, calories: f.calories });
+              }
+        }
+      />
+      <TextField
+        label="Meal"
+        value={name}
+        onChangeText={(v) => {
+          setName(v);
+          setPicked(null);
+        }}
+        placeholder="Search or type a new meal"
+        autoCapitalize="sentences"
+      />
       <View style={{ flexDirection: 'row', gap: space.sm }}>
         <View style={{ flex: 1 }}>
           <TextField label="Protein" value={protein} onChangeText={(v) => setProtein(v.replace(/[^0-9.]/g, ''))} keyboardType="decimal-pad" maxLength={4} suffix="g" />
@@ -95,6 +141,11 @@ export default function LogMeal() {
           <TextField label="Calories" value={calories} onChangeText={(v) => setCalories(v.replace(/\D/g, ''))} keyboardType="number-pad" maxLength={5} suffix="kcal" />
         </View>
       </View>
+      {changedSaved && savedFood ? (
+        <View style={{ alignSelf: 'flex-start' }}>
+          <Chip label={`Update saved item (was ${savedFood.proteinG} g · ${savedFood.calories} kcal)`} selected={updateSaved} onPress={() => setUpdateSaved((v) => !v)} />
+        </View>
+      ) : null}
       <AppText variant="bodySmall" color="onSurfaceVariant">
         Hitting your daily protein target completes the protein quest automatically.
       </AppText>
