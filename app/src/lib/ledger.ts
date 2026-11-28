@@ -73,3 +73,14 @@ export function editedRow<T extends { id: string; day: string; at: number } & Ro
 export function deletedRow<T extends RowMeta>(row: T, now: number): T {
   return { ...row, deleted: true, dirty: true, updatedAt: Math.max(now, row.updatedAt + 1) };
 }
+
+/**
+ * A row pulled from the server, merged into the local table. Last write wins on updatedAt: a newer
+ * local edit or delete is kept (it is pushed on the next sync). Only that one id changes; every
+ * other row, income or expense, stays as it is.
+ */
+export function mergeRemote<T extends RowMeta & { id: string }>(table: Record<string, T>, id: string, data: unknown, updatedAt: number, deleted: boolean): Record<string, T> {
+  const local = table[id];
+  if (local && local.updatedAt > updatedAt) return table;
+  return { ...table, [id]: { ...(data as object), id, updatedAt, deleted, dirty: false } as T };
+}

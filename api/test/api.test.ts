@@ -127,6 +127,19 @@ describe('plans and sync', () => {
     expect(find(await post('/v1/sync', { since: 0, changes: [] }, token))?.deleted).toBe(true);
   });
 
+  it('deleting an expense keeps the income logged next to it (regression)', async () => {
+    const e = randomUUID();
+    const i = randomUUID();
+    await post('/v1/sync', { since: 0, changes: [
+      { kind: 'transactions', id: e, data: { id: e, day: '2026-11-28', at: 1, type: 'expense', amount: 250, category: 'Food' }, updatedAt: 10 },
+      { kind: 'transactions', id: i, data: { id: i, day: '2026-11-28', at: 2, type: 'income', amount: 5000, category: 'Salary' }, updatedAt: 10 },
+    ] }, token);
+    await post('/v1/sync', { since: 0, changes: [{ kind: 'transactions', id: e, data: {}, updatedAt: 20, deleted: true }] }, token);
+    const all = (await post('/v1/sync', { since: 0, changes: [] }, token)).json().changes as { id: string; deleted: boolean; data: Record<string, unknown> }[];
+    expect(all.find((c) => c.id === e)?.deleted).toBe(true);
+    expect(all.find((c) => c.id === i)).toMatchObject({ deleted: false, data: { type: 'income', amount: 5000 } });
+  });
+
   it('edits and deletes workouts and meals the same way', async () => {
     const w = randomUUID();
     const m = randomUUID();

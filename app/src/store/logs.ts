@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { kvStorage } from '@/lib/kv';
-import { deletedRow, editedRow } from '@/lib/ledger';
+import { deletedRow, editedRow, mergeRemote } from '@/lib/ledger';
 import { dayKey } from '@/lib/progress';
 
 export type Exercise = { name: string; sets: number; reps: number; weightKg: number };
@@ -54,9 +54,8 @@ export const useLogs = create<LogsState>()(
       },
 
       applyRemote: (kind, id, data, updatedAt, deleted) => {
-        const local = get()[kind][id];
-        if (local && local.updatedAt > updatedAt) return; // local edit is newer; it will be pushed
-        set({ [kind]: { ...get()[kind], [id]: { ...(data as object), id, updatedAt, deleted, dirty: false } } } as Partial<LogsState>);
+        const next = mergeRemote(get()[kind] as Record<string, Meta & { id: string }>, id, data, updatedAt, deleted);
+        if (next !== get()[kind]) set({ [kind]: next } as Partial<LogsState>);
       },
 
       markClean: (kind, id, updatedAt) => {

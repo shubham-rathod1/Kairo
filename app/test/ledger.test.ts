@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { categoryTotals, deletedRow, editedRow, monthShare, monthSummary, spendingBasis, startDay } from '../src/lib/ledger.ts';
+import { categoryTotals, deletedRow, editedRow, mergeRemote, monthShare, monthSummary, spendingBasis, startDay } from '../src/lib/ledger.ts';
 
 type Txn = { id: string; day: string; at: number; type: 'expense' | 'income'; amount: number; category: string; note?: string; updatedAt: number; deleted: boolean; dirty: boolean };
 
@@ -100,5 +100,34 @@ describe('first month budget', () => {
     assert.equal(s.budget, 10500);
     assert.equal(s.left, 9500);
     assert.equal(s.expenses, 1);
+  });
+});
+
+describe('money entries survive sync and deletes (regression: "clearing an expense also cleared income")', () => {
+  const table = () => ({ e: txn('e', { amount: 250 }), i: txn('i', { type: 'income' as const, amount: 5000, category: 'Salary' }) });
+
+  it('deleting the expense leaves the income in the list and in the month', () => {
+    const t = table();
+    const after = { ...t, e: deletedRow(t.e, 2000) };
+    const rows = visible(Object.values(after));
+    assert.deepEqual(rows.map((r) => r.id), ['i']);
+    const s = monthSummary(rows, '2026-11', 40000, 8000);
+    assert.equal(s.extraIncome, 5000);
+    assert.equal(s.spent, 0);
+  });
+
+  it('a pulled tombstone for the expense only touches that id', () => {
+    const after = mergeRemote(table(), 'e', {}, 3000, true);
+    assert.equal(after.e!.deleted, true);
+    assert.equal(after.i!.deleted, false);
+    assert.equal(after.i!.amount, 5000);
+  });
+
+  it('a newer local edit is not overwritten by an older server copy', () => {
+    const t = table();
+    const edited = { ...t, i: editedRow(t.i, { amount: 6000 }, 5000) };
+    const after = mergeRemote(edited, 'i', { ...t.i, amount: 5000 }, 1000, false);
+    assert.equal(after.i!.amount, 6000);
+    assert.equal(after.i!.dirty, true);
   });
 });

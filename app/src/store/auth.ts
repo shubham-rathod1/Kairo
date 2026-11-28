@@ -1,7 +1,9 @@
 import { create } from 'zustand';
 
 import { ApiError, api, configureApi, publicApi, refreshSession, setAccessToken } from '@/lib/api';
+import { kvStorage } from '@/lib/kv';
 import { secureStorage } from '@/lib/secure-storage';
+import { mustClearForSignIn } from '@/lib/session-owner';
 
 export type User = { id: string; email: string; plan: string; createdAt: string };
 type Session = { accessToken: string; refreshToken: string; expiresIn: number };
@@ -22,6 +24,7 @@ type AuthState = {
 
 /** Listeners that clear per-user data (game, logs, sync cursor) on sign-out. */
 const signOutListeners = new Set<() => void>();
+const LAST_USER_KEY = 'kairo-last-user';
 export const onSignOut = (fn: () => void) => {
   signOutListeners.add(fn);
   return () => signOutListeners.delete(fn);
@@ -33,22 +36,36 @@ async function saveSession(s: Session) {
 }
 
 export const useAuth = create<AuthState>()((set, get) => {
-  const localSignOut = async () => {
+  /**
+   * clearData: true when the user signs out or deletes the account. false when the session died on its
+   * own: the phone keeps its logs (unsynced ones included) and pushes them after the same user signs in.
+   */
+  const localSignOut = async (clearData: boolean) => {
     setAccessToken(null);
     await secureStorage.clear();
-    signOutListeners.forEach((fn) => fn());
+    if (clearData) {
+      signOutListeners.forEach((fn) => fn());
+      kvStorage.removeItem(LAST_USER_KEY);
+    }
     set({ status: 'signedOut', user: null });
+  };
+
+  /** A different account is signing in: clear the previous account's data from this phone first. */
+  const claimPhone = (user: User) => {
+    if (mustClearForSignIn(kvStorage.getItem(LAST_USER_KEY) as string | null, user.id)) signOutListeners.forEach((fn) => fn());
+    kvStorage.setItem(LAST_USER_KEY, user.id);
   };
 
   configureApi({
     getRefreshToken: secureStorage.getRefreshToken,
     onSession: saveSession,
     onSignedOut: () => {
-      if (get().status === 'signedIn') void localSignOut();
+      if (get().status === 'signedIn') void localSignOut(false);
     },
   });
 
   const signedIn = async (r: AuthResponse) => {
+    claimPhone(r.user);
     await saveSession(r);
     set({ status: 'signedIn', user: r.user });
   };
@@ -63,6 +80,7 @@ export const useAuth = create<AuthState>()((set, get) => {
       try {
         if (!(await refreshSession())) return set({ status: 'signedOut' });
         const { user } = await api<{ user: User }>('/v1/me');
+        claimPhone(user);
         set({ status: 'signedIn', user });
       } catch (e) {
         // Offline: keep the user in with cached data; requests retry later.
@@ -84,12 +102,12 @@ export const useAuth = create<AuthState>()((set, get) => {
     signOut: async () => {
       const refreshToken = await secureStorage.getRefreshToken();
       if (refreshToken) await publicApi('/v1/auth/logout', { refreshToken }).catch(() => {});
-      await localSignOut();
+      await localSignOut(true);
     },
 
     deleteAccount: async (password) => {
       await api('/v1/me', { method: 'DELETE', json: { password } });
-      await localSignOut();
+      await localSignOut(true);
     },
   };
 });
