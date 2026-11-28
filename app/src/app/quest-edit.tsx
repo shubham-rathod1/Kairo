@@ -49,7 +49,7 @@ export default function QuestEditScreen() {
   const scopePicker = oneOff ? null : (
     <View style={{ gap: space.sm }}>
       <AppText variant="labelSmall" color="onSurfaceVariant">
-        Change it
+        Applies to
       </AppText>
       <Segmented value={scope} options={scopeOptions(quest?.cadence ?? cadence)} onChange={setScope} />
     </View>
