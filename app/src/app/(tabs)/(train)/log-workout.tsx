@@ -86,6 +86,25 @@ export default function LogWorkout() {
       }>
       {editing ? <Stack.Screen options={{ title: 'Edit workout' }} /> : null}
       <TextField label="Session name" value={title} onChangeText={setTitle} />
+      <AppText variant="labelSmall" color="onSurfaceVariant">
+        Quick add
+      </AppText>
+      <ChipGroup>
+        {COMMON.map((name) => (
+          <Chip
+            key={name}
+            label={name}
+            selected={rows.some((r) => r.name === name)}
+            onPress={() =>
+              setRows((r) => {
+                if (r.some((x) => x.name === name)) return r.filter((x) => x.name !== name).concat(r.length === 1 ? [blank()] : []);
+                const empty = r.findIndex((x) => !x.name.trim());
+                return empty >= 0 ? r.map((x, j) => (j === empty ? { ...x, name } : x)) : [...r, blank(name)];
+              })
+            }
+          />
+        ))}
+      </ChipGroup>
       {rows.map((r, i) => (
         <Surface key={i} tone="surfaceContainerLow">
           <View style={{ gap: space.md }}>
@@ -115,25 +134,6 @@ export default function LogWorkout() {
         </Surface>
       ))}
       <Button label="Add exercise" variant="tonal" icon="add" onPress={() => setRows((r) => [...r, blank()])} />
-      <AppText variant="labelSmall" color="onSurfaceVariant">
-        Quick add
-      </AppText>
-      <ChipGroup>
-        {COMMON.map((name) => (
-          <Chip
-            key={name}
-            label={name}
-            selected={rows.some((r) => r.name === name)}
-            onPress={() =>
-              setRows((r) => {
-                if (r.some((x) => x.name === name)) return r.filter((x) => x.name !== name).concat(r.length === 1 ? [blank()] : []);
-                const empty = r.findIndex((x) => !x.name.trim());
-                return empty >= 0 ? r.map((x, j) => (j === empty ? { ...x, name } : x)) : [...r, blank(name)];
-              })
-            }
-          />
-        ))}
-      </ChipGroup>
     </FormScreen>
   );
 }

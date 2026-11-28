@@ -71,7 +71,7 @@ export default function TrainScreen() {
 
       <Row>
         <StatTile label="Volume" value={weekVolume >= 1000 ? `${(weekVolume / 1000).toFixed(1)}k` : `${Math.round(weekVolume)}`} unit="kg" hint="Lifted this week" icon="trophy" color={c.tertiary} />
-        <StatTile label="Sets" value={`${weekSets}`} hint={`${workouts.length} sessions all time`} icon="bolt" color={c.secondary} />
+        <StatTile label="Sets" value={`${weekSets}`} hint={workouts.length ? `${workouts.length} session${workouts.length === 1 ? '' : 's'} all time` : 'Your first session counts'} icon="bolt" color={c.secondary} />
       </Row>
 
       <Section title="Your split">
