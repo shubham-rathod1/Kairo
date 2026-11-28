@@ -22,13 +22,6 @@ export function loggerFor(q: Q): LoggerRoute | null {
   return null;
 }
 
-export const LOGGER_LABEL: Record<LoggerRoute, string> = {
-  '/log-workout': 'Log workout',
-  '/log-meal': 'Log a meal',
-  '/log-money': 'Log an expense',
-  '/journal/new': 'Talk about your day',
-};
-
 export type TrainingDay = { name: string; index: number; rest: boolean };
 
 /**
