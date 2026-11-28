@@ -5,12 +5,12 @@ import { AppText } from '@/components/app-text';
 import { Avatar } from '@/components/avatar';
 import { WeekStrip } from '@/components/bits';
 import { JournalCard } from '@/components/journal-card';
+import { LevelStrip } from '@/components/level-strip';
 import { LevelUp } from '@/components/level-up';
 import { ProgressRing } from '@/components/progress-ring';
 import { QuestRow } from '@/components/quest-row';
 import { ReminderPrompt } from '@/components/reminder-prompt';
 import { Section, Surface } from '@/components/section';
-import { StatusCard } from '@/components/status-card';
 import { TabScreen } from '@/components/screen';
 import { levelFromXp, tierForLevel } from '@/lib/progress';
 import { loggerFor } from '@/lib/quests';
@@ -60,7 +60,7 @@ export default function QuestsScreen() {
             <Avatar name={name} colors={colors} />
           </Pressable>
         }>
-        <StatusCard name={name} totalXp={totalXp} streak={streak(activeDays)} />
+        <LevelStrip totalXp={totalXp} streak={streak(activeDays)} />
 
         <Surface>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
