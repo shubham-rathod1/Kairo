@@ -22,6 +22,19 @@ export const STAT_COLORS: Record<Stat, string> = {
   charisma: '#FF7FD1',
 };
 
+/** Dark ink for icons and labels sitting on a bright accent fill (gradients, filled tiles, checks). */
+export const INK = '#0A0A12';
+
+/** White label on the brand violet → cyan gradient (filled Button without custom colours). */
+export const ON_BRAND = '#FFFFFF';
+
+/** Second stops for each tab's hero gradient, paired with its stat colour. */
+export const HERO = {
+  train: ['#FF6B5B', '#FFB347'],
+  wealth: ['#FFBE4D', '#FF8A3D'],
+  streak: ['#FFBE4D', '#FF7A3D'],
+} as const satisfies Record<string, readonly [string, string]>;
+
 /** `#RRGGBB` + opacity (0..1) → `#RRGGBBAA`. */
 export function alpha(hex: string, a: number): string {
   if (!hex.startsWith('#') || hex.length !== 7) return hex;

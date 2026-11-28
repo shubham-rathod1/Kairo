@@ -19,7 +19,7 @@ import { STAT_META, STATS, TIERS, levelFromXp, statLevel, tierForLevel } from '@
 import type { Stat } from '@/lib/plan/types';
 import { streak, useGame } from '@/store/game';
 import { useJournal } from '@/store/journal';
-import { STAT_COLORS, TIER_COLORS, alpha, radius, space, useTheme } from '@/theme';
+import { INK, STAT_COLORS, TIER_COLORS, alpha, radius, space, useTheme } from '@/theme';
 
 export default function StatusScreen() {
   const c = useTheme();
@@ -129,7 +129,7 @@ export default function StatusScreen() {
                 <View style={{ alignItems: 'center', width: 36 }}>
                   <View style={{ width: 36, height: 36, borderRadius: radius.full, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', borderWidth: reached ? 0 : 1.5, borderColor: alpha(tc[0], 0.5) }}>
                     {reached ? <LinearGradient colors={tc} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} /> : null}
-                    <Icon name={reached ? 'shield' : 'lock'} size={18} color={reached ? '#0A0A12' : alpha(tc[0], 0.7)} />
+                    <Icon name={reached ? 'shield' : 'lock'} size={18} color={reached ? INK : alpha(tc[0], 0.7)} />
                   </View>
                   {!last ? <View style={{ width: 2, flex: 1, minHeight: 18, backgroundColor: reached && level >= TIERS[i + 1]!.minLevel ? tc[0] : c.hairline }} /> : null}
                 </View>

@@ -7,7 +7,7 @@ import { Icon } from '@/components/icon';
 import { Surface } from '@/components/section';
 import { dayKey } from '@/lib/progress';
 import { moodOf, sortedEntries, useJournal } from '@/store/journal';
-import { alpha, radius, space, useTheme } from '@/theme';
+import { INK, alpha, radius, space, useTheme } from '@/theme';
 
 /**
  * "Tonight's log" on the Quests screen: one tap to talk about the day. Once today has an entry it
@@ -70,7 +70,7 @@ export function JournalCard() {
             backgroundColor: c.secondary,
             opacity: pressed ? 0.85 : 1,
           })}>
-          <Icon name="mic" size={28} color="#0A0A12" />
+          <Icon name="mic" size={28} color={INK} />
         </Pressable>
       </View>
     </Surface>

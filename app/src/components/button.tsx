@@ -4,7 +4,7 @@ import { ActivityIndicator, Pressable, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Icon, type IconName } from '@/components/icon';
-import { radius, space, useTheme } from '@/theme';
+import { INK, ON_BRAND, radius, space, useTheme } from '@/theme';
 
 type Variant = 'filled' | 'tonal' | 'text' | 'danger';
 
@@ -28,7 +28,7 @@ type Props = {
 export function Button({ label, onPress, variant = 'filled', icon, disabled, loading, fullWidth, size = 'md', colors }: Props) {
   const c = useTheme();
   const filled = variant === 'filled';
-  const fg = filled ? (colors ? '#0A0A12' : '#FFFFFF') : variant === 'danger' ? c.error : variant === 'tonal' ? c.onSurface : c.primary;
+  const fg = filled ? (colors ? INK : ON_BRAND) : variant === 'danger' ? c.error : variant === 'tonal' ? c.onSurface : c.primary;
   const inactive = disabled || loading;
   const height = fullWidth ? 56 : size === 'sm' ? 36 : 44;
 

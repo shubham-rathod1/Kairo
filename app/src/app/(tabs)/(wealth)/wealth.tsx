@@ -18,7 +18,7 @@ import { dayKey } from '@/lib/progress';
 import { useAuth } from '@/store/auth';
 import { useGame } from '@/store/game';
 import { useLogs, visible } from '@/store/logs';
-import { STAT_COLORS, alpha, radius, space, useTheme } from '@/theme';
+import { HERO, STAT_COLORS, alpha, radius, space, useTheme } from '@/theme';
 
 const GOLD = STAT_COLORS.wealth;
 
@@ -48,7 +48,7 @@ export default function WealthScreen() {
   const addTxn = () => router.push('/log-money');
 
   return (
-    <TabScreen eyebrow={`${monthName} · ${daysLeft} days left`} title="Wealth" glow={GOLD} accessory={<RoundAction icon="add" label="Add transaction" onPress={addTxn} colors={[GOLD, '#FF8A3D']} />}>
+    <TabScreen eyebrow={`${monthName} · ${daysLeft} days left`} title="Wealth" glow={GOLD} accessory={<RoundAction icon="add" label="Add transaction" onPress={addTxn} colors={HERO.wealth} />}>
       <TabHint tab="wealth" />
 
       <Surface tint={alpha(over ? c.error : GOLD, 0.13)}>
@@ -59,7 +59,7 @@ export default function WealthScreen() {
           <AppText variant="hero" numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 48, lineHeight: 54, color: over ? c.error : c.onSurface }}>
             {fmt.format(left)}
           </AppText>
-          <XpBar progress={budget ? spent / budget : 0} height={10} colors={over ? [c.error, c.error] : [GOLD, '#FF8A3D']} />
+          <XpBar progress={budget ? spent / budget : 0} height={10} colors={over ? [c.error, c.error] : HERO.wealth} />
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             <AppText variant="bodySmall" color="onSurfaceVariant">
               {fmt.format(spent)} spent
@@ -70,7 +70,7 @@ export default function WealthScreen() {
             </AppText>
           </View>
           <View style={{ marginTop: space.xs }}>
-            <Button label="Add transaction" icon="forward" fullWidth onPress={addTxn} colors={[GOLD, '#FF8A3D']} />
+            <Button label="Add transaction" icon="forward" fullWidth onPress={addTxn} colors={HERO.wealth} />
           </View>
         </View>
       </Surface>

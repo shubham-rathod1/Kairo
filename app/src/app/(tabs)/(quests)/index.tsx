@@ -23,7 +23,7 @@ import { loggerFor } from '@/lib/quests';
 import { periodKey, streak, useGame, useToday } from '@/store/game';
 import { useGuide } from '@/store/guide';
 import { useJournal } from '@/store/journal';
-import { TIER_COLORS, space, useTheme } from '@/theme';
+import { HERO, TIER_COLORS, space, useTheme } from '@/theme';
 
 function greeting() {
   const h = new Date().getHours();
@@ -125,7 +125,7 @@ export default function QuestsScreen() {
               </View>
             </View>
             <View style={{ height: 1, backgroundColor: c.hairline, marginVertical: space.lg }} />
-            <WeekStrip activeDays={activeDays} colors={[c.tertiary, '#FF7A3D']} />
+            <WeekStrip activeDays={activeDays} colors={HERO.streak} />
           </Surface>
         </TourSpot>
 

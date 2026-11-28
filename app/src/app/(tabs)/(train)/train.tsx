@@ -14,7 +14,7 @@ import { dayLabel } from '@/lib/format';
 import { weekKey } from '@/lib/progress';
 import { useGame } from '@/store/game';
 import { useLogs, visible } from '@/store/logs';
-import { STAT_COLORS, alpha, radius, space, useTheme } from '@/theme';
+import { HERO, STAT_COLORS, alpha, radius, space, useTheme } from '@/theme';
 
 const RED = STAT_COLORS.strength;
 
@@ -38,12 +38,12 @@ export default function TrainScreen() {
   const logWorkout = () => router.push('/log-workout');
 
   return (
-    <TabScreen eyebrow={`${level ?? 'Your'} level · ${target} days a week`} title="Train" glow={RED} accessory={<RoundAction icon="add" label="Log workout" onPress={logWorkout} colors={[RED, '#FFB347']} />}>
+    <TabScreen eyebrow={`${level ?? 'Your'} level · ${target} days a week`} title="Train" glow={RED} accessory={<RoundAction icon="add" label="Log workout" onPress={logWorkout} colors={HERO.train} />}>
       <TabHint tab="train" />
 
       <Surface tint={alpha(RED, 0.14)}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xl }}>
-          <ProgressRing progress={target ? thisWeek / target : 0} size={112} stroke={10} colors={[RED, '#FFB347']}>
+          <ProgressRing progress={target ? thisWeek / target : 0} size={112} stroke={10} colors={HERO.train}>
             <AppText variant="displaySmall">
               {thisWeek}
               <AppText variant="title" color="onSurfaceVariant">
@@ -65,7 +65,7 @@ export default function TrainScreen() {
           </View>
         </View>
         <View style={{ marginTop: space.lg }}>
-          <Button label="Start logging" icon="forward" fullWidth onPress={logWorkout} colors={[RED, '#FFB347']} />
+          <Button label="Start logging" icon="forward" fullWidth onPress={logWorkout} colors={HERO.train} />
         </View>
       </Surface>
 

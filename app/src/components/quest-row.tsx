@@ -9,7 +9,7 @@ import { IconTile } from '@/components/bits';
 import { Icon } from '@/components/icon';
 import { STAT_META } from '@/lib/progress';
 import type { ActiveQuest } from '@/store/game';
-import { STAT_COLORS, alpha, motion, radius, space, useTheme } from '@/theme';
+import { INK, STAT_COLORS, alpha, motion, radius, space, useTheme } from '@/theme';
 
 /**
  * Quest card: stat-coloured tile, title, stat + cadence, XP reward and a big round check.
@@ -101,7 +101,7 @@ export function QuestRow({ quest, done, onToggle, onOpen }: { quest: ActiveQuest
                 borderWidth: done ? 0 : 2,
                 borderColor: c.outline,
               }}>
-              {done ? <Icon name="check" size={20} color="#0A0A12" /> : null}
+              {done ? <Icon name="check" size={20} color={INK} /> : null}
             </View>
           </Animated.View>
           <Animated.View pointerEvents="none" style={[{ position: 'absolute', right: space.sm, top: 26, alignItems: 'center' }, floatStyle]}>

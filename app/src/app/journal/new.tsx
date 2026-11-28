@@ -10,7 +10,7 @@ import { trialDaysLeft, useBilling } from '@/lib/billing';
 import { useDictation, type DictationLang } from '@/lib/use-dictation';
 import { useGame } from '@/store/game';
 import { JOURNAL_QUEST, useJournal } from '@/store/journal';
-import { alpha, radius, space, useTheme } from '@/theme';
+import { INK, alpha, radius, space, useTheme } from '@/theme';
 
 const LANGS: { id: DictationLang; label: string }[] = [
   { id: 'en-IN', label: 'English' },
@@ -102,7 +102,7 @@ export default function NewEntry() {
               borderColor: alpha(d.listening ? c.error : c.secondary, 0.25),
               opacity: pressed ? 0.85 : 1,
             })}>
-            <Icon name={d.listening ? 'stop' : 'mic'} size={40} color="#0A0A12" />
+            <Icon name={d.listening ? 'stop' : 'mic'} size={40} color={INK} />
           </Pressable>
           <AppText variant="label" color={d.listening ? 'error' : 'onSurfaceVariant'} accessibilityLiveRegion="polite">
             {d.listening ? 'Listening… tap to stop' : d.text ? 'Tap to keep talking' : 'Tap and talk'}

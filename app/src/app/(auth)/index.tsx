@@ -10,7 +10,7 @@ import { Button } from '@/components/button';
 import { Icon, type IconName } from '@/components/icon';
 import { ProgressRing } from '@/components/progress-ring';
 import { Glow } from '@/components/screen';
-import { STAT_COLORS, TIER_COLORS, radius, space, useTheme } from '@/theme';
+import { INK, STAT_COLORS, TIER_COLORS, radius, space, useTheme } from '@/theme';
 
 const PILLARS: { icon: IconName; label: string; color: string }[] = [
   { icon: 'shield', label: 'Habits', color: STAT_COLORS.discipline },
@@ -35,7 +35,7 @@ export default function Welcome() {
             <ProgressRing progress={0.72} size={ring} stroke={compact ? 8 : 10} colors={TIER_COLORS.storm!}>
               <View style={{ width: ring / 2, height: ring / 2, borderRadius: ring / 6, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', borderCurve: 'continuous' }}>
                 <LinearGradient colors={[c.accentStart, c.accentEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
-                <Icon name="bolt" size={ring * 0.29} color="#0A0A12" />
+                <Icon name="bolt" size={ring * 0.29} color={INK} />
               </View>
             </ProgressRing>
           </Animated.View>

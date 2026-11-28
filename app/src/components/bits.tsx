@@ -6,7 +6,7 @@ import { AppText } from '@/components/app-text';
 import { Icon, type IconName } from '@/components/icon';
 import { Surface } from '@/components/section';
 import { dayKey } from '@/lib/progress';
-import { alpha, radius, space, useTheme } from '@/theme';
+import { INK, alpha, radius, space, useTheme } from '@/theme';
 
 /** Rounded-square icon on a soft wash of its own colour. */
 export function IconTile({ icon, color, size = 40, filled }: { icon: IconName; color: string; size?: number; filled?: boolean }) {
@@ -23,7 +23,7 @@ export function IconTile({ icon, color, size = 40, filled }: { icon: IconName; c
         borderWidth: filled ? 0 : 1,
         borderColor: alpha(color, 0.22),
       }}>
-      <Icon name={icon} size={size * 0.52} color={filled ? '#0A0A12' : color} />
+      <Icon name={icon} size={size * 0.52} color={filled ? INK : color} />
     </View>
   );
 }
@@ -44,8 +44,8 @@ export function Pill({ label, color, icon, solid }: { label: string; color: stri
         borderColor: alpha(color, 0.25),
         alignSelf: 'flex-start',
       }}>
-      {icon ? <Icon name={icon} size={14} color={solid ? '#0A0A12' : color} /> : null}
-      <AppText variant="labelSmall" style={{ color: solid ? '#0A0A12' : color, letterSpacing: 0.8 }}>
+      {icon ? <Icon name={icon} size={14} color={solid ? INK : color} /> : null}
+      <AppText variant="labelSmall" style={{ color: solid ? INK : color, letterSpacing: 0.8 }}>
         {label}
       </AppText>
     </View>
@@ -132,7 +132,7 @@ export function WeekStrip({ activeDays, colors }: { activeDays: string[]; colors
               }}>
               {on ? <LinearGradient colors={colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} /> : null}
               {on ? (
-                <Icon name="flame" size={18} color="#0A0A12" />
+                <Icon name="flame" size={18} color={INK} />
               ) : (
                 <AppText variant="label" color="onSurfaceVariant" style={{ fontSize: 12 }}>
                   {d.getDate()}
@@ -153,7 +153,7 @@ export function RoundAction({ icon, label, onPress, colors }: { icon: IconName; 
     <View style={{ width: 44, height: 44, borderRadius: 22, overflow: 'hidden' }}>
       <LinearGradient colors={colors ?? [c.accentStart, c.accentEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
       <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} android_ripple={{ color: 'rgba(255,255,255,0.25)' }} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-        <Icon name={icon} size={24} color="#0A0A12" />
+        <Icon name={icon} size={24} color={INK} />
       </Pressable>
     </View>
   );
