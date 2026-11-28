@@ -10,7 +10,7 @@ import { Glow } from '@/components/screen';
 import { Section, Surface } from '@/components/section';
 import { STAT_META } from '@/lib/progress';
 import { useGame } from '@/store/game';
-import { STAT_COLORS, TIER_COLORS, space, useTheme } from '@/theme';
+import { STAT_COLORS, TIER_COLORS, alpha, space, useTheme } from '@/theme';
 
 /** One-time moment, so it earns an entrance animation. */
 export default function Reveal() {
@@ -30,6 +30,20 @@ export default function Reveal() {
           <Pill label="Path unlocked" color={ember[0]} icon="spark" />
           <AppText variant="displaySmall">{profile.name}, your climb starts at Ember.</AppText>
           <AppText color="onSurfaceVariant">{plan.summary}</AppText>
+        </Animated.View>
+
+        <Animated.View entering={FadeInUp.delay(150).duration(450)}>
+          <Surface tint={alpha(c.secondary, 0.12)}>
+            <View style={{ flexDirection: 'row', gap: space.md, alignItems: 'center' }}>
+              <IconTile icon="mic" color={c.secondary} size={44} />
+              <View style={{ flex: 1, gap: space.xxs }}>
+                <AppText variant="title">Your AI journal</AppText>
+                <AppText variant="bodySmall" color="onSurfaceVariant">
+                  Every evening, talk to Kairo for a minute. It reads your day back and suggests tomorrow&apos;s quests. Free for your first 7 days, then with Kairo Pro.
+                </AppText>
+              </View>
+            </View>
+          </Surface>
         </Animated.View>
 
         <Animated.View entering={FadeInUp.delay(250).duration(450)}>

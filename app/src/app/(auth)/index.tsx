@@ -44,10 +44,19 @@ export default function Welcome() {
               KAIRO
             </AppText>
             <AppText variant="body" color="onSurfaceVariant" style={{ textAlign: 'center', maxWidth: 320 }}>
-              Turn your life into a level-up. Daily quests for your body, mind and money, built around the dream you are chasing.
+              Your AI journal for levelling up. Talk about your day and Kairo reads it back, alongside daily quests for your body, mind and money built around your dream.
             </AppText>
           </Animated.View>
-          <Animated.View entering={FadeInUp.delay(300).duration(500)} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, justifyContent: 'center' }}>
+          <Animated.View entering={FadeInUp.delay(300).duration(500)} style={{ flexDirection: 'row', gap: space.md, alignItems: 'center', padding: space.lg, borderRadius: radius.lg, backgroundColor: c.surfaceContainer, borderWidth: 1, borderColor: c.hairline, borderCurve: 'continuous' }}>
+            <IconTile icon="mic" color={c.secondary} size={40} />
+            <View style={{ flex: 1, gap: space.xxs }}>
+              <AppText variant="titleSmall">Talk to Kairo every evening</AppText>
+              <AppText variant="bodySmall" color="onSurfaceVariant">
+                Speak or type for a minute. Kairo’s AI reads it and gives you a short summary, your mood and quest ideas for tomorrow. Free for your first 7 days, then with Kairo Pro.
+              </AppText>
+            </View>
+          </Animated.View>
+          <Animated.View entering={FadeInUp.delay(450).duration(500)} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, justifyContent: 'center' }}>
             {PILLARS.map((p) => (
               <View key={p.label} style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingLeft: 4, paddingRight: space.md, height: 36, borderRadius: radius.full, backgroundColor: c.surfaceContainer, borderWidth: 1, borderColor: c.hairline }}>
                 <IconTile icon={p.icon} color={p.color} size={28} />
@@ -56,15 +65,6 @@ export default function Welcome() {
                 </AppText>
               </View>
             ))}
-          </Animated.View>
-          <Animated.View entering={FadeInUp.delay(450).duration(500)} style={{ flexDirection: 'row', gap: space.md, alignItems: 'center', padding: space.lg, borderRadius: radius.lg, backgroundColor: c.surfaceContainer, borderWidth: 1, borderColor: c.hairline, borderCurve: 'continuous' }}>
-            <IconTile icon="mic" color={c.secondary} size={40} />
-            <View style={{ flex: 1, gap: space.xxs }}>
-              <AppText variant="titleSmall">An AI journal for your day</AppText>
-              <AppText variant="bodySmall" color="onSurfaceVariant">
-                Speak or type for a minute. Kairo’s AI reads it and gives you a short summary, your mood and quest ideas for tomorrow. Free for your first 7 days, then with Kairo Pro.
-              </AppText>
-            </View>
           </Animated.View>
         </ScrollView>
         <View style={{ gap: space.sm }}>
