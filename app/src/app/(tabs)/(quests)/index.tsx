@@ -6,7 +6,6 @@ import { AppText } from '@/components/app-text';
 import { Avatar } from '@/components/avatar';
 import { WeekStrip } from '@/components/bits';
 import { JournalCard } from '@/components/journal-card';
-import { LevelStrip } from '@/components/level-strip';
 import { LevelUp } from '@/components/level-up';
 import { NextMoveCard } from '@/components/next-move-card';
 import { ProgressRing } from '@/components/progress-ring';
@@ -14,6 +13,7 @@ import { QuestRow } from '@/components/quest-row';
 import { ReminderPrompt } from '@/components/reminder-prompt';
 import { Section, Surface } from '@/components/section';
 import { TabScreen } from '@/components/screen';
+import { StatusCard } from '@/components/status-card';
 import { UpdateBanner } from '@/components/update-banner';
 import { nextMove } from '@/lib/next-move';
 import { dayKey, levelFromXp, tierForLevel } from '@/lib/progress';
@@ -75,7 +75,29 @@ export default function QuestsScreen() {
         }>
         <UpdateBanner />
 
-        <LevelStrip totalXp={totalXp} streak={streak(activeDays)} />
+        <StatusCard name={name} totalXp={totalXp} streak={streak(activeDays)} />
+
+        <Surface>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
+            <ProgressRing progress={daily.length ? cleared / daily.length : 0} size={64} stroke={7} colors={[c.success, c.secondary]}>
+              <AppText variant="number" style={{ fontSize: 17 }}>
+                {cleared}/{daily.length}
+              </AppText>
+            </ProgressRing>
+            <View style={{ flex: 1, gap: space.xxs }}>
+              <AppText variant="title">{allClear ? 'Day cleared' : 'Today'}</AppText>
+              <AppText variant="bodySmall" color="onSurfaceVariant">
+                {allClear ? `+${xpToday} XP earned. Come back tomorrow to keep the streak.` : `+${xpToday} XP earned · ${xpLeft} XP still on the table`}
+              </AppText>
+            </View>
+          </View>
+          <View style={{ height: 1, backgroundColor: c.hairline, marginVertical: space.lg }} />
+          <WeekStrip activeDays={activeDays} colors={[c.tertiary, '#FF7A3D']} />
+        </Surface>
+
+        <ReminderPrompt />
+
+        <JournalCard />
 
         <NextMoveCard
           move={move}
@@ -84,28 +106,6 @@ export default function QuestsScreen() {
             toggle(id);
           }}
         />
-
-        <Surface>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-            <ProgressRing progress={daily.length ? cleared / daily.length : 0} size={44} stroke={5} colors={[c.success, c.secondary]}>
-              <AppText variant="number" style={{ fontSize: 13, lineHeight: 16 }}>
-                {cleared}/{daily.length}
-              </AppText>
-            </ProgressRing>
-            <View style={{ flex: 1, gap: space.xxs }}>
-              <AppText variant="titleSmall">{allClear ? 'Day cleared' : 'Today'}</AppText>
-              <AppText variant="bodySmall" color="onSurfaceVariant" numberOfLines={1}>
-                {allClear ? `+${xpToday} XP earned today` : `+${xpToday} XP earned · ${xpLeft} XP left`}
-              </AppText>
-            </View>
-          </View>
-          <View style={{ height: 1, backgroundColor: c.hairline, marginVertical: space.md }} />
-          <WeekStrip activeDays={activeDays} colors={[c.tertiary, '#FF7A3D']} />
-        </Surface>
-
-        <ReminderPrompt />
-
-        <JournalCard />
 
         <Section
           title="Daily quests"
