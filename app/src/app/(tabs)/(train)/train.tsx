@@ -8,6 +8,7 @@ import { EmptyRow, LogRow } from '@/components/log-row';
 import { confirm } from '@/lib/confirm';
 import { ProgressRing } from '@/components/progress-ring';
 import { TabScreen } from '@/components/screen';
+import { TabHint } from '@/components/tab-hint';
 import { Section, Surface } from '@/components/section';
 import { dayLabel } from '@/lib/format';
 import { weekKey } from '@/lib/progress';
@@ -38,6 +39,8 @@ export default function TrainScreen() {
 
   return (
     <TabScreen eyebrow={`${level ?? 'Your'} level · ${target} days a week`} title="Train" glow={RED} accessory={<RoundAction icon="add" label="Log workout" onPress={logWorkout} colors={[RED, '#FFB347']} />}>
+      <TabHint tab="train" />
+
       <Surface tint={alpha(RED, 0.14)}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xl }}>
           <ProgressRing progress={target ? thisWeek / target : 0} size={112} stroke={10} colors={[RED, '#FFB347']}>

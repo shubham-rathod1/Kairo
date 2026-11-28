@@ -9,6 +9,7 @@ import { ActionRow } from '@/components/action-row';
 import { Button } from '@/components/button';
 import { Icon } from '@/components/icon';
 import { TabScreen } from '@/components/screen';
+import { TabHint } from '@/components/tab-hint';
 import { Section, Surface } from '@/components/section';
 import { StatRadar } from '@/components/stat-radar';
 import { XpBar } from '@/components/xp-bar';
@@ -57,6 +58,8 @@ export default function StatusScreen() {
           <Avatar name={name} colors={colors} size={48} />
         </View>
       }>
+      <TabHint tab="status" />
+
       <View style={{ flexDirection: 'row', gap: space.sm, flexWrap: 'wrap', marginTop: -space.sm, paddingHorizontal: space.xs }}>
         <Pill label={`${tier.name} · LV ${level}`} color={colors[0]} icon="shield" />
         <Pill label={`${totalXp.toLocaleString()} XP`} color={c.tertiary} icon="spark" />

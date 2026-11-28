@@ -8,6 +8,7 @@ import { InfoRow } from '@/components/info-row';
 import { MoneyBasics, MoneyCheck } from '@/components/money-check';
 import { EmptyRow, LogRow } from '@/components/log-row';
 import { TabScreen } from '@/components/screen';
+import { TabHint } from '@/components/tab-hint';
 import { Section, Surface } from '@/components/section';
 import { XpBar } from '@/components/xp-bar';
 import { confirm } from '@/lib/confirm';
@@ -48,6 +49,8 @@ export default function WealthScreen() {
 
   return (
     <TabScreen eyebrow={`${monthName} · ${daysLeft} days left`} title="Wealth" glow={GOLD} accessory={<RoundAction icon="add" label="Add transaction" onPress={addTxn} colors={[GOLD, '#FF8A3D']} />}>
+      <TabHint tab="wealth" />
+
       <Surface tint={alpha(over ? c.error : GOLD, 0.13)}>
         <View style={{ gap: space.md }}>
           <AppText variant="labelSmall" color="onSurfaceVariant">

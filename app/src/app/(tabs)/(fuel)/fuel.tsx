@@ -9,6 +9,7 @@ import { EmptyRow, LogRow } from '@/components/log-row';
 import { confirm } from '@/lib/confirm';
 import { ProgressRing } from '@/components/progress-ring';
 import { TabScreen } from '@/components/screen';
+import { TabHint } from '@/components/tab-hint';
 import { WaterTile } from '@/components/water-tile';
 import { Section, Surface } from '@/components/section';
 import { dayKey } from '@/lib/progress';
@@ -46,6 +47,8 @@ export default function FuelScreen() {
 
   return (
     <TabScreen eyebrow={DIET_LABEL[plan.diet.style] ?? plan.diet.style} title="Fuel" glow={GREEN} accessory={<RoundAction icon="add" label="Log meal" onPress={logMeal} colors={[GREEN, c.secondary]} />}>
+      <TabHint tab="fuel" />
+
       <Surface tint={alpha(GREEN, 0.13)}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xl }}>
           <ProgressRing progress={target ? protein / target : 0} size={120} stroke={11} colors={[GREEN, c.secondary]}>
