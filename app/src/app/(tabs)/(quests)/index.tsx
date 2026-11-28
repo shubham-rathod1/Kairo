@@ -6,6 +6,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { AppText } from '@/components/app-text';
 import { Avatar } from '@/components/avatar';
 import { WeekStrip } from '@/components/bits';
+import { Icon } from '@/components/icon';
 import { JournalCard } from '@/components/journal-card';
 import { LevelUp } from '@/components/level-up';
 import { NextMoveCard } from '@/components/next-move-card';
@@ -113,9 +114,13 @@ export default function QuestsScreen() {
           <Surface tint={allClear ? alpha(c.success, 0.12) : undefined}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
               <ProgressRing progress={daily.length ? cleared / daily.length : 0} size={64} stroke={7} colors={[c.success, c.secondary]}>
-                <AppText variant="number" style={{ fontSize: 17 }}>
-                  {cleared}/{daily.length}
-                </AppText>
+                {allClear ? (
+                  <Icon name="check" size={28} color={c.success} />
+                ) : (
+                  <AppText variant="number" style={{ fontSize: 17 }}>
+                    {cleared}/{daily.length}
+                  </AppText>
+                )}
               </ProgressRing>
               <View style={{ flex: 1, gap: space.xxs }}>
                 <AppText variant="title">{allClear ? 'Day cleared' : 'Today'}</AppText>
