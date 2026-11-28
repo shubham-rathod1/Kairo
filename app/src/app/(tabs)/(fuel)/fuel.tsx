@@ -9,6 +9,7 @@ import { EmptyRow, LogRow } from '@/components/log-row';
 import { confirm } from '@/lib/confirm';
 import { ProgressRing } from '@/components/progress-ring';
 import { TabScreen } from '@/components/screen';
+import { WaterTile } from '@/components/water-tile';
 import { Section, Surface } from '@/components/section';
 import { dayKey } from '@/lib/progress';
 import { useGame } from '@/store/game';
@@ -28,7 +29,6 @@ const DIET_LABEL: Record<string, string> = {
 };
 
 const GREEN = STAT_COLORS.vitality;
-const WATER_L = 3;
 
 export default function FuelScreen() {
   const c = useTheme();
@@ -72,7 +72,7 @@ export default function FuelScreen() {
 
       <Row>
         <StatTile label="Calories" value={calories.toLocaleString()} unit="kcal" hint={`${today.length} meal${today.length === 1 ? '' : 's'} logged`} icon="flame" color={c.tertiary} />
-        <StatTile label="Water" value={`${WATER_L}`} unit="L" hint="Daily aim, spread across the day" icon="water" color={c.secondary} />
+        <WaterTile />
       </Row>
 
       <Section title="Today's meals">
