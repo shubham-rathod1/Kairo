@@ -12,6 +12,7 @@ import { TabScreen } from '@/components/screen';
 import { Section, Surface } from '@/components/section';
 import { StatRadar } from '@/components/stat-radar';
 import { XpBar } from '@/components/xp-bar';
+import { updateLabel } from '@/lib/app-update';
 import { trialDaysLeft, useBilling } from '@/lib/billing';
 import { STAT_META, STATS, TIERS, levelFromXp, statLevel, tierForLevel } from '@/lib/progress';
 import type { Stat } from '@/lib/plan/types';
@@ -150,6 +151,9 @@ export default function StatusScreen() {
         </Surface>
       </Section>
 
+      <AppText variant="bodySmall" color="onSurfaceVariant" style={{ textAlign: 'center', opacity: 0.7 }}>
+        {updateLabel()}
+      </AppText>
     </TabScreen>
   );
 }

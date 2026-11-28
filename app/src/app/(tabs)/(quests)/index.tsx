@@ -14,6 +14,7 @@ import { QuestRow } from '@/components/quest-row';
 import { ReminderPrompt } from '@/components/reminder-prompt';
 import { Section, Surface } from '@/components/section';
 import { TabScreen } from '@/components/screen';
+import { UpdateBanner } from '@/components/update-banner';
 import { nextMove } from '@/lib/next-move';
 import { dayKey, levelFromXp, tierForLevel } from '@/lib/progress';
 import { loggerFor } from '@/lib/quests';
@@ -72,6 +73,8 @@ export default function QuestsScreen() {
             <Avatar name={name} colors={colors} />
           </Pressable>
         }>
+        <UpdateBanner />
+
         <LevelStrip totalXp={totalXp} streak={streak(activeDays)} />
 
         <NextMoveCard

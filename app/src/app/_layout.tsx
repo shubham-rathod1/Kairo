@@ -8,6 +8,7 @@ import { useColorScheme } from 'react-native';
 
 import { stackOptions } from '@/components/stack-options';
 import { Toast } from '@/components/toast';
+import { startUpdateChecks } from '@/lib/app-update';
 import { startBilling, useBilling } from '@/lib/billing';
 import { startReminders } from '@/lib/reminders';
 import { startSync, syncNow } from '@/lib/sync';
@@ -19,6 +20,7 @@ import { useTheme } from '@/theme';
 SplashScreen.preventAutoHideAsync();
 startSync();
 startReminders();
+startUpdateChecks();
 
 const queryClient = new QueryClient();
 

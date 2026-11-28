@@ -3,6 +3,7 @@ import { ScrollView } from 'react-native';
 
 import { ActionRow } from '@/components/action-row';
 import { Section, Surface } from '@/components/section';
+import { updateLabel, useAppUpdate } from '@/lib/app-update';
 import { confirm } from '@/lib/confirm';
 import { useAuth } from '@/store/auth';
 import { useGame } from '@/store/game';
@@ -20,6 +21,21 @@ export default function Settings() {
   const pending = useLogs((s) => Object.values(s.workouts).concat(Object.values(s.meals) as never, Object.values(s.transactions) as never).filter((r) => r.dirty).length);
   const remindersOn = useReminders((s) => s.enabled);
   const unsynced = pending + (progressDirty ? 1 : 0);
+  const updateStatus = useAppUpdate((s) => s.status);
+  const checkUpdate = useAppUpdate((s) => s.check);
+  const restart = useAppUpdate((s) => s.restart);
+  const updateBody =
+    updateStatus === 'checking'
+      ? 'Checking…'
+      : updateStatus === 'ready'
+        ? 'Update downloaded. Tap to restart and apply it.'
+        : updateStatus === 'none'
+          ? "You're up to date"
+          : updateStatus === 'error'
+            ? "Couldn't check. Try again when you're online."
+            : updateStatus === 'unavailable'
+              ? 'Updates are off in development builds'
+              : updateLabel();
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: c.background }} contentContainerStyle={{ padding: space.lg, paddingBottom: space.xxxl, gap: space.xl }} contentInsetAdjustmentBehavior="automatic">
@@ -29,6 +45,18 @@ export default function Settings() {
           <ActionRow icon="schedule" title="Reminders" body={remindersOn ? 'On' : 'Off'} onPress={() => router.push('/account/reminders')} divider />
           <ActionRow icon="refresh" title="Redo my plan" body="Answer the questions again. XP and history stay." onPress={redoPlan} divider />
           <ActionRow icon="lock" title="Change password" onPress={() => router.push('/account/password')} divider />
+        </Surface>
+      </Section>
+
+      <Section title="App">
+        <Surface padded={false}>
+          <ActionRow
+            icon="refresh"
+            title={updateStatus === 'ready' ? 'Restart to update' : 'Check for updates'}
+            body={updateBody}
+            onPress={updateStatus === 'ready' ? () => void restart() : updateStatus === 'unavailable' || updateStatus === 'checking' ? undefined : () => void checkUpdate()}
+          />
+          <ActionRow icon="spark" title="Version" body={updateLabel()} divider />
         </Surface>
       </Section>
 
