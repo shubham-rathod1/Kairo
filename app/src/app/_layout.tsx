@@ -69,6 +69,8 @@ export default function RootLayout() {
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="quest-alarm" options={{ ...stackOptions(c), headerShown: true, title: 'Quest alarm', presentation: 'modal' }} />
             <Stack.Screen name="quest-edit" options={{ ...stackOptions(c), headerShown: true, title: '', presentation: 'modal' }} />
+            <Stack.Screen name="my-items" options={{ ...stackOptions(c), headerShown: true, title: 'My items' }} />
+            <Stack.Screen name="my-item" options={{ ...stackOptions(c), headerShown: true, title: '', presentation: 'modal' }} />
             <Stack.Screen name="reports" options={{ ...stackOptions(c), headerShown: true, title: 'Reports' }} />
             <Stack.Screen name="plan/index" options={{ ...stackOptions(c), headerShown: true, title: 'Edit my plan' }} />
             <Stack.Screen name="plan/[section]" options={{ ...stackOptions(c), headerShown: true, title: '' }} />
