@@ -74,6 +74,6 @@ export function weekKey(d = new Date()): string {
 
 /** Streak copy that never reads like a failure on day one. */
 export function streakLabel(days: number): string {
-  if (days <= 0) return 'Start a streak today';
+  if (days <= 0) return 'Start a streak';
   return `${days} day streak`;
 }

@@ -34,7 +34,7 @@ describe('guided tour', () => {
 describe('streak copy', async () => {
   const { streakLabel } = await import('../src/lib/progress.ts');
   it('never reads like a failure on day one', () => {
-    assert.equal(streakLabel(0), 'Start a streak today');
+    assert.equal(streakLabel(0), 'Start a streak');
     assert.equal(streakLabel(3), '3 day streak');
   });
 });
