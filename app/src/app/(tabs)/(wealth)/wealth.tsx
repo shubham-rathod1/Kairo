@@ -12,8 +12,9 @@ import { Section, Surface } from '@/components/section';
 import { XpBar } from '@/components/xp-bar';
 import { confirm } from '@/lib/confirm';
 import { dayLabel, money, monthKey } from '@/lib/format';
-import { monthSummary } from '@/lib/ledger';
+import { monthShare, monthSummary, startDay } from '@/lib/ledger';
 import { dayKey } from '@/lib/progress';
+import { useAuth } from '@/store/auth';
 import { useGame } from '@/store/game';
 import { useLogs, visible } from '@/store/logs';
 import { STAT_COLORS, alpha, radius, space, useTheme } from '@/theme';
@@ -25,13 +26,20 @@ export default function WealthScreen() {
   const plan = useGame((s) => s.plan);
   const profile = useGame((s) => s.profile);
   const table = useLogs((s) => s.transactions);
+  const planCreatedAt = useGame((s) => s.planCreatedAt);
+  const accountCreatedAt = useAuth((s) => s.user?.createdAt);
   const remove = useLogs((s) => s.remove);
   if (!plan || !profile) return null;
 
   const fmt = money(profile.currency);
   const month = monthKey(dayKey());
   const txns = visible(table);
-  const { inMonth: thisMonth, spent, extraIncome, budget, left } = monthSummary(txns, month, profile.monthlyIncome, plan.money.monthlySaveTarget);
+  // The month the user joined only gets the days they were here for; every month after is a full one.
+  const firstTxnDay = txns.length ? txns.reduce((d, t) => (t.day < d ? t.day : d), txns[0]!.day) : null;
+  const start = startDay([planCreatedAt ? dayKey(new Date(planCreatedAt)) : null, accountCreatedAt ? dayKey(new Date(accountCreatedAt)) : null, firstTxnDay], dayKey());
+  const share = monthShare(month, start);
+  const { inMonth: thisMonth, spent, extraIncome, budget, left, expenses } = monthSummary(txns, month, profile.monthlyIncome, plan.money.monthlySaveTarget, share);
+  const saveThisMonth = Math.round(plan.money.monthlySaveTarget * share);
   const over = left < 0;
   const now = new Date();
   const daysLeft = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate() + 1;
@@ -55,6 +63,7 @@ export default function WealthScreen() {
             </AppText>
             <AppText variant="bodySmall" color="onSurfaceVariant">
               of {fmt.format(budget)}
+              {share < 1 ? ' · from the day you joined' : ''}
             </AppText>
           </View>
           <View style={{ marginTop: space.xs }}>
@@ -64,11 +73,15 @@ export default function WealthScreen() {
       </Surface>
 
       <Row>
-        <StatTile label="Saving" value={fmt.format(plan.money.monthlySaveTarget)} hint={`${plan.money.saveTargetPct}% of income, every month`} icon="savings" color={c.success} />
-        <StatTile label="Per day" value={fmt.format(Math.max(0, left) / Math.max(1, daysLeft))} hint="Safe to spend daily" icon="wallet" color={c.secondary} />
+        <StatTile label="Saving" value={fmt.format(plan.money.monthlySaveTarget)} hint={share < 1 ? `${fmt.format(saveThisMonth)} this first month` : `${plan.money.saveTargetPct}% of income, every month`} icon="savings" color={c.success} />
+        {expenses >= 3 ? (
+          <StatTile label="Per day" value={fmt.format(Math.max(0, left) / Math.max(1, daysLeft))} hint="Safe to spend daily" icon="wallet" color={c.secondary} />
+        ) : (
+          <StatTile label="Per day" value={`${expenses}/3`} hint="Log 3 expenses to see your daily limit" icon="wallet" color={c.secondary} />
+        )}
       </Row>
 
-      <MoneyCheck month={month} currency={profile.currency} income={profile.monthlyIncome + extraIncome} saveTarget={plan.money.monthlySaveTarget} txns={thisMonth} />
+      <MoneyCheck month={month} currency={profile.currency} income={Math.round(profile.monthlyIncome * share) + extraIncome} saveTarget={saveThisMonth} txns={thisMonth} />
 
       <Section title="Dreams">
         <View style={{ gap: space.sm }}>

@@ -21,13 +21,36 @@ export function categoryTotals(txns: TxnLike[]) {
     .slice(0, 20);
 }
 
-/** This month's spend, extra income and what is left, from the visible (not deleted) rows. */
-export function monthSummary<T extends TxnLike>(txns: T[], month: string, monthlyIncome: number, saveTarget: number) {
+/**
+ * This month's spend, extra income and what is left, from the visible (not deleted) rows.
+ * `share` pro-rates the planned budget (income minus saving) for the month the user joined, see
+ * monthShare. Income logged this month is money in hand, so it is added in full.
+ */
+export function monthSummary<T extends TxnLike>(txns: T[], month: string, monthlyIncome: number, saveTarget: number, share = 1) {
   const inMonth = txns.filter((t) => t.day.slice(0, 7) === month);
   const spent = inMonth.filter((t) => t.type === 'expense').reduce((n, t) => n + t.amount, 0);
   const extraIncome = inMonth.filter((t) => t.type === 'income').reduce((n, t) => n + t.amount, 0);
-  const budget = Math.max(0, monthlyIncome + extraIncome - saveTarget);
-  return { inMonth, spent, extraIncome, budget, left: budget - spent };
+  const budget = Math.max(0, Math.round((monthlyIncome - saveTarget) * share) + extraIncome);
+  const expenses = inMonth.filter((t) => t.type === 'expense').length;
+  return { inMonth, spent, extraIncome, budget, left: budget - spent, expenses };
+}
+
+/** The day the user started (YYYY-MM-DD): the earliest of the known dates, else today. */
+export function startDay(candidates: (string | null | undefined)[], today: string): string {
+  const known = candidates.filter((d): d is string => !!d && /^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
+  return known[0] ?? today;
+}
+
+/**
+ * How much of `month` (YYYY-MM) the user has been here for: in the month they started it counts
+ * the days from the start day to month end (joining on the 21st of a 30-day month gives 10/30);
+ * every other month is a full month.
+ */
+export function monthShare(month: string, start: string): number {
+  if (start.slice(0, 7) !== month) return 1;
+  const [y, m, d] = start.split('-').map(Number) as [number, number, number];
+  const days = new Date(y, m, 0).getDate();
+  return (days - d + 1) / days;
 }
 
 /**

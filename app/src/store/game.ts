@@ -37,6 +37,8 @@ type GameState = Progress & {
   introSeen: boolean;
   progressUpdatedAt: number;
   progressDirty: boolean;
+  /** When this device first got a plan (ms). Kept across plan redos; the first month's budget is pro-rated from it. */
+  planCreatedAt: number | null;
 
   setDraft: (patch: Draft) => void;
   finishOnboarding: () => Promise<{ ok: true } | { ok: false; error: string }>;
@@ -81,6 +83,7 @@ export const useGame = create<GameState>()(
       introSeen: false,
       progressUpdatedAt: 0,
       progressDirty: false,
+      planCreatedAt: null,
 
       setDraft: (patch) => set({ draft: { ...get().draft, ...patch } }),
 
@@ -102,7 +105,8 @@ export const useGame = create<GameState>()(
         return { ok: true };
       },
 
-      setPlan: (profile, plan, introSeen = true) => set({ profile, plan, quests: toQuests(plan, get().extraQuests), draft: profile, introSeen }),
+      setPlan: (profile, plan, introSeen = true) =>
+        set({ profile, plan, quests: toQuests(plan, get().extraQuests), draft: profile, introSeen, planCreatedAt: get().planCreatedAt ?? Date.now() }),
 
       finishIntro: () => set({ introSeen: true }),
 
@@ -172,7 +176,7 @@ export const useGame = create<GameState>()(
       },
 
       reset: () =>
-        set({ ...emptyProgress, draft: {}, profile: null, plan: null, quests: [], pendingLevelUp: null, introSeen: false, progressUpdatedAt: 0, progressDirty: false }),
+        set({ ...emptyProgress, draft: {}, profile: null, plan: null, quests: [], pendingLevelUp: null, introSeen: false, progressUpdatedAt: 0, progressDirty: false, planCreatedAt: null }),
     }),
     { name: 'kairo-game', storage: createJSONStorage(() => kvStorage), version: 2, migrate: () => ({}) as GameState },
   ),

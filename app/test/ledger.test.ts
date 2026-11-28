@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { categoryTotals, deletedRow, editedRow, monthSummary, spendingBasis } from '../src/lib/ledger.ts';
+import { categoryTotals, deletedRow, editedRow, monthShare, monthSummary, spendingBasis, startDay } from '../src/lib/ledger.ts';
 
 type Txn = { id: string; day: string; at: number; type: 'expense' | 'income'; amount: number; category: string; note?: string; updatedAt: number; deleted: boolean; dirty: boolean };
 
@@ -80,5 +80,25 @@ describe('spending check basis', () => {
     assert.notEqual(spendingBasis({ ...base, txns: [editedRow(a[0]!, { amount: 101 }, 2000), a[1]!] }), before);
     assert.notEqual(spendingBasis({ ...base, txns: visible([deletedRow(a[0]!, 2000), a[1]!]) }), before);
     assert.notEqual(spendingBasis({ ...base, txns: [editedRow(a[0]!, { category: 'Fun' }, 2000), a[1]!] }), before);
+  });
+});
+
+describe('first month budget', () => {
+  it('starts on the earliest known date, else today', () => {
+    assert.equal(startDay(['2026-11-21', null, '2026-11-18', undefined], '2026-11-28'), '2026-11-18');
+    assert.equal(startDay([null, undefined], '2026-11-28'), '2026-11-28');
+  });
+
+  it('pro-rates only the month the user joined', () => {
+    assert.equal(monthShare('2026-11', '2026-11-21'), 10 / 30);
+    assert.equal(monthShare('2026-11', '2026-11-01'), 1);
+    assert.equal(monthShare('2026-12', '2026-11-21'), 1);
+  });
+
+  it('scales income minus saving, and adds income logged this month in full', () => {
+    const s = monthSummary([txn('a', { amount: 1000 }), txn('b', { type: 'income', amount: 500, category: 'Gift' })], '2026-11', 40000, 10000, 10 / 30);
+    assert.equal(s.budget, 10500);
+    assert.equal(s.left, 9500);
+    assert.equal(s.expenses, 1);
   });
 });
