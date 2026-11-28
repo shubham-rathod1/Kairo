@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Alert, Pressable, ScrollView, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Avatar } from '@/components/avatar';
@@ -12,7 +12,8 @@ import { JournalCard } from '@/components/journal-card';
 import { LevelUp } from '@/components/level-up';
 import { NextMoveCard } from '@/components/next-move-card';
 import { ProgressRing } from '@/components/progress-ring';
-import { QuestRow } from '@/components/quest-row';
+import { Button } from '@/components/button';
+import { QuestEditRow, QuestRow } from '@/components/quest-row';
 import { ReminderPrompt } from '@/components/reminder-prompt';
 import { Section, Surface } from '@/components/section';
 import { TabScreen } from '@/components/screen';
@@ -22,8 +23,9 @@ import { UpdateBanner } from '@/components/update-banner';
 import { nextMove } from '@/lib/next-move';
 import { dayKey, levelFromXp, tierForLevel } from '@/lib/progress';
 import { clock } from '@/lib/quest-alarms';
+import { askRemoveQuest } from '@/lib/quest-actions';
 import { loggerFor } from '@/lib/quests';
-import { periodKey, streak, useGame, useToday } from '@/store/game';
+import { isOneOffQuest, periodKey, streak, useGame, useToday, type ActiveQuest } from '@/store/game';
 import { useGuide } from '@/store/guide';
 import { useJournal } from '@/store/journal';
 import { useQuestAlarms } from '@/store/quest-alarms';
@@ -65,6 +67,50 @@ export default function QuestsScreen() {
     const route = loggerFor(q);
     return route ? () => router.push({ pathname: route, params: { from: 'quests' } }) : undefined;
   };
+  // Edit mode per section: rename / remove on each row, "Add quest" at the end. Ticking is off meanwhile.
+  const [editing, setEditing] = useState<'daily' | 'weekly' | null>(null);
+  const editQuest = (q: ActiveQuest) => router.push({ pathname: '/quest-edit', params: { id: q.id } });
+  const addQuest = (cadence: 'daily' | 'weekly') => router.push({ pathname: '/quest-edit', params: { cadence } });
+  const setAlarm = (q: ActiveQuest) => router.push({ pathname: '/quest-alarm', params: { id: q.id } });
+  // Long-press menu. Android dialogs hold three buttons, so Cancel is a tap outside there.
+  const questMenu = (q: ActiveQuest) => {
+    if (process.env.EXPO_OS === 'web') return editQuest(q);
+    const options = [
+      ...(isOneOffQuest(q.id) ? [] : [{ text: 'Set alarm', onPress: () => setAlarm(q) }]),
+      { text: 'Edit', onPress: () => editQuest(q) },
+      { text: 'Remove', style: 'destructive' as const, onPress: () => askRemoveQuest(q) },
+    ];
+    Alert.alert(q.title, undefined, process.env.EXPO_OS === 'ios' ? [...options, { text: 'Cancel', style: 'cancel' }] : options, { cancelable: true });
+  };
+  const editToggle = (section: 'daily' | 'weekly') => (
+    <Pressable accessibilityRole="button" onPress={() => setEditing(editing === section ? null : section)} hitSlop={10}>
+      <AppText variant="labelSmall" color="primary">
+        {editing === section ? 'Done' : 'Edit'}
+      </AppText>
+    </Pressable>
+  );
+  const questList = (list: ActiveQuest[], section: 'daily' | 'weekly') =>
+    editing === section ? (
+      <View style={{ gap: space.sm }}>
+        {list.map((q) => (
+          <QuestEditRow key={q.id} quest={q} onRename={() => editQuest(q)} onRemove={() => askRemoveQuest(q)} />
+        ))}
+        <Button label="Add quest" variant="text" size="sm" icon="add" onPress={() => addQuest(section)} />
+      </View>
+    ) : (
+      <View style={{ gap: space.sm }}>
+        {list.map((q, i) => {
+          const row = <QuestRow key={q.id} quest={q} done={isDone(q.id, periodKey(q))} onToggle={() => toggle(q.id)} onOpen={openerFor(q)} onAlarm={() => questMenu(q)} alarm={alarmOf(q.id)} />;
+          return i === 0 && section === 'daily' ? (
+            <TourSpot key={q.id} id="quest">
+              {row}
+            </TourSpot>
+          ) : (
+            row
+          );
+        })}
+      </View>
+    );
   const move = nextMove({
     hour: new Date().getHours(),
     training,
@@ -168,33 +214,25 @@ export default function QuestsScreen() {
         <Section
           title="Daily quests"
           action={
-            <AppText variant="labelSmall" color={allClear ? 'success' : 'onSurfaceVariant'}>
-              {cleared} of {daily.length}
-            </AppText>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+              {editing === 'daily' ? null : (
+                <AppText variant="labelSmall" color={allClear ? 'success' : 'onSurfaceVariant'}>
+                  {cleared} of {daily.length}
+                </AppText>
+              )}
+              {editToggle('daily')}
+            </View>
           }>
-          <View style={{ gap: space.sm }}>
-            {daily.map((q, i) => {
-              const row = <QuestRow key={q.id} quest={q} done={isDone(q.id, periodKey(q))} onToggle={() => toggle(q.id)} onOpen={openerFor(q)} onAlarm={() => router.push({ pathname: '/quest-alarm', params: { id: q.id } })} alarm={alarmOf(q.id)} />;
-              return i === 0 ? (
-                <TourSpot key={q.id} id="quest">
-                  {row}
-                </TourSpot>
-              ) : (
-                row
-              );
-            })}
-          </View>
+          {questList(daily, 'daily')}
         </Section>
 
-        {weekly.length ? (
-          <Section title="Weekly quests">
-            <View style={{ gap: space.sm }}>
-              {weekly.map((q) => (
-                <QuestRow key={q.id} quest={q} done={isDone(q.id, periodKey(q))} onToggle={() => toggle(q.id)} onOpen={openerFor(q)} onAlarm={() => router.push({ pathname: '/quest-alarm', params: { id: q.id } })} alarm={alarmOf(q.id)} />
-              ))}
-            </View>
-          </Section>
-        ) : null}
+        <Section title="Weekly quests" action={weekly.length || editing === 'weekly' ? editToggle('weekly') : undefined}>
+          {weekly.length || editing === 'weekly' ? (
+            questList(weekly, 'weekly')
+          ) : (
+            <Button label="Add a weekly quest" variant="text" size="sm" icon="add" onPress={() => addQuest('weekly')} />
+          )}
+        </Section>
       </TabScreen>
       <LevelUp level={pendingLevelUp} onClose={clearLevelUp} />
       <GuidedTour visible={!tourSeen && tourReady && pendingLevelUp === null} onDone={finishTour} scroll={tourScroll} />

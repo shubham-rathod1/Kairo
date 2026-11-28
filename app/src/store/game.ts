@@ -333,3 +333,11 @@ export function useToday(): { quests: ActiveQuest[]; training: TrainingDay | nul
     };
   }, [quests, periodEdits, plan, done, workouts, today]);
 }
+
+/** The quest list with today's and this week's one-off edits applied (before the split-day rules). */
+export function shownQuests(s: Pick<Progress, 'periodEdits'> & { quests: ActiveQuest[] }): ActiveQuest[] {
+  return applyPeriodEdits(s.quests, s.periodEdits, nowKeys());
+}
+
+/** True for a quest added for just today or this week (it has no alarm and no "every day" version). */
+export const isOneOffQuest = (id: string) => id.startsWith('t');

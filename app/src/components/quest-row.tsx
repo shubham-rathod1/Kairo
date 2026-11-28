@@ -28,7 +28,7 @@ export function QuestRow({
   done: boolean;
   onToggle: () => void;
   onOpen?: () => void;
-  /** Long-press: set an alarm on this quest. */
+  /** Long-press: the quest's menu (alarm, edit, remove). */
   onAlarm?: () => void;
   /** The alarm time, e.g. "21:00", when one is on. */
   alarm?: string;
@@ -72,7 +72,7 @@ export function QuestRow({
           accessibilityLabel={onOpen ? `${quest.title}, ${quest.xp} XP. Opens the logger` : `${quest.title}, ${quest.xp} XP`}
           onPress={onOpen ?? toggle}
           onLongPress={onAlarm}
-          accessibilityActions={onAlarm ? [{ name: 'longpress', label: 'Set an alarm' }] : undefined}
+          accessibilityActions={onAlarm ? [{ name: 'longpress', label: 'Alarm, edit or remove' }] : undefined}
           onAccessibilityAction={(e) => (e.nativeEvent.actionName === 'longpress' ? onAlarm?.() : undefined)}
           android_ripple={{ color: alpha(color, 0.18) }}
           style={({ pressed }) => ({
@@ -140,6 +140,26 @@ export function QuestRow({
           </Animated.View>
         </Pressable>
       </View>
+    </View>
+  );
+}
+
+/** A quest in edit mode: its title with rename and remove. No tick, so editing never changes XP. */
+export function QuestEditRow({ quest, onRename, onRemove }: { quest: ActiveQuest; onRename: () => void; onRemove: () => void }) {
+  const c = useTheme();
+  const color = STAT_COLORS[quest.stat];
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingLeft: space.md, minHeight: 60, borderRadius: radius.lg, borderCurve: 'continuous', borderWidth: 1, borderColor: c.hairline, backgroundColor: c.surfaceContainer }}>
+      <IconTile icon={STAT_META[quest.stat].icon} color={color} size={36} />
+      <AppText variant="titleSmall" numberOfLines={2} style={{ flex: 1 }}>
+        {quest.title}
+      </AppText>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Rename ${quest.title}`} onPress={onRename} hitSlop={6} style={{ padding: space.sm }}>
+        <Icon name="edit" size={20} color={c.onSurfaceVariant} />
+      </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${quest.title}`} onPress={onRemove} hitSlop={6} style={{ padding: space.sm, paddingRight: space.lg }}>
+        <Icon name="delete" size={20} color={c.error} />
+      </Pressable>
     </View>
   );
 }
