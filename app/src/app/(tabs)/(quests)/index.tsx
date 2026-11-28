@@ -79,7 +79,13 @@ export default function QuestsScreen() {
   );
   const scrollRef = useRef<ScrollView>(null);
   const offset = useRef(0);
-  const [tourScroll] = useState(() => ({ offset: () => offset.current, to: (y: number) => scrollRef.current?.scrollTo({ y, animated: true }) }));
+  const [tourScroll] = useState(() => ({
+    offset: () => offset.current,
+    to: (y: number) => {
+      offset.current = y;
+      scrollRef.current?.scrollTo({ y, animated: false });
+    },
+  }));
   const date = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' });
 
   return (

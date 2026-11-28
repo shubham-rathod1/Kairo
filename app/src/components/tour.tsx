@@ -36,8 +36,29 @@ export function TourSpot({ id, children }: { id: TourTarget; children: ReactNode
   );
 }
 
-const measure = (node: View) => new Promise<Box>((resolve) => node.measureInWindow((x, y, width, height) => resolve({ x, y, width, height })));
+const measure = (node: View) =>
+  new Promise<Box>((resolve) => {
+    // react-native-web's measureInWindow ignores the ScrollView's own scroll; the DOM rect doesn't.
+    if (process.env.EXPO_OS === 'web') {
+      const r = (node as unknown as { getBoundingClientRect: () => DOMRect }).getBoundingClientRect();
+      resolve({ x: r.left, y: r.top, width: r.width, height: r.height });
+      return;
+    }
+    node.measureInWindow((x, y, width, height) => resolve({ x, y, width, height }));
+  });
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Measure until the element stops moving (scrolling and layout can lag a frame or two). */
+async function settled(node: View): Promise<Box> {
+  let prev = await measure(node);
+  for (let i = 0; i < 12; i++) {
+    await wait(60);
+    const next = await measure(node);
+    if (Math.abs(next.x - prev.x) < 1 && Math.abs(next.y - prev.y) < 1 && Math.abs(next.height - prev.height) < 1) return next;
+    prev = next;
+  }
+  return prev;
+}
 
 /** Rounded-rectangle hole in a full-screen rectangle, drawn with the even-odd rule. */
 function cutout(w: number, h: number, b: Box, r: number) {
@@ -84,6 +105,7 @@ export function GuidedTour({ visible, onDone, scroll }: { visible: boolean; onDo
   useEffect(() => {
     if (step === null || !size) return;
     let live = true;
+    let poll: ReturnType<typeof setInterval> | undefined;
     const target = TOUR_STEPS[step]!.target;
     (async () => {
       setBox(null);
@@ -104,13 +126,19 @@ export function GuidedTour({ visible, onDone, scroll }: { visible: boolean; onDo
       const roomBottom = size.h - TAB_BAR_HEIGHT - insets.bottom - 200;
       if (scroll && (b.y < roomTop || b.y + Math.min(b.height, 240) > roomBottom)) {
         scroll.to(Math.max(0, scroll.offset() + b.y - size.h * 0.22));
-        await wait(380);
-        b = await measure(node);
       }
-      if (live) setBox(b);
+      b = await settled(node);
+      if (!live) return;
+      setBox(b);
+      // Keep following the element: late layout or scroll would otherwise leave the spotlight behind.
+      poll = setInterval(async () => {
+        const m = await measure(node);
+        if (live) setBox((cur) => (cur && Math.abs(cur.y - m.y) < 1 && Math.abs(cur.x - m.x) < 1 && Math.abs(cur.height - m.height) < 1 ? cur : m));
+      }, 250);
     })();
     return () => {
       live = false;
+      if (poll) clearInterval(poll);
     };
   }, [step, size, insets.top, insets.bottom, scroll, finish]);
 
