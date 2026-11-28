@@ -8,6 +8,7 @@ import { FormScreen } from '@/components/form-screen';
 import { Segmented } from '@/components/segmented';
 import { TextField } from '@/components/text-field';
 import { confirm } from '@/lib/confirm';
+import { leaveLogger } from '@/lib/nav';
 import { money, num } from '@/lib/format';
 import { useGame } from '@/store/game';
 import { useLogs } from '@/store/logs';
@@ -24,7 +25,7 @@ export default function LogMoney() {
   const update = useLogs((s) => s.update);
   const remove = useLogs((s) => s.remove);
   // With an id this screen edits that entry; without one it adds a new one.
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, from } = useLocalSearchParams<{ id?: string; from?: string }>();
   const existing = useLogs((s) => (id ? s.transactions[id] : undefined));
   const editing = !!existing && !existing.deleted;
   const [type, setType] = useState<'expense' | 'income'>(existing?.type ?? 'expense');
@@ -55,7 +56,7 @@ export default function LogMoney() {
           add('transactions', data);
           if (type === 'expense') autoComplete((q) => q.stat === 'wealth' && q.title.toLowerCase().includes('expense'));
         }
-        router.back();
+        leaveLogger(from);
       }}
       footer={
         editing ? (

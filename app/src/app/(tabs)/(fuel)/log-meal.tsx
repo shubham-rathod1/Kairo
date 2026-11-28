@@ -8,6 +8,7 @@ import { Chip, ChipGroup } from '@/components/chip';
 import { FormScreen } from '@/components/form-screen';
 import { TextField } from '@/components/text-field';
 import { confirm } from '@/lib/confirm';
+import { leaveLogger } from '@/lib/nav';
 import { foodsFor } from '@/lib/foods';
 import { num } from '@/lib/format';
 import { dayKey } from '@/lib/progress';
@@ -23,7 +24,7 @@ export default function LogMeal() {
   const update = useLogs((s) => s.update);
   const remove = useLogs((s) => s.remove);
   // With an id this screen edits that meal; without one it logs a new one.
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, from } = useLocalSearchParams<{ id?: string; from?: string }>();
   const existing = useLogs((s) => (id ? s.meals[id] : undefined));
   const editing = !!existing && !existing.deleted;
   const [name, setName] = useState(existing?.name ?? '');
@@ -67,7 +68,7 @@ export default function LogMeal() {
         if (target && today.reduce((n, m) => n + m.proteinG, 0) >= target) {
           autoComplete((q) => q.stat === 'vitality' && q.title.toLowerCase().includes('protein'));
         }
-        router.back();
+        leaveLogger(from);
       }}>
       {editing ? <Stack.Screen options={{ title: 'Edit meal' }} /> : null}
       <ChipGroup>

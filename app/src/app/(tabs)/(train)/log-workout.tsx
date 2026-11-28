@@ -10,6 +10,7 @@ import { Icon } from '@/components/icon';
 import { Surface } from '@/components/section';
 import { TextField } from '@/components/text-field';
 import { confirm } from '@/lib/confirm';
+import { leaveLogger } from '@/lib/nav';
 import { num } from '@/lib/format';
 import { weekKey } from '@/lib/progress';
 import { useGame } from '@/store/game';
@@ -29,7 +30,7 @@ export default function LogWorkout() {
   const updateLog = useLogs((s) => s.update);
   const remove = useLogs((s) => s.remove);
   // With an id this screen edits that workout; without one it logs a new one.
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, from } = useLocalSearchParams<{ id?: string; from?: string }>();
   const existing = useLogs((s) => (id ? s.workouts[id] : undefined));
   const editing = !!existing && !existing.deleted;
   const doneThisWeek = useLogs((s) => visible(s.workouts).filter((w) => weekKey(new Date(w.at)) === weekKey()).length);
@@ -62,7 +63,7 @@ export default function LogWorkout() {
           add('workouts', { title: title.trim(), exercises });
           autoComplete((q) => q.stat === 'strength' && q.title.startsWith('Training'));
         }
-        router.back();
+        leaveLogger(from);
       }}
       footer={
         editing ? (

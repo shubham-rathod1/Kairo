@@ -13,6 +13,7 @@ import { Section, Surface } from '@/components/section';
 import { StatusCard } from '@/components/status-card';
 import { TabScreen } from '@/components/screen';
 import { levelFromXp, tierForLevel } from '@/lib/progress';
+import { loggerFor } from '@/lib/quests';
 import { periodKey, streak, useGame, useToday } from '@/store/game';
 import { TIER_COLORS, space, useTheme } from '@/theme';
 
@@ -42,6 +43,10 @@ export default function QuestsScreen() {
   const tier = tierForLevel(levelFromXp(totalXp).level);
   const colors = TIER_COLORS[tier.id] ?? [c.accentStart, c.accentEnd];
   const name = profile?.name ?? '';
+  const openerFor = (q: (typeof quests)[number]) => {
+    const route = loggerFor(q);
+    return route ? () => router.push({ pathname: route, params: { from: 'quests' } }) : undefined;
+  };
   const date = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' });
 
   return (
@@ -88,7 +93,7 @@ export default function QuestsScreen() {
           }>
           <View style={{ gap: space.sm }}>
             {daily.map((q) => (
-              <QuestRow key={q.id} quest={q} done={isDone(q.id, periodKey(q))} onToggle={() => toggle(q.id)} />
+              <QuestRow key={q.id} quest={q} done={isDone(q.id, periodKey(q))} onToggle={() => toggle(q.id)} onOpen={openerFor(q)} />
             ))}
           </View>
         </Section>
@@ -97,7 +102,7 @@ export default function QuestsScreen() {
           <Section title="Weekly quests">
             <View style={{ gap: space.sm }}>
               {weekly.map((q) => (
-                <QuestRow key={q.id} quest={q} done={isDone(q.id, periodKey(q))} onToggle={() => toggle(q.id)} />
+                <QuestRow key={q.id} quest={q} done={isDone(q.id, periodKey(q))} onToggle={() => toggle(q.id)} onOpen={openerFor(q)} />
               ))}
             </View>
           </Section>
