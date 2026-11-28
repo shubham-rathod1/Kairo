@@ -90,7 +90,7 @@ export default function WealthScreen() {
         {expenses >= 3 ? (
           <StatTile label="Per day" value={fmt.format(Math.max(0, left) / Math.max(1, daysLeft))} hint="Safe to spend daily" icon="wallet" color={c.secondary} />
         ) : (
-          <StatTile label="Per day" value="—" hint={`Log 3 expenses to see your daily limit · ${expenses} of 3`} icon="wallet" color={c.secondary} />
+          <StatTile label="Per day" value="—" hint={`Shows after 3 expenses (${expenses} of 3)`} icon="wallet" color={c.secondary} />
         )}
       </Row>
 
