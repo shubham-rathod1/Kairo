@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
-import { IconTile } from '@/components/bits';
+import { IconTile, Pill } from '@/components/bits';
 import { Icon } from '@/components/icon';
 import { Surface } from '@/components/section';
 import { dayKey } from '@/lib/progress';
@@ -48,9 +48,12 @@ export function JournalCard() {
     <Surface tint={alpha(c.secondary, evening ? 0.14 : 0.08)}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
         <View style={{ flex: 1, gap: space.xs }}>
-          <AppText variant="title">{evening ? "Tonight's log" : "Today's log"}</AppText>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' }}>
+            <AppText variant="title">{evening ? "Tonight's log" : "Today's log"}</AppText>
+            <Pill label="AI journal" color={c.secondary} icon="spark" />
+          </View>
           <AppText variant="bodySmall" color="onSurfaceVariant">
-            Talk for a minute about your day. Kairo sums it up and suggests what to try tomorrow.
+            Speak or type about your day. Kairo’s AI reads it and gives you a summary, your mood and quest ideas for tomorrow.
           </AppText>
         </View>
         <Pressable

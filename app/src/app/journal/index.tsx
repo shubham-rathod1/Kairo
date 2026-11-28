@@ -8,7 +8,7 @@ import { Icon } from '@/components/icon';
 import { Section, Surface } from '@/components/section';
 import { dayKey } from '@/lib/progress';
 import { moodOf, sortedEntries, useJournal, type JournalEntry } from '@/store/journal';
-import { radius, space, useTheme } from '@/theme';
+import { alpha, radius, space, useTheme } from '@/theme';
 
 /** The journal as a notebook: one page per day, newest first, every entry in full. */
 export default function JournalNotebook() {
@@ -38,18 +38,45 @@ export default function JournalNotebook() {
       ListHeaderComponent={
         <View style={{ gap: space.xl, marginBottom: space.lg }}>
           <MoodStrip entries={list} />
+          <HowItWorks />
           <Button label="Write or speak today's page" icon="mic" onPress={() => router.push('/journal/new')} />
         </View>
       }
       ListEmptyComponent={
         <AppText color="onSurfaceVariant" style={{ textAlign: 'center', marginTop: space.xl }}>
-          Your notebook is empty. Talk or type about your day; each day gets its own page.
+          Your notebook is empty. Talk or type about your day; each day gets its own page, read back by Kairo’s AI.
         </AppText>
       }
       renderSectionHeader={({ section }) => <DayHeader day={section.day} count={section.data.length} />}
       renderItem={({ item, index }) => <EntryPage entry={item} first={index === 0} />}
       renderSectionFooter={() => <View style={{ height: space.lg }} />}
     />
+  );
+}
+
+const STEPS: { icon: 'mic' | 'spark' | 'flag'; text: string }[] = [
+  { icon: 'mic', text: 'Speak or type about your day. Your voice turns into text on your phone.' },
+  { icon: 'spark', text: "Kairo’s AI reads the page and writes a short summary, your mood, what went well and what was hard." },
+  { icon: 'flag', text: 'You get one thing to try tomorrow and quest ideas you can add with a tap.' },
+];
+
+/** What the AI journal does, in three honest lines. */
+function HowItWorks() {
+  const c = useTheme();
+  return (
+    <Surface tint={alpha(c.secondary, 0.08)}>
+      <View style={{ gap: space.md }}>
+        <AppText variant="titleSmall">Your AI journal</AppText>
+        {STEPS.map((s) => (
+          <View key={s.icon} style={{ flexDirection: 'row', gap: space.md, alignItems: 'flex-start' }}>
+            <Icon name={s.icon} size={18} color={c.secondary} />
+            <AppText variant="bodySmall" color="onSurfaceVariant" style={{ flex: 1 }}>
+              {s.text}
+            </AppText>
+          </View>
+        ))}
+      </View>
+    </Surface>
   );
 }
 
