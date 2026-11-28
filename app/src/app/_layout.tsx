@@ -64,6 +64,7 @@ export default function RootLayout() {
           </Stack.Protected>
           <Stack.Protected guard={signedIn && hasPlan}>
             <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="account/settings" options={{ ...stackOptions(c), headerShown: true, title: 'Settings' }} />
             <Stack.Screen name="account/password" options={{ ...stackOptions(c), headerShown: true, title: 'Change password', presentation: 'modal' }} />
             <Stack.Screen name="account/reminders" options={{ ...stackOptions(c), headerShown: true, title: 'Reminders', presentation: 'modal' }} />
             <Stack.Screen name="account/delete" options={{ ...stackOptions(c), headerShown: true, title: 'Delete account', presentation: 'modal' }} />

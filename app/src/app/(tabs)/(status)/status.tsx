@@ -5,20 +5,18 @@ import { Pressable, View } from 'react-native';
 import { AppText } from '@/components/app-text';
 import { Avatar } from '@/components/avatar';
 import { IconTile, Pill } from '@/components/bits';
-import { Icon, type IconName } from '@/components/icon';
+import { ActionRow } from '@/components/action-row';
+import { Button } from '@/components/button';
+import { Icon } from '@/components/icon';
 import { TabScreen } from '@/components/screen';
 import { Section, Surface } from '@/components/section';
 import { StatRadar } from '@/components/stat-radar';
 import { XpBar } from '@/components/xp-bar';
 import { trialDaysLeft, useBilling } from '@/lib/billing';
-import { confirm } from '@/lib/confirm';
 import { STAT_META, STATS, TIERS, levelFromXp, statLevel, tierForLevel } from '@/lib/progress';
 import type { Stat } from '@/lib/plan/types';
-import { useAuth } from '@/store/auth';
 import { streak, useGame } from '@/store/game';
 import { useJournal } from '@/store/journal';
-import { useLogs } from '@/store/logs';
-import { useReminders } from '@/store/reminders';
 import { STAT_COLORS, TIER_COLORS, alpha, radius, space, useTheme } from '@/theme';
 
 export default function StatusScreen() {
@@ -27,12 +25,6 @@ export default function StatusScreen() {
   const totalXp = useGame((s) => s.totalXp);
   const activeDays = useGame((s) => s.activeDays);
   const profile = useGame((s) => s.profile);
-  const redoPlan = useGame((s) => s.redoPlan);
-  const email = useAuth((s) => s.user?.email);
-  const signOut = useAuth((s) => s.signOut);
-  const pending = useLogs((s) => Object.values(s.workouts).concat(Object.values(s.meals) as never, Object.values(s.transactions) as never).filter((r) => r.dirty).length);
-  const progressDirty = useGame((s) => s.progressDirty);
-  const remindersOn = useReminders((s) => s.enabled);
   const journalCount = useJournal((s) => Object.keys(s.entries).length);
   const access = useBilling((s) => s.access);
   const trialDays = trialDaysLeft(access);
@@ -44,7 +36,6 @@ export default function StatusScreen() {
         : access
           ? 'Trial ended · bring AI insights back'
           : 'AI insights, quest ideas and plan refresh';
-  const unsynced = pending + (progressDirty ? 1 : 0);
   const { level } = levelFromXp(totalXp);
   const tier = tierForLevel(level);
   const colors = TIER_COLORS[tier.id] ?? [c.accentStart, c.accentEnd];
@@ -52,12 +43,43 @@ export default function StatusScreen() {
   const name = profile?.name ?? 'Player';
 
   return (
-    <TabScreen eyebrow="Player status" title={name} glow={colors[0]} accessory={<Avatar name={name} colors={colors} size={48} />}>
+    <TabScreen eyebrow="Player status" title={name} glow={colors[0]} accessory={
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Settings"
+            onPress={() => router.push('/account/settings')}
+            hitSlop={8}
+            style={({ pressed }) => ({ width: 44, height: 44, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? c.surfaceContainerHigh : c.surfaceContainer, borderWidth: 1, borderColor: c.hairline })}>
+            <Icon name="settings" size={22} color={c.onSurfaceVariant} />
+          </Pressable>
+          <Avatar name={name} colors={colors} size={48} />
+        </View>
+      }>
       <View style={{ flexDirection: 'row', gap: space.sm, flexWrap: 'wrap', marginTop: -space.sm, paddingHorizontal: space.xs }}>
         <Pill label={`${tier.name} · LV ${level}`} color={colors[0]} icon="shield" />
         <Pill label={`${totalXp.toLocaleString()} XP`} color={c.tertiary} icon="spark" />
         <Pill label={`${streak(activeDays)} day streak`} color="#FF8A3D" icon="flame" />
       </View>
+
+      <Surface tint={alpha(c.secondary, 0.1)}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+          <IconTile icon="mic" color={c.secondary} size={44} />
+          <View style={{ flex: 1, gap: space.xxs }}>
+            <AppText variant="title">Your AI journal</AppText>
+            <AppText variant="bodySmall" color="onSurfaceVariant">
+              {journalCount ? `${journalCount} entr${journalCount === 1 ? 'y' : 'ies'} · mood and history` : 'Talk about your day; see your mood over time'}
+            </AppText>
+          </View>
+        </View>
+        <View style={{ marginTop: space.md }}>
+          <Button label="Open journal" variant="tonal" icon="forward" fullWidth onPress={() => router.push('/journal')} />
+        </View>
+      </Surface>
+
+      <Surface padded={false}>
+        <ActionRow icon="spark" title="Kairo Pro" body={proBody} tint={access?.tier === 'free' ? c.tertiary : access?.tier === 'pro' ? c.success : undefined} onPress={() => router.push('/pro')} />
+      </Surface>
 
       <Surface tint={alpha(c.accentStart, 0.1)}>
         <AppText variant="labelSmall" color="onSurfaceVariant">
@@ -128,51 +150,6 @@ export default function StatusScreen() {
         </Surface>
       </Section>
 
-      <Section title="Account">
-        <Surface padded={false}>
-          <ActionRow icon="mail" title={email ?? 'Signed in'} body={unsynced ? `${unsynced} change${unsynced > 1 ? 's' : ''} waiting to sync` : 'Everything is backed up'} trailingIcon={unsynced ? 'cloudOff' : 'cloud'} tint={unsynced ? c.tertiary : c.success} />
-          <ActionRow icon="spark" title="Kairo Pro" body={proBody} tint={access?.tier === 'free' ? c.tertiary : access?.tier === 'pro' ? c.success : undefined} onPress={() => router.push('/pro')} divider />
-          <ActionRow icon="book" title="Journal" body={journalCount ? `${journalCount} entr${journalCount === 1 ? 'y' : 'ies'} · mood and history` : 'Talk about your day; see your mood over time'} onPress={() => router.push('/journal')} divider />
-          <ActionRow icon="schedule" title="Reminders" body={remindersOn ? 'On' : 'Off'} onPress={() => router.push('/account/reminders')} divider />
-          <ActionRow icon="refresh" title="Redo my plan" body="Answer the questions again. XP and history stay." onPress={redoPlan} divider />
-          <ActionRow icon="lock" title="Change password" onPress={() => router.push('/account/password')} divider />
-          <ActionRow
-            icon="logout"
-            title="Sign out"
-            divider
-            onPress={() =>
-              confirm('Sign out?', unsynced ? 'Some changes have not synced yet and will be lost on this device.' : 'Your progress is saved to your account.', 'Sign out', () => void signOut())
-            }
-          />
-          <ActionRow icon="delete" title="Delete account" danger onPress={() => router.push('/account/delete')} divider />
-        </Surface>
-      </Section>
     </TabScreen>
-  );
-}
-
-function ActionRow({ icon, title, body, onPress, divider, danger, trailingIcon, tint }: { icon: IconName; title: string; body?: string; onPress?: () => void; divider?: boolean; danger?: boolean; trailingIcon?: IconName; tint?: string }) {
-  const c = useTheme();
-  const color = danger ? c.error : (tint ?? c.onSurfaceVariant);
-  return (
-    <Pressable
-      disabled={!onPress}
-      onPress={onPress}
-      accessibilityRole={onPress ? 'button' : undefined}
-      android_ripple={{ color: c.ripple }}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, minHeight: 60, paddingVertical: space.md, borderTopWidth: divider ? 1 : 0, borderTopColor: c.hairline }}>
-      <IconTile icon={icon} color={color} size={36} />
-      <View style={{ flex: 1, gap: space.xxs }}>
-        <AppText variant="titleSmall" style={danger ? { color: c.error } : undefined} numberOfLines={1}>
-          {title}
-        </AppText>
-        {body ? (
-          <AppText variant="bodySmall" color="onSurfaceVariant">
-            {body}
-          </AppText>
-        ) : null}
-      </View>
-      {trailingIcon ? <Icon name={trailingIcon} size={20} color={color} /> : onPress ? <Icon name="chevron" size={22} color={c.outline} /> : null}
-    </Pressable>
   );
 }
