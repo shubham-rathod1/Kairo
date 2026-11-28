@@ -2,10 +2,12 @@ import { AppState } from 'react-native';
 
 import { api } from '@/lib/api';
 import { kvStorage } from '@/lib/kv';
+import type { Library } from '@/lib/items';
 import type { Plan, Profile } from '@/lib/plan/types';
 import { onSignOut, useAuth } from '@/store/auth';
 import { progressOf, useGame, type Progress } from '@/store/game';
 import { stopBilling, useBilling } from '@/lib/billing';
+import { useItems, libraryOf } from '@/store/items';
 import { useJournal } from '@/store/journal';
 import { useMoney } from '@/store/money';
 import { useQuestAlarms } from '@/store/quest-alarms';
@@ -17,6 +19,18 @@ const CURSOR_KEY = 'kairo-sync-cursor';
 const LOG_KINDS: LogKind[] = ['workouts', 'meals', 'transactions'];
 
 type Change = { kind: LogKind | 'state'; id: string; data: Record<string, unknown>; updatedAt: number; deleted: boolean };
+
+/** Apply what the server sent. The progress record also carries My items (older apps leave them out). */
+function applyChanges(changes: Change[]) {
+  for (const c of changes) {
+    if (c.kind === 'state') {
+      if (c.id !== 'game') continue;
+      const { items, ...progress } = c.data as Progress & { items?: Partial<Library> };
+      useGame.getState().applyRemoteProgress(progress, c.updatedAt);
+      if (items) useItems.getState().applyRemote(items, c.updatedAt);
+    } else if (LOG_KINDS.includes(c.kind)) useLogs.getState().applyRemote(c.kind, c.id, c.data, c.updatedAt, c.deleted);
+  }
+}
 
 let running: Promise<void> | null = null;
 let queued = false;
@@ -30,29 +44,38 @@ export function syncNow(): Promise<void> {
   }
   running = (async () => {
     try {
+      // Only My items changed: pull first, so the progress record we send carries the latest progress
+      // from other devices rather than this phone's older copy.
+      if (useItems.getState().dirty && !useGame.getState().progressDirty) {
+        const since = Number((await kvStorage.getItem(CURSOR_KEY)) ?? 0);
+        const pulled = await api<{ cursor: number; changes: Change[] }>('/v1/sync', { method: 'POST', json: { since, changes: [] } });
+        applyChanges(pulled.changes);
+        await kvStorage.setItem(CURSOR_KEY, String(pulled.cursor));
+      }
       const logs = useLogs.getState();
       const game = useGame.getState();
+      const items = useItems.getState();
       const changes: Change[] = [];
       for (const kind of LOG_KINDS) {
         for (const row of Object.values(logs[kind])) {
           if (row.dirty) changes.push({ kind, id: row.id, data: payload(row as never), updatedAt: row.updatedAt, deleted: row.deleted });
         }
       }
-      if (game.progressDirty) {
-        changes.push({ kind: 'state', id: 'game', data: progressOf(game), updatedAt: game.progressUpdatedAt, deleted: false });
+      if (game.progressDirty || items.dirty) {
+        const updatedAt = Math.max(game.progressUpdatedAt, items.updatedAt);
+        changes.push({ kind: 'state', id: 'game', data: { ...progressOf(game), items: libraryOf(items) }, updatedAt, deleted: false });
       }
 
       const since = Number((await kvStorage.getItem(CURSOR_KEY)) ?? 0);
       const res = await api<{ cursor: number; changes: Change[] }>('/v1/sync', { method: 'POST', json: { since, changes } });
 
       for (const c of changes) {
-        if (c.kind === 'state') useGame.getState().markProgressClean(c.updatedAt);
-        else useLogs.getState().markClean(c.kind, c.id, c.updatedAt);
+        if (c.kind === 'state') {
+          useGame.getState().markProgressClean(game.progressUpdatedAt);
+          useItems.getState().markClean(items.updatedAt);
+        } else useLogs.getState().markClean(c.kind, c.id, c.updatedAt);
       }
-      for (const c of res.changes) {
-        if (c.kind === 'state') useGame.getState().applyRemoteProgress(c.data as Progress, c.updatedAt);
-        else if (LOG_KINDS.includes(c.kind)) useLogs.getState().applyRemote(c.kind, c.id, c.data, c.updatedAt, c.deleted);
-      }
+      applyChanges(res.changes);
       await kvStorage.setItem(CURSOR_KEY, String(res.cursor));
     } catch {
       // Offline or server down: dirty rows stay dirty and go next time.
@@ -93,6 +116,9 @@ export function startSync() {
   useGame.subscribe((s, prev) => {
     if (s.progressDirty && s.progressUpdatedAt !== prev.progressUpdatedAt) soon();
   });
+  useItems.subscribe((s, prev) => {
+    if (s.dirty && s.updatedAt !== prev.updatedAt) soon();
+  });
   AppState.addEventListener('change', (state) => {
     if (state === 'active') {
       void syncNow().then(() => useJournal.getState().refresh());
@@ -109,6 +135,7 @@ export function startSync() {
     useWater.getState().reset();
     useReport.getState().reset();
     useQuestAlarms.getState().reset();
+    useItems.getState().reset();
     void stopBilling();
     void kvStorage.removeItem(CURSOR_KEY);
   });
