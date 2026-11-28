@@ -29,3 +29,14 @@ EXPO_PUBLIC_API_URL=http://localhost:4000 npx expo start --web --port 8081
 ```
 
 See `api/README.md` and `app/README.md` for details.
+
+## Release
+
+Run these from the repo root:
+
+```bash
+npm run deploy:api                     # sync api/ to the VPS, rebuild the api container, check /health and /v1/report/daily
+npm run build:android                  # new Android APK (EAS, preview profile)
+npm run update:android -- "what changed"   # over-the-air update to the preview channel
+npm run rollback:android               # roll the preview channel back to the build's embedded code
+```
