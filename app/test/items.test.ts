@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { capItems, foodChanged, itemKey, itemScore, lastCategoryFor, moneyKey, rankItems, searchItems, upsertItem, type SavedFood, type SavedMoney } from '../src/lib/items.ts';
+import { capItems, foodChanged, itemKey, itemScore, lastCategoryFor, mergeLibrary, moneyKey, rankItems, searchItems, upsertItem, type SavedFood, type SavedMoney } from '../src/lib/items.ts';
 
 const DAY = 86_400_000;
 const now = Date.UTC(2026, 10, 28, 12);
@@ -86,5 +86,24 @@ describe('money', () => {
     assert.equal(lastCategoryFor(money, 'expense', ' RENT'), 'Housing');
     assert.equal(lastCategoryFor(money, 'income', 'Rent'), null);
     assert.equal(lastCategoryFor(money, 'expense', ''), null);
+  });
+});
+
+describe('mergeLibrary', () => {
+  const food = (name: string, uses = 1, lastUsed = now): SavedFood => ({ key: itemKey(name), name, calories: 100, proteinG: 10, uses, lastUsed });
+  it('keeps a meal saved offline when another phone sends its library', () => {
+    const local = { foods: { dal: food('Dal'), poha: food('Poha') }, exercises: {}, money: {} };
+    const remote = { foods: { dal: food('Dal', 4), oats: food('Oats') } };
+    const m = mergeLibrary(local, remote, ['foods|poha'], []);
+    assert.deepEqual(Object.keys(m.foods).sort(), ['dal', 'oats', 'poha']);
+    assert.equal(m.foods.dal!.uses, 4);
+  });
+  it('an item changed here keeps its new numbers, one deleted here stays deleted', () => {
+    const local = { foods: { dal: { ...food('Dal'), proteinG: 18 } }, exercises: {}, money: {} };
+    const remote = { foods: { dal: food('Dal', 3), oats: food('Oats') } };
+    const m = mergeLibrary(local, remote, ['foods|dal'], ['foods|oats']);
+    assert.equal(m.foods.dal!.proteinG, 18);
+    assert.equal(m.foods.dal!.uses, 3);
+    assert.equal(m.foods.oats, undefined);
   });
 });

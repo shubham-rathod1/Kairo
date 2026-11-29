@@ -44,9 +44,9 @@ export function syncNow(): Promise<void> {
   }
   running = (async () => {
     try {
-      // Only My items changed: pull first, so the progress record we send carries the latest progress
-      // from other devices rather than this phone's older copy.
-      if (useItems.getState().dirty && !useGame.getState().progressDirty) {
+      // Pull first whenever the progress record is about to go up, so it carries what other phones did
+      // since we last synced (merged in applyRemoteProgress) instead of overwriting it.
+      if (useItems.getState().dirty || useGame.getState().progressDirty) {
         const since = Number((await kvStorage.getItem(CURSOR_KEY)) ?? 0);
         const pulled = await api<{ cursor: number; changes: Change[] }>('/v1/sync', { method: 'POST', json: { since, changes: [] } });
         applyChanges(pulled.changes);
@@ -61,9 +61,9 @@ export function syncNow(): Promise<void> {
           if (row.dirty) changes.push({ kind, id: row.id, data: payload(row as never), updatedAt: row.updatedAt, deleted: row.deleted });
         }
       }
+      const stateAt = Math.max(game.progressUpdatedAt, items.updatedAt);
       if (game.progressDirty || items.dirty) {
-        const updatedAt = Math.max(game.progressUpdatedAt, items.updatedAt);
-        changes.push({ kind: 'state', id: 'game', data: { ...progressOf(game), items: libraryOf(items) }, updatedAt, deleted: false });
+        changes.push({ kind: 'state', id: 'game', data: { ...progressOf(game), items: libraryOf(items) }, updatedAt: stateAt, deleted: false });
       }
 
       const since = Number((await kvStorage.getItem(CURSOR_KEY)) ?? 0);
@@ -71,7 +71,7 @@ export function syncNow(): Promise<void> {
 
       for (const c of changes) {
         if (c.kind === 'state') {
-          useGame.getState().markProgressClean(game.progressUpdatedAt);
+          useGame.getState().markProgressClean(game.progressUpdatedAt, stateAt);
           useItems.getState().markClean(items.updatedAt);
         } else useLogs.getState().markClean(c.kind, c.id, c.updatedAt);
       }

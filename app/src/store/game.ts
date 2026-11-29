@@ -22,6 +22,7 @@ import {
   type PeriodKeys,
   type QuestEdits,
 } from '@/lib/quest-edits';
+import { mergeProgress, remapDone } from '@/lib/progress-merge';
 import { isTrainingQuest, questsForToday, trainingDay, type TrainingDay } from '@/lib/quests';
 import { useLogs, visible } from '@/store/logs';
 
@@ -60,6 +61,10 @@ type GameState = Progress & {
   introSeen: boolean;
   progressUpdatedAt: number;
   progressDirty: boolean;
+  /** updatedAt of the progress record the server is known to hold (sent or pulled), so our own echo is not merged. */
+  progressSyncedAt: number;
+  /** The plan's quests before Redo plan cleared it, so today's ticks can follow them to the new plan. */
+  prevPlanQuests: ActiveQuest[] | null;
   /** When this device first got a plan (ms). Kept across plan redos; the first month's budget is pro-rated from it. */
   planCreatedAt: number | null;
 
@@ -85,7 +90,8 @@ type GameState = Progress & {
   autoComplete: (match: (q: ActiveQuest) => boolean) => ActiveQuest | null;
   clearLevelUp: () => void;
   applyRemoteProgress: (p: Progress, updatedAt: number) => void;
-  markProgressClean: (updatedAt: number) => void;
+  /** `updatedAt`: this phone's progress time that was sent; `sentAt`: the record's time on the server. */
+  markProgressClean: (updatedAt: number, sentAt?: number) => void;
   reset: () => void;
 };
 
@@ -144,6 +150,8 @@ export const useGame = create<GameState>()(
       introSeen: false,
       progressUpdatedAt: 0,
       progressDirty: false,
+      progressSyncedAt: 0,
+      prevPlanQuests: null,
       planCreatedAt: null,
 
       setDraft: (patch) => set({ draft: { ...get().draft, ...patch } }),
@@ -160,12 +168,18 @@ export const useGame = create<GameState>()(
         const periodEdits = same
           ? prunePeriods(s.periodEdits, nowKeys())
           : Object.fromEntries(Object.entries(prunePeriods(s.periodEdits, nowKeys())).map(([k, e]) => [k, { renamed: {}, hidden: e.hidden.filter((id) => !isPlanId(id)), added: e.added }]));
-        const changed = JSON.stringify(questEdits) !== JSON.stringify(s.questEdits ?? emptyEdits());
+        // Ticks today and this week follow their quest to its new position, so nothing shows ticked that was not.
+        const keys = nowKeys();
+        const before = s.plan ? planQuests(s.plan) : (s.prevPlanQuests ?? []);
+        const done = same || !before.length ? s.done : remapDone(s.done, [keys.day, keys.week], before, planQuests(plan), (a, b) => isTrainingQuest(a) && isTrainingQuest(b));
+        const changed = JSON.stringify(questEdits) !== JSON.stringify(s.questEdits ?? emptyEdits()) || done !== s.done;
         set({
           profile,
           plan,
           questEdits,
           periodEdits,
+          done,
+          prevPlanQuests: null,
           quests: toQuests(plan, s.extraQuests, questEdits),
           draft: profile,
           introSeen,
@@ -176,7 +190,7 @@ export const useGame = create<GameState>()(
 
       finishIntro: () => set({ introSeen: true }),
 
-      redoPlan: () => set({ profile: null, plan: null, quests: [], introSeen: false }),
+      redoPlan: () => set({ profile: null, plan: null, quests: [], introSeen: false, prevPlanQuests: planQuests(get().plan) }),
 
       toggleQuest: (id) => {
         const s = get();
@@ -190,12 +204,16 @@ export const useGame = create<GameState>()(
         const totalXp = Math.max(0, s.totalXp + delta);
         const after = levelFromXp(totalXp).level;
         const today = dayKey();
+        const done = { ...s.done, [key]: completing ? [...list, id] : list.filter((x) => x !== id) };
+        // Unticking the day's only daily tick takes the day back off the streak (tick, untick no longer counts).
+        const emptied = !completing && quest.cadence === 'daily' && (done[today] ?? []).length === 0;
+        const activeDays = completing ? (s.activeDays.includes(today) ? s.activeDays : [...s.activeDays, today]) : emptied ? s.activeDays.filter((d) => d !== today) : s.activeDays;
 
         set({
           totalXp,
-          statXp: { ...s.statXp, [quest.stat]: Math.max(0, s.statXp[quest.stat] + delta) },
-          done: { ...s.done, [key]: completing ? [...list, id] : list.filter((x) => x !== id) },
-          activeDays: completing && !s.activeDays.includes(today) ? [...s.activeDays, today] : s.activeDays,
+          statXp: { ...s.statXp, [quest.stat]: Math.max(0, (s.statXp[quest.stat] ?? 0) + delta) },
+          done,
+          activeDays,
           pendingLevelUp: after > before ? after : s.pendingLevelUp,
           progressUpdatedAt: Date.now(),
           progressDirty: true,
@@ -265,23 +283,48 @@ export const useGame = create<GameState>()(
       clearLevelUp: () => set({ pendingLevelUp: null }),
 
       applyRemoteProgress: (p, updatedAt) => {
-        if (get().progressUpdatedAt > updatedAt) return;
         const s = get();
-        const extraQuests = p.extraQuests ?? [];
-        // A record from an older app has no edits: keep this device's rather than wiping them.
-        const questEdits = p.questEdits ?? s.questEdits ?? emptyEdits();
-        const periodEdits = prunePeriods(p.periodEdits ?? s.periodEdits, nowKeys());
-        set({ ...emptyProgress, ...p, extraQuests, questEdits, periodEdits, quests: toQuests(s.plan, extraQuests, questEdits), progressUpdatedAt: updatedAt, progressDirty: false });
+        // Our own record coming back, or one we already have: nothing new.
+        if (updatedAt <= (s.progressSyncedAt ?? 0)) return;
+        const remote: Progress = {
+          ...emptyProgress,
+          ...p,
+          extraQuests: p.extraQuests ?? [],
+          // A record from an older app has no edits: keep this device's rather than wiping them.
+          questEdits: p.questEdits ?? s.questEdits ?? emptyEdits(),
+          periodEdits: prunePeriods(p.periodEdits ?? s.periodEdits, nowKeys()),
+        };
+        if (s.progressDirty) {
+          // Both phones changed progress since they last agreed: keep the ticks and XP from both, the newer
+          // side's quest edits, and push the result.
+          const mine = s.progressUpdatedAt > updatedAt;
+          const lookup = new Map([...tickable(s), ...remote.extraQuests, ...periodAdds(remote.periodEdits, nowKeys())].map((q) => [q.id, q]));
+          const merged = mergeProgress(progressOf(s), remote, (id) => lookup.get(id) ?? null);
+          const questEdits = mine ? (s.questEdits ?? emptyEdits()) : remote.questEdits;
+          const periodEdits = mine ? prunePeriods(s.periodEdits, nowKeys()) : remote.periodEdits;
+          set({ ...merged, questEdits, periodEdits, quests: toQuests(s.plan, merged.extraQuests, questEdits), progressUpdatedAt: Math.max(Date.now(), updatedAt + 1), progressDirty: true, progressSyncedAt: updatedAt });
+          return;
+        }
+        if (s.progressUpdatedAt > updatedAt) return;
+        set({ ...remote, quests: toQuests(s.plan, remote.extraQuests, remote.questEdits), progressUpdatedAt: updatedAt, progressDirty: false, progressSyncedAt: updatedAt });
       },
 
-      markProgressClean: (updatedAt) => {
+      markProgressClean: (updatedAt, sentAt = updatedAt) => {
         if (get().progressUpdatedAt === updatedAt) set({ progressDirty: false });
+        if (sentAt > (get().progressSyncedAt ?? 0)) set({ progressSyncedAt: sentAt });
       },
 
       reset: () =>
-        set({ ...emptyProgress, draft: {}, profile: null, plan: null, quests: [], pendingLevelUp: null, introSeen: false, progressUpdatedAt: 0, progressDirty: false, planCreatedAt: null }),
+        set({ ...emptyProgress, draft: {}, profile: null, plan: null, quests: [], pendingLevelUp: null, introSeen: false, progressUpdatedAt: 0, progressDirty: false, progressSyncedAt: 0, prevPlanQuests: null, planCreatedAt: null }),
     }),
-    { name: 'kairo-game', storage: createJSONStorage(() => kvStorage), version: 2, migrate: () => ({}) as GameState },
+    {
+      name: 'kairo-game',
+      storage: createJSONStorage(() => kvStorage),
+      version: 2,
+      // Only saves from before version 2 are dropped. A later bump must keep the data: new fields fill in
+      // from the defaults above (zustand merges the saved state over them), so a migration only renames.
+      migrate: (saved, version) => (version < 2 ? {} : saved) as GameState,
+    },
   ),
 );
 

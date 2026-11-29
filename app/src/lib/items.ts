@@ -77,3 +77,22 @@ export function lastCategoryFor(money: SavedMoney[], type: SavedMoney['type'], n
 /** Whether logged values differ from the saved item (offer "Update saved item"). */
 export const foodChanged = (saved: Pick<SavedFood, 'calories' | 'proteinG'> | undefined, calories: number, proteinG: number) =>
   !!saved && (saved.calories !== calories || saved.proteinG !== proteinG);
+
+/**
+ * Another phone's library arrives while this phone has unsynced item changes: keep both. A key this
+ * phone changed wins (with the higher use count), a key it deleted stays deleted, everything else
+ * comes from the other phone.
+ */
+export function mergeLibrary(local: Library, remote: Partial<Library>, changed: string[], removed: string[]): Library {
+  const out = emptyLibrary();
+  for (const kind of ['foods', 'exercises', 'money'] as const) {
+    const merged: Record<string, Usage> = { ...(remote[kind] ?? {}) };
+    for (const [key, item] of Object.entries(local[kind] as Record<string, Usage>)) {
+      const theirs = merged[key];
+      if (changed.includes(`${kind}|${key}`) || !theirs) merged[key] = theirs ? { ...item, uses: Math.max(item.uses, theirs.uses), lastUsed: Math.max(item.lastUsed, theirs.lastUsed) } : item;
+    }
+    for (const r of removed) if (r.startsWith(`${kind}|`)) delete merged[r.slice(kind.length + 1)];
+    (out as Record<ItemKind, Record<string, Usage>>)[kind] = merged;
+  }
+  return out;
+}
