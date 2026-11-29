@@ -13,6 +13,7 @@ import { LevelUp } from '@/components/level-up';
 import { NextMoveCard } from '@/components/next-move-card';
 import { ProgressRing } from '@/components/progress-ring';
 import { Button } from '@/components/button';
+import { FoldRow, ShowAll } from '@/components/fold';
 import { QuestEditRow, QuestRow } from '@/components/quest-row';
 import { ReminderPrompt } from '@/components/reminder-prompt';
 import { Section, Surface } from '@/components/section';
@@ -20,8 +21,9 @@ import { TabScreen } from '@/components/screen';
 import { StatusCard } from '@/components/status-card';
 import { GuidedTour, TourSpot } from '@/components/tour';
 import { UpdateBanner } from '@/components/update-banner';
+import { GROUP_OVER, OPEN_CAP, SHORT_LIST, groupBy, questLayout } from '@/lib/list-view';
 import { nextMove } from '@/lib/next-move';
-import { dayKey, levelFromXp, tierForLevel } from '@/lib/progress';
+import { STAT_META, dayKey, levelFromXp, tierForLevel } from '@/lib/progress';
 import { clock } from '@/lib/quest-alarms';
 import { askRemoveQuest } from '@/lib/quest-actions';
 import { loggerFor } from '@/lib/quests';
@@ -29,7 +31,7 @@ import { isOneOffQuest, periodKey, streak, useGame, useToday, type ActiveQuest }
 import { useGuide } from '@/store/guide';
 import { useJournal } from '@/store/journal';
 import { useQuestAlarms } from '@/store/quest-alarms';
-import { HERO, TIER_COLORS, alpha, space, useTheme } from '@/theme';
+import { HERO, STAT_COLORS, TIER_COLORS, alpha, space, useTheme } from '@/theme';
 
 function greeting() {
   const h = new Date().getHours();
@@ -82,35 +84,87 @@ export default function QuestsScreen() {
     ];
     Alert.alert(q.title, undefined, process.env.EXPO_OS === 'ios' ? [...options, { text: 'Cancel', style: 'cancel' }] : options, { cancelable: true });
   };
-  const editToggle = (section: 'daily' | 'weekly') => (
-    <Pressable accessibilityRole="button" onPress={() => setEditing(editing === section ? null : section)} hitSlop={10}>
+  // Long lists stay short: open quests first (capped), done ones folded behind one row. A quest ticked
+  // on this visit stays in place so its tick animates; it joins the done group next time the tab opens.
+  const [kept, setKept] = useState<ReadonlySet<string>>(() => new Set());
+  const [expanded, setExpanded] = useState<Record<'daily' | 'weekly', boolean>>({ daily: false, weekly: false });
+  const [doneOpen, setDoneOpen] = useState<Record<'daily' | 'weekly', boolean>>({ daily: false, weekly: false });
+  useFocusEffect(
+    useCallback(
+      () => () => {
+        setKept(new Set());
+        setExpanded({ daily: false, weekly: false });
+        setDoneOpen({ daily: false, weekly: false });
+      },
+      [],
+    ),
+  );
+  const tick = (q: ActiveQuest) => {
+    if (!isDone(q.id, periodKey(q))) setKept((k) => new Set(k).add(q.id));
+    toggle(q.id);
+  };
+  const editToggle = (section: 'daily' | 'weekly', count: number) => (
+    <Pressable
+      accessibilityRole="button"
+      onPress={() => (editing !== section && count > GROUP_OVER ? router.push({ pathname: '/quest-list', params: { cadence: section } }) : setEditing(editing === section ? null : section))}
+      hitSlop={10}>
       <AppText variant="labelSmall" color="primary">
         {editing === section ? 'Done' : 'Edit'}
       </AppText>
     </Pressable>
   );
-  const questList = (list: ActiveQuest[], section: 'daily' | 'weekly') =>
-    editing === section ? (
+  const row = (q: ActiveQuest) => <QuestRow key={q.id} quest={q} done={isDone(q.id, periodKey(q))} onToggle={() => tick(q)} onOpen={openerFor(q)} onAlarm={() => questMenu(q)} alarm={alarmOf(q.id)} />;
+  const questList = (list: ActiveQuest[], section: 'daily' | 'weekly') => {
+    if (editing === section) {
+      return (
+        <View style={{ gap: space.sm }}>
+          {list.map((q) => (
+            <QuestEditRow key={q.id} quest={q} onRename={() => editQuest(q)} onRemove={() => askRemoveQuest(q)} />
+          ))}
+          <Button label="Add quest" variant="text" size="sm" icon="add" onPress={() => addQuest(section)} />
+        </View>
+      );
+    }
+    const open = expanded[section];
+    const view = questLayout(list, (q) => isDone(q.id, periodKey(q)), kept, open);
+    const rows = (items: ActiveQuest[], first: boolean) =>
+      items.map((q, i) =>
+        first && i === 0 && section === 'daily' ? (
+          <TourSpot key={q.id} id="quest">
+            {row(q)}
+          </TourSpot>
+        ) : (
+          row(q)
+        ),
+      );
+    const groups = open && view.shown.length > GROUP_OVER ? groupBy(view.shown, (q) => q.stat) : null;
+    return (
       <View style={{ gap: space.sm }}>
-        {list.map((q) => (
-          <QuestEditRow key={q.id} quest={q} onRename={() => editQuest(q)} onRemove={() => askRemoveQuest(q)} />
-        ))}
-        <Button label="Add quest" variant="text" size="sm" icon="add" onPress={() => addQuest(section)} />
-      </View>
-    ) : (
-      <View style={{ gap: space.sm }}>
-        {list.map((q, i) => {
-          const row = <QuestRow key={q.id} quest={q} done={isDone(q.id, periodKey(q))} onToggle={() => toggle(q.id)} onOpen={openerFor(q)} onAlarm={() => questMenu(q)} alarm={alarmOf(q.id)} />;
-          return i === 0 && section === 'daily' ? (
-            <TourSpot key={q.id} id="quest">
-              {row}
-            </TourSpot>
-          ) : (
-            row
-          );
-        })}
+        {groups
+          ? groups.map((g, gi) => (
+              <View key={g.key} style={{ gap: space.sm }}>
+                <AppText variant="labelSmall" style={{ color: STAT_COLORS[g.key], paddingHorizontal: space.xs, paddingTop: gi ? space.sm : 0 }}>
+                  {STAT_META[g.key].label} · {g.items.length}
+                </AppText>
+                {rows(g.items, gi === 0)}
+              </View>
+            ))
+          : rows(view.shown, true)}
+        <ShowAll hidden={view.hidden} expanded={open && list.length > SHORT_LIST && view.shown.length > OPEN_CAP} onToggle={() => setExpanded((e) => ({ ...e, [section]: !open }))} />
+        {view.done.length ? (
+          <>
+            <FoldRow
+              label={section === 'daily' ? 'Done today' : 'Done this week'}
+              count={view.done.length}
+              open={doneOpen[section]}
+              onToggle={() => setDoneOpen((d) => ({ ...d, [section]: !d[section] }))}
+            />
+            {doneOpen[section] ? view.done.map(row) : null}
+          </>
+        ) : null}
       </View>
     );
+  };
   const move = nextMove({
     hour: new Date().getHours(),
     training,
@@ -205,7 +259,9 @@ export default function QuestsScreen() {
               move={move}
               onMarkDone={(id) => {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-                toggle(id);
+                const q = daily.find((x) => x.id === id);
+                if (q) tick(q);
+                else toggle(id);
               }}
             />
           </TourSpot>
@@ -220,13 +276,17 @@ export default function QuestsScreen() {
                   {cleared} of {daily.length}
                 </AppText>
               )}
-              {editToggle('daily')}
+              {editToggle('daily', daily.length)}
             </View>
           }>
-          {questList(daily, 'daily')}
+          {daily.length || editing === 'daily' ? (
+            questList(daily, 'daily')
+          ) : (
+            <Button label="Add a daily quest" variant="text" size="sm" icon="add" onPress={() => addQuest('daily')} />
+          )}
         </Section>
 
-        <Section title="Weekly quests" action={weekly.length || editing === 'weekly' ? editToggle('weekly') : undefined}>
+        <Section title="Weekly quests" action={weekly.length || editing === 'weekly' ? editToggle('weekly', weekly.length) : undefined}>
           {weekly.length || editing === 'weekly' ? (
             questList(weekly, 'weekly')
           ) : (
