@@ -17,6 +17,8 @@ import { payload, useLogs, type LogKind } from '@/store/logs';
 
 const CURSOR_KEY = 'kairo-sync-cursor';
 const LOG_KINDS: LogKind[] = ['workouts', 'meals', 'transactions'];
+/** Rows per sync request; the server's limit is 1000. */
+const BATCH = 400;
 
 type Change = { kind: LogKind | 'state'; id: string; data: Record<string, unknown>; updatedAt: number; deleted: boolean };
 
@@ -66,17 +68,23 @@ export function syncNow(): Promise<void> {
         changes.push({ kind: 'state', id: 'game', data: { ...progressOf(game), items: libraryOf(items) }, updatedAt: stateAt, deleted: false });
       }
 
-      const since = Number((await kvStorage.getItem(CURSOR_KEY)) ?? 0);
-      const res = await api<{ cursor: number; changes: Change[] }>('/v1/sync', { method: 'POST', json: { since, changes } });
-
-      for (const c of changes) {
-        if (c.kind === 'state') {
-          useGame.getState().markProgressClean(game.progressUpdatedAt, stateAt);
-          useItems.getState().markClean(items.updatedAt);
-        } else useLogs.getState().markClean(c.kind, c.id, c.updatedAt);
-      }
-      applyChanges(res.changes);
-      await kvStorage.setItem(CURSOR_KEY, String(res.cursor));
+      // The server takes at most 1000 rows a request: a long offline stretch goes up in batches instead of
+      // being refused every time (which used to stop syncing for good). The progress record goes last.
+      let i = 0;
+      do {
+        const batch = changes.slice(i, i + BATCH);
+        i += BATCH;
+        const since = Number((await kvStorage.getItem(CURSOR_KEY)) ?? 0);
+        const res = await api<{ cursor: number; changes: Change[] }>('/v1/sync', { method: 'POST', json: { since, changes: batch } });
+        for (const c of batch) {
+          if (c.kind === 'state') {
+            useGame.getState().markProgressClean(game.progressUpdatedAt, stateAt);
+            useItems.getState().markClean(items.updatedAt);
+          } else useLogs.getState().markClean(c.kind, c.id, c.updatedAt);
+        }
+        applyChanges(res.changes);
+        await kvStorage.setItem(CURSOR_KEY, String(res.cursor));
+      } while (i < changes.length);
     } catch {
       // Offline or server down: dirty rows stay dirty and go next time.
     } finally {
