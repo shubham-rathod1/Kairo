@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { ApiError, api } from '@/lib/api';
+import { JOURNAL_MAX, mergeJournal } from '@/lib/journal-merge';
 import { kvStorage } from '@/lib/kv';
 import { MOOD_COLORS } from '@/theme/accents';
 import type { Stat } from '@/lib/plan/types';
@@ -56,6 +57,8 @@ type JournalState = {
   reset: () => void;
 };
 
+const PULL_LIMIT = 60;
+
 const upsert = (entries: Record<string, JournalEntry>, e: JournalEntry) => ({ ...entries, [e.id]: e });
 
 export const useJournal = create<JournalState>()(
@@ -78,7 +81,7 @@ export const useJournal = create<JournalState>()(
 
         save: async (text, source) => {
           const now = Date.now();
-          const local: JournalEntry = { id: Crypto.randomUUID(), day: dayKey(), source, text: text.trim(), mood: null, insight: null, createdAt: now, updatedAt: now, pending: true };
+          const local: JournalEntry = { id: Crypto.randomUUID(), day: dayKey(), source, text: text.trim().slice(0, JOURNAL_MAX), mood: null, insight: null, createdAt: now, updatedAt: now, pending: true };
           set({ entries: upsert(get().entries, local) });
           try {
             return await push(local);
@@ -104,7 +107,7 @@ export const useJournal = create<JournalState>()(
         edit: async (id, text) => {
           const e = get().entries[id];
           if (!e) return null;
-          const changed: JournalEntry = { ...e, text: text.trim(), updatedAt: Date.now(), pending: true };
+          const changed: JournalEntry = { ...e, text: text.trim().slice(0, JOURNAL_MAX), updatedAt: Date.now(), pending: true };
           set({ entries: upsert(get().entries, changed) });
           try {
             return await push(changed);
@@ -122,17 +125,27 @@ export const useJournal = create<JournalState>()(
         refresh: async () => {
           try {
             for (const id of get().deletions) {
-              await api(`/v1/journal/${encodeURIComponent(id)}`, { method: 'DELETE' });
+              try {
+                await api(`/v1/journal/${encodeURIComponent(id)}`, { method: 'DELETE' });
+              } catch (err) {
+                // Offline: try again next time. Refused (already gone, bad id): nothing left to delete.
+                if (err instanceof ApiError && (err.code === 'network' || err.status >= 500)) throw err;
+              }
               set({ deletions: get().deletions.filter((d) => d !== id) });
             }
-            for (const e of Object.values(get().entries).filter((x) => x.pending)) await push(e);
+            for (const e of Object.values(get().entries).filter((x) => x.pending)) {
+              try {
+                await push(e);
+              } catch (err) {
+                // Offline: stop here. One entry the server refuses must not hold back the rest.
+                if (err instanceof ApiError && err.code === 'network') throw err;
+              }
+            }
             const [{ entries }, usage] = await Promise.all([
-              api<{ entries: JournalEntry[] }>('/v1/journal?limit=60'),
+              api<{ entries: JournalEntry[] }>(`/v1/journal?limit=${PULL_LIMIT}`),
               api<AiUsage>('/v1/ai/usage'),
             ]);
-            const merged = { ...get().entries };
-            for (const e of entries) if (!merged[e.id]?.pending && !get().deletions.includes(e.id)) merged[e.id] = e;
-            set({ entries: merged, usage });
+            set({ entries: mergeJournal(get().entries, entries, PULL_LIMIT, get().deletions), usage });
           } catch {
             // Offline: pending entries stay pending and go next time.
           }
