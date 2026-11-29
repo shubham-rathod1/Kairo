@@ -7,6 +7,13 @@ import { records } from '../db/schema.js';
 
 const KINDS = ['workouts', 'meals', 'transactions', 'state'] as const;
 
+/**
+ * A sync whose transaction commits after another phone's pull can carry a serverSeenAt just before
+ * that phone's cursor, and the phone would never see it. Pulls reach back this far; a row seen twice
+ * is harmless (the app keeps the newer updatedAt).
+ */
+export const CURSOR_OVERLAP_MS = 30_000;
+
 const SyncBody = z.object({
   /** Server cursor from the previous sync (0 on first sync). */
   since: z.number().int().nonnegative(),
@@ -55,7 +62,7 @@ export const syncRoutes: FastifyPluginAsync = async (app) => {
     const pulled = await db
       .select()
       .from(records)
-      .where(and(eq(records.userId, userId), gt(records.serverSeenAt, since)));
+      .where(and(eq(records.userId, userId), gt(records.serverSeenAt, since > 0 ? since - CURSOR_OVERLAP_MS : 0)));
 
     return {
       cursor: now,

@@ -4,7 +4,8 @@ import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { buildApp } from '../src/app.js';
-import { pool } from '../src/db/client.js';
+import { db, pool } from '../src/db/client.js';
+import { records } from '../src/db/schema.js';
 import { testOutbox } from '../src/lib/mailer.js';
 
 let app: FastifyInstance;
@@ -94,6 +95,15 @@ describe('plans and sync', () => {
     await post('/v1/sync', { since: cursor, changes: [{ kind: 'meals', id: 'm1', data: { name: 'Old' }, updatedAt: 5 }] }, token);
     const all = (await post('/v1/sync', { since: 0, changes: [] }, token)).json();
     expect(all.changes.find((c: { id: string }) => c.id === 'm1').data.name).toBe('Dal');
+  });
+
+  it('a row committed just before the cursor still reaches the next pull', async () => {
+    const first = (await post('/v1/sync', { since: 0, changes: [] }, token)).json();
+    const userId = app.jwt.decode<{ sub: string }>(token)!.sub;
+    // Another phone's sync that started before ours but committed after our pull.
+    await db.insert(records).values({ userId, kind: 'meals', id: 'late', data: { name: 'Late' }, updatedAt: 1, deleted: false, serverSeenAt: first.cursor - 1000 });
+    const next = (await post('/v1/sync', { since: first.cursor, changes: [] }, token)).json();
+    expect(next.changes.some((c: { id: string }) => c.id === 'late')).toBe(true);
   });
 
   it('syncs an edited and then deleted transaction to another phone', async () => {
