@@ -60,3 +60,11 @@ describe('remapDone', () => {
     assert.deepEqual(out.d, []);
   });
 });
+
+describe('remapById', () => {
+  it('moves alarms to the new ids and drops ones whose quest left', async () => {
+    const { planIdMap, remapById } = await import('../src/lib/progress-merge.ts');
+    const map = planIdMap([q('q0', 'Read'), q('q1', 'Walk')], [q('q0', 'Walk'), q('q1', 'Meditate')], () => false);
+    assert.deepEqual(remapById({ q0: 'read-alarm', q1: 'walk-alarm', x5: 'mine' }, map), { x5: 'mine', q0: 'walk-alarm' });
+  });
+});

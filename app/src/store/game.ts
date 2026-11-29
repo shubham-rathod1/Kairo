@@ -22,9 +22,11 @@ import {
   type PeriodKeys,
   type QuestEdits,
 } from '@/lib/quest-edits';
-import { mergeProgress, remapDone } from '@/lib/progress-merge';
+import { mergeProgress, planIdMap, remapById, remapDone } from '@/lib/progress-merge';
+import { useDayKey } from '@/lib/use-day';
 import { isTrainingQuest, questsForToday, trainingDay, type TrainingDay } from '@/lib/quests';
 import { useLogs, visible } from '@/store/logs';
+import { useQuestAlarms } from '@/store/quest-alarms';
 
 /** `base` is the plan's title when the user renamed the quest. */
 export type ActiveQuest = Quest & { id: string; base?: string };
@@ -171,7 +173,13 @@ export const useGame = create<GameState>()(
         // Ticks today and this week follow their quest to its new position, so nothing shows ticked that was not.
         const keys = nowKeys();
         const before = s.plan ? planQuests(s.plan) : (s.prevPlanQuests ?? []);
-        const done = same || !before.length ? s.done : remapDone(s.done, [keys.day, keys.week], before, planQuests(plan), (a, b) => isTrainingQuest(a) && isTrainingQuest(b));
+        const bothTraining = (a: ActiveQuest, b: ActiveQuest) => isTrainingQuest(a) && isTrainingQuest(b);
+        const done = same || !before.length ? s.done : remapDone(s.done, [keys.day, keys.week], before, planQuests(plan), bothTraining);
+        // Alarms are keyed by quest id too: they follow their quest, and one whose quest left the plan goes.
+        if (!same && before.length) {
+          const alarms = useQuestAlarms.getState();
+          alarms.replace(remapById(alarms.alarms, planIdMap(before, planQuests(plan), bothTraining)));
+        }
         const changed = JSON.stringify(questEdits) !== JSON.stringify(s.questEdits ?? emptyEdits()) || done !== s.done;
         set({
           profile,
@@ -363,7 +371,7 @@ export function useToday(): { quests: ActiveQuest[]; training: TrainingDay | nul
   const plan = useGame((s) => s.plan);
   const done = useGame((s) => s.done);
   const workouts = useLogs((s) => s.workouts);
-  const today = dayKey();
+  const today = useDayKey();
   return useMemo(() => {
     const week = visible(workouts).filter((w) => weekKey(new Date(w.at)) === weekKey());
     const workedOutToday = week.some((w) => w.day === today);

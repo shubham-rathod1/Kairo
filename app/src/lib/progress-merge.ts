@@ -44,15 +44,10 @@ export function mergeProgress<P extends ProgressLike>(local: P, remote: P, xpOf:
 }
 
 const norm = (t: string) => t.trim().toLowerCase().replace(/\s+/g, ' ');
+const isPlanId = (id: string) => /^q\d+$/.test(id);
 
-/**
- * Plan quest ids are positions (q0, q1...). After Edit my plan the same id can be a different quest,
- * so today's and this week's ticks move to the new plan's quest with the same title (training quests
- * match each other), and a tick whose quest left the plan is dropped from the list so it cannot show
- * on an unrelated quest. XP already earned is not touched; older days are history and stay as they are.
- */
-export function remapDone(done: Record<string, string[]>, keys: string[], before: Q[], after: Q[], isSame: (a: Q, b: Q) => boolean): Record<string, string[]> {
-  const isPlanId = (id: string) => /^q\d+$/.test(id);
+/** Old plan quest id -> the new plan's id for the same quest (same title and cadence, or `isSame`). */
+export function planIdMap(before: Q[], after: Q[], isSame: (a: Q, b: Q) => boolean): Map<string, string> {
   const map = new Map<string, string>();
   const taken = new Set<string>();
   for (const old of before) {
@@ -62,6 +57,28 @@ export function remapDone(done: Record<string, string[]>, keys: string[], before
       taken.add(q.id);
     }
   }
+  return map;
+}
+
+/** Per-quest settings keyed by quest id (alarms) moved to the new plan's ids; ones whose quest left are dropped. */
+export function remapById<T>(byId: Record<string, T>, map: Map<string, string>): Record<string, T> {
+  const out: Record<string, T> = {};
+  for (const [id, v] of Object.entries(byId)) if (!isPlanId(id)) out[id] = v;
+  for (const [id, v] of Object.entries(byId)) {
+    const to = isPlanId(id) ? map.get(id) : undefined;
+    if (to) out[to] = v;
+  }
+  return out;
+}
+
+/**
+ * Plan quest ids are positions (q0, q1...). After Edit my plan the same id can be a different quest,
+ * so today's and this week's ticks move to the new plan's quest with the same title (training quests
+ * match each other), and a tick whose quest left the plan is dropped from the list so it cannot show
+ * on an unrelated quest. XP already earned is not touched; older days are history and stay as they are.
+ */
+export function remapDone(done: Record<string, string[]>, keys: string[], before: Q[], after: Q[], isSame: (a: Q, b: Q) => boolean): Record<string, string[]> {
+  const map = planIdMap(before, after, isSame);
   const out = { ...done };
   for (const key of keys) {
     const ids = done[key];

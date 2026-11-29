@@ -144,12 +144,18 @@ export async function requestReminderPermission(): Promise<boolean> {
 }
 
 let running: Promise<void> | null = null;
+let again = false;
 
 /** Replace every scheduled reminder with a fresh week built from current progress. */
 export function rescheduleReminders(): Promise<void> {
   const Notifications = getNotifications();
   if (!Notifications) return Promise.resolve();
-  running ??= (async () => {
+  // A change while a run is going (an edit right after a tick) runs once more afterwards, so the last state wins.
+  if (running) {
+    again = true;
+    return running;
+  }
+  running = (async () => {
     try {
       await configure();
       await Notifications.cancelAllScheduledNotificationsAsync();
@@ -177,6 +183,10 @@ export function rescheduleReminders(): Promise<void> {
       // Scheduling is best effort; the next change or app open retries.
     } finally {
       running = null;
+      if (again) {
+        again = false;
+        void rescheduleReminders();
+      }
     }
   })();
   return running;
@@ -197,7 +207,8 @@ export function startReminders() {
   useQuestAlarms.subscribe(soon);
   useLogs.subscribe(soon);
   useGame.subscribe((s, prev) => {
-    if (s.done !== prev.done || s.plan !== prev.plan) soon();
+    // Ticks, a new plan, and renames or removals (an alarm's title, a quest off for today).
+    if (s.done !== prev.done || s.plan !== prev.plan || s.quests !== prev.quests || s.periodEdits !== prev.periodEdits) soon();
   });
   useAuth.subscribe((s, prev) => {
     if (s.status !== prev.status) soon();

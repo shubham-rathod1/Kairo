@@ -12,7 +12,7 @@ import { confirm } from '@/lib/confirm';
 import type { Quest, Stat } from '@/lib/plan/types';
 import { STAT_META, STATS } from '@/lib/progress';
 import { removeQuest, scopeOptions } from '@/lib/quest-actions';
-import { QUEST_SIZES } from '@/lib/quest-edits';
+import { QUEST_SIZES, norm } from '@/lib/quest-edits';
 import { addedCount, isOneOffQuest, MAX_EXTRA_QUESTS, shownQuests, useGame, type EditScope } from '@/store/game';
 import { space } from '@/theme';
 
@@ -44,7 +44,7 @@ export default function QuestEditScreen() {
 
   const oneOff = quest ? isOneOffQuest(quest.id) : false;
   const full = adding && scope === 'always' && extraCount >= MAX_EXTRA_QUESTS;
-  const changed = adding ? title.trim().length > 0 : title.trim().length > 0 && title.trim() !== quest?.title;
+  const changed = adding ? norm(title).length > 0 : norm(title).length > 0 && title.trim() !== quest?.title;
 
   const scopePicker = oneOff ? null : (
     <View style={{ gap: space.sm }}>
@@ -64,6 +64,8 @@ export default function QuestEditScreen() {
       error={error ?? (full ? `You have ${MAX_EXTRA_QUESTS} added quests. Remove one first, or add this one just for today.` : undefined)}
       onSubmit={() => {
         if (!adding && quest) {
+          const taken = shownQuests(useGame.getState()).some((q) => q.id !== quest.id && norm(q.title) === norm(title));
+          if (taken) return setError('Another quest already has that name.');
           renameQuest(quest.id, title, scope);
           router.back();
           return;
