@@ -140,3 +140,19 @@ export function startSync() {
     void kvStorage.removeItem(CURSOR_KEY);
   });
 }
+
+/** Changes on this phone the server does not have yet: log rows, progress/items, journal entries and deletes. */
+export function unsyncedCount(): number {
+  const logs = useLogs.getState();
+  const rows = LOG_KINDS.reduce((n, kind) => n + Object.values(logs[kind]).filter((r) => r.dirty).length, 0);
+  const journal = useJournal.getState();
+  const entries = Object.values(journal.entries).filter((e) => e.pending).length + journal.deletions.length;
+  return rows + entries + (useGame.getState().progressDirty || useItems.getState().dirty ? 1 : 0);
+}
+
+/** Sign-out: push what is waiting first, and only warn when something still could not go up. */
+export async function flushBeforeSignOut(): Promise<number> {
+  await syncNow();
+  await useJournal.getState().refresh();
+  return unsyncedCount();
+}

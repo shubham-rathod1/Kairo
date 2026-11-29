@@ -1,10 +1,12 @@
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { ScrollView } from 'react-native';
 
 import { ActionRow } from '@/components/action-row';
 import { Section, Surface } from '@/components/section';
 import { updateLabel, useAppUpdate } from '@/lib/app-update';
 import { confirm } from '@/lib/confirm';
+import { flushBeforeSignOut } from '@/lib/sync';
 import { useAuth } from '@/store/auth';
 import { useGame } from '@/store/game';
 import { useGuide } from '@/store/guide';
@@ -18,6 +20,7 @@ export default function Settings() {
   const c = useTheme();
   const email = useAuth((s) => s.user?.email);
   const signOut = useAuth((s) => s.signOut);
+  const [signingOut, setSigningOut] = useState(false);
   const progressDirty = useGame((s) => s.progressDirty);
   const itemsDirty = useItems((s) => s.dirty);
   const pending = useLogs((s) => Object.values(s.workouts).concat(Object.values(s.meals) as never, Object.values(s.transactions) as never).filter((r) => r.dirty).length);
@@ -78,8 +81,23 @@ export default function Settings() {
         <ActionRow
           icon="logout"
           title="Sign out"
-          onPress={() =>
-            confirm('Sign out?', unsynced ? 'Some changes have not synced yet and will be lost on this device.' : 'Your progress is saved to your account.', 'Sign out', () => void signOut())
+          body={signingOut ? 'Saving your latest changes…' : undefined}
+          onPress={
+            signingOut
+              ? undefined
+              : () => {
+                  // Try to push unsynced changes first, so signing out only loses what truly could not go up.
+                  setSigningOut(true);
+                  void flushBeforeSignOut().then((left) => {
+                    setSigningOut(false);
+                    confirm(
+                      'Sign out?',
+                      left ? `${left} change${left === 1 ? ' has' : 's have'} not reached your account yet (no connection?). Signing out deletes ${left === 1 ? 'it' : 'them'} from this phone. Stay signed in and try again online to keep ${left === 1 ? 'it' : 'them'}.` : 'Your progress is saved to your account.',
+                      'Sign out',
+                      () => void signOut(),
+                    );
+                  });
+                }
           }
         />
         <ActionRow icon="delete" title="Delete account" danger onPress={() => router.push('/account/delete')} divider />
