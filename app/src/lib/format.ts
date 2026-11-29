@@ -14,8 +14,5 @@ export const money = (currency: string) => new Intl.NumberFormat(undefined, { st
 
 export const monthKey = (day: string) => day.slice(0, 7);
 
-/** Parse a user-typed number; empty or invalid becomes 0. */
-export const num = (v: string) => {
-  const n = Number(v.replace(',', '.'));
-  return Number.isFinite(n) ? n : 0;
-};
+/** Parse a user-typed number; empty, invalid or negative becomes 0. */
+export { parseAmount as num } from '@/lib/numbers';

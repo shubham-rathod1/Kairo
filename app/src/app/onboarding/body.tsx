@@ -9,6 +9,7 @@ import { TextField } from '@/components/text-field';
 import type { Profile } from '@/lib/plan/types';
 import { useGame } from '@/store/game';
 import { space } from '@/theme';
+import { decimalInput } from '@/lib/numbers';
 
 const LEVELS: { id: Profile['trainingLevel']; title: string; body: string; icon: IconName }[] = [
   { id: 'none', title: 'Just starting', body: 'Little or no training yet', icon: 'person' },
@@ -40,7 +41,7 @@ export default function Body() {
           <TextField label="Height" value={height} onChangeText={(t) => setHeight(t.replace(/[^0-9]/g, ''))} keyboardType="number-pad" maxLength={3} suffix="cm" />
         </View>
         <View style={{ flex: 1 }}>
-          <TextField label="Weight" value={weight} onChangeText={(t) => setWeight(t.replace(/[^0-9.]/g, ''))} keyboardType="decimal-pad" maxLength={5} suffix="kg" />
+          <TextField label="Weight" value={weight} onChangeText={(t) => setWeight(decimalInput(t, { comma: 'decimal', places: 1 }))} keyboardType="decimal-pad" maxLength={5} suffix="kg" />
         </View>
       </View>
       <View style={{ gap: space.sm }}>

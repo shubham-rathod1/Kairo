@@ -20,6 +20,7 @@ import { useItems } from '@/store/items';
 import { useLogs, visible, type Exercise } from '@/store/logs';
 import { toastSaved } from '@/store/toast';
 import { space, useTheme } from '@/theme';
+import { decimalInput } from '@/lib/numbers';
 
 const COMMON = ['Squat', 'Bench press', 'Deadlift', 'Overhead press', 'Barbell row', 'Pull-up', 'Push-up', 'Lunge', 'Plank', 'Run'];
 
@@ -160,7 +161,7 @@ export default function LogWorkout() {
                 <TextField label="Reps" value={r.reps} onChangeText={(v) => update(i, { reps: v.replace(/\D/g, '') })} keyboardType="number-pad" maxLength={3} />
               </View>
               <View style={{ flex: 1.2 }}>
-                <TextField label="Weight" value={r.kg} onChangeText={(v) => update(i, { kg: v.replace(/[^0-9.]/g, '') })} keyboardType="decimal-pad" maxLength={6} suffix="kg" />
+                <TextField label="Weight" value={r.kg} onChangeText={(v) => update(i, { kg: decimalInput(v, { comma: 'decimal' }) })} keyboardType="decimal-pad" maxLength={6} suffix="kg" />
               </View>
             </View>
           </View>

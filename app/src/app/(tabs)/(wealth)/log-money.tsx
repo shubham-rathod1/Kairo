@@ -17,6 +17,7 @@ import { useGame } from '@/store/game';
 import { useItems } from '@/store/items';
 import { useLogs } from '@/store/logs';
 import { toastSaved } from '@/store/toast';
+import { decimalInput } from '@/lib/numbers';
 
 const CATEGORIES = {
   expense: ['Food', 'Groceries', 'Rent', 'Transport', 'Bills', 'Shopping', 'Health', 'Fun', 'Learning', 'Other'],
@@ -126,7 +127,7 @@ export default function LogMoney() {
           }}
         />
       ) : null}
-      <TextField label="Amount" value={amount} onChangeText={(v) => setAmount(v.replace(/[^0-9.]/g, ''))} keyboardType="decimal-pad" suffix={currency} maxLength={12} />
+      <TextField label="Amount" value={amount} onChangeText={(v) => setAmount(decimalInput(v, { comma: 'thousands' }))} keyboardType="decimal-pad" suffix={currency} maxLength={12} />
       <AppText variant="labelSmall" color="onSurfaceVariant">
         Category
       </AppText>

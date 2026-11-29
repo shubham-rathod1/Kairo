@@ -11,8 +11,8 @@ import type { ItemKind, SavedExercise, SavedFood, SavedMoney } from '@/lib/items
 import { useGame } from '@/store/game';
 import { useItems } from '@/store/items';
 import { space } from '@/theme';
+import { decimalInput } from '@/lib/numbers';
 
-const digits = (v: string) => v.replace(/[^0-9.]/g, '');
 const str = (n: number | undefined) => (n ? String(n) : '');
 
 /** Edit or delete one saved item. Past logs keep what they said; only future quick picks change. */
@@ -68,7 +68,7 @@ export default function MyItem() {
       {kind === 'foods' ? (
         <View style={{ flexDirection: 'row', gap: space.sm }}>
           <View style={{ flex: 1 }}>
-            <TextField label="Protein" value={a} onChangeText={(v) => setA(digits(v))} keyboardType="decimal-pad" maxLength={4} suffix="g" />
+            <TextField label="Protein" value={a} onChangeText={(v) => setA(decimalInput(v, { comma: 'decimal', places: 1 }))} keyboardType="decimal-pad" maxLength={4} suffix="g" />
           </View>
           <View style={{ flex: 1 }}>
             <TextField label="Calories" value={b} onChangeText={(v) => setB(v.replace(/\D/g, ''))} keyboardType="number-pad" maxLength={5} suffix="kcal" />
@@ -83,12 +83,12 @@ export default function MyItem() {
             <TextField label="Reps" value={b} onChangeText={(v) => setB(v.replace(/\D/g, ''))} keyboardType="number-pad" maxLength={3} />
           </View>
           <View style={{ flex: 1.2 }}>
-            <TextField label="Weight" value={kg} onChangeText={(v) => setKg(digits(v))} keyboardType="decimal-pad" maxLength={6} suffix="kg" />
+            <TextField label="Weight" value={kg} onChangeText={(v) => setKg(decimalInput(v, { comma: 'decimal' }))} keyboardType="decimal-pad" maxLength={6} suffix="kg" />
           </View>
         </View>
       ) : (
         <>
-          <TextField label="Amount" value={a} onChangeText={(v) => setA(digits(v))} keyboardType="decimal-pad" suffix={currency} maxLength={12} />
+          <TextField label="Amount" value={a} onChangeText={(v) => setA(decimalInput(v, { comma: 'thousands' }))} keyboardType="decimal-pad" suffix={currency} maxLength={12} />
           <TextField label="Category" value={b} onChangeText={setB} autoCapitalize="words" maxLength={30} />
         </>
       )}

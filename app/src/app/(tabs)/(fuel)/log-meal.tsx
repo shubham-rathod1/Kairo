@@ -20,6 +20,7 @@ import { useItems } from '@/store/items';
 import { useLogs, visible } from '@/store/logs';
 import { toastSaved } from '@/store/toast';
 import { space } from '@/theme';
+import { decimalInput } from '@/lib/numbers';
 
 export default function LogMeal() {
   const diet = useGame((s) => s.profile?.diet ?? 'any');
@@ -135,7 +136,7 @@ export default function LogMeal() {
       />
       <View style={{ flexDirection: 'row', gap: space.sm }}>
         <View style={{ flex: 1 }}>
-          <TextField label="Protein" value={protein} onChangeText={(v) => setProtein(v.replace(/[^0-9.]/g, ''))} keyboardType="decimal-pad" maxLength={4} suffix="g" />
+          <TextField label="Protein" value={protein} onChangeText={(v) => setProtein(decimalInput(v, { comma: 'decimal', places: 1 }))} keyboardType="decimal-pad" maxLength={4} suffix="g" />
         </View>
         <View style={{ flex: 1 }}>
           <TextField label="Calories" value={calories} onChangeText={(v) => setCalories(v.replace(/\D/g, ''))} keyboardType="number-pad" maxLength={5} suffix="kcal" />
