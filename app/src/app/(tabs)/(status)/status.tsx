@@ -15,17 +15,19 @@ import { StatRadar } from '@/components/stat-radar';
 import { XpBar } from '@/components/xp-bar';
 import { updateLabel } from '@/lib/app-update';
 import { trialDaysLeft, useBilling } from '@/lib/billing';
-import { STAT_META, STATS, TIERS, levelFromXp, statLevel, streakLabel, tierForLevel } from '@/lib/progress';
+import { rankCreed, rankTitle } from '@/lib/hunt';
+import { STAT_META, STATS, TIERS, levelFromXp, statLevel, tierForLevel } from '@/lib/progress';
 import type { Stat } from '@/lib/plan/types';
-import { streak, useGame } from '@/store/game';
+import { useGame } from '@/store/game';
+import { useFlame } from '@/store/hunt';
 import { useJournal } from '@/store/journal';
-import { HERO, INK, STAT_COLORS, TIER_COLORS, alpha, radius, space, useTheme } from '@/theme';
+import { FLAME, HERO, INK, STAT_COLORS, TIER_COLORS, alpha, radius, space, useTheme } from '@/theme';
 
 export default function StatusScreen() {
   const c = useTheme();
   const statXp = useGame((s) => s.statXp);
   const totalXp = useGame((s) => s.totalXp);
-  const activeDays = useGame((s) => s.activeDays);
+  const flame = useFlame();
   const profile = useGame((s) => s.profile);
   const journalCount = useJournal((s) => Object.keys(s.entries).length);
   const access = useBilling((s) => s.access);
@@ -45,7 +47,7 @@ export default function StatusScreen() {
   const name = profile?.name ?? 'Player';
 
   return (
-    <TabScreen eyebrow="Player status" title={name} glow={colors[0]} accessory={
+    <TabScreen eyebrow="Hunter status" title={name} glow={colors[0]} accessory={
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
           <Pressable
             accessibilityRole="button"
@@ -61,9 +63,9 @@ export default function StatusScreen() {
       <TabHint tab="status" />
 
       <View style={{ flexDirection: 'row', gap: space.sm, flexWrap: 'wrap', marginTop: -space.sm, paddingHorizontal: space.xs }}>
-        <Pill label={`${tier.name} · LV ${level}`} color={colors[0]} icon="shield" />
+        <Pill label={`${rankTitle(tier.id)} · LV ${level}`} color={colors[0]} icon="shield" />
         <Pill label={`${totalXp.toLocaleString()} XP`} color={c.tertiary} icon="spark" />
-        <Pill label={streakLabel(streak(activeDays))} color={HERO.streak[1]} icon="flame" />
+        <Pill label={flame.label} color={FLAME[flame.state][1]} icon="flame" />
       </View>
 
       <Surface tint={alpha(c.secondary, 0.1)}>
@@ -82,7 +84,7 @@ export default function StatusScreen() {
       </Surface>
 
       <Surface padded={false}>
-        <ActionRow icon="trophy" title="Reports" body="Today, this week and this month in numbers" onPress={() => router.push('/reports')} />
+        <ActionRow icon="trophy" title="Reports" body="Today, this week's gate and the month in numbers" onPress={() => router.push('/reports')} />
         <ActionRow divider icon="spark" title="Kairo Pro" body={proBody} tint={access?.tier === 'free' ? c.tertiary : access?.tier === 'pro' ? c.success : undefined} onPress={() => router.push('/pro')} />
       </Surface>
 
@@ -128,7 +130,7 @@ export default function StatusScreen() {
         </View>
       </Section>
 
-      <Section title="Tier ladder">
+      <Section title="Hunter ranks">
         <Surface>
           {TIERS.map((t, i) => {
             const reached = level >= t.minLevel;
@@ -145,13 +147,17 @@ export default function StatusScreen() {
                   {!last ? <View style={{ width: 2, flex: 1, minHeight: 18, backgroundColor: reached && level >= TIERS[i + 1]!.minLevel ? tc[0] : c.hairline }} /> : null}
                 </View>
                 <View style={{ flex: 1, paddingTop: 6, paddingBottom: last ? 0 : space.lg, flexDirection: 'row', justifyContent: 'space-between' }}>
-                  <View style={{ gap: 2 }}>
+                  <View style={{ gap: 2, flex: 1 }}>
                     <AppText variant="title" style={{ color: reached ? c.onSurface : c.onSurfaceVariant }}>
-                      {t.name}
+                      {rankTitle(t.id)}
                     </AppText>
                     {current ? (
                       <AppText variant="bodySmall" style={{ color: tc[0], fontWeight: '700' }}>
                         You are here
+                      </AppText>
+                    ) : !reached ? (
+                      <AppText variant="bodySmall" color="onSurfaceVariant">
+                        {rankCreed(t.id)}
                       </AppText>
                     ) : null}
                   </View>

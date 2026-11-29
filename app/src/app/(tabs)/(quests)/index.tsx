@@ -14,6 +14,7 @@ import { NextMoveCard } from '@/components/next-move-card';
 import { ProgressRing } from '@/components/progress-ring';
 import { Button } from '@/components/button';
 import { FoldRow, ShowAll } from '@/components/fold';
+import { GateCard } from '@/components/gate-card';
 import { QuestEditRow, QuestRow } from '@/components/quest-row';
 import { ReminderPrompt } from '@/components/reminder-prompt';
 import { Section, Surface } from '@/components/section';
@@ -27,11 +28,12 @@ import { STAT_META, dayKey, levelFromXp, tierForLevel } from '@/lib/progress';
 import { clock } from '@/lib/quest-alarms';
 import { askRemoveQuest } from '@/lib/quest-actions';
 import { loggerFor } from '@/lib/quests';
-import { isOneOffQuest, periodKey, streak, useGame, useToday, type ActiveQuest } from '@/store/game';
+import { isOneOffQuest, periodKey, useGame, useToday, type ActiveQuest } from '@/store/game';
 import { useGuide } from '@/store/guide';
 import { useJournal } from '@/store/journal';
+import { useFlame, useGate } from '@/store/hunt';
 import { useQuestAlarms } from '@/store/quest-alarms';
-import { HERO, STAT_COLORS, TIER_COLORS, alpha, space, useTheme } from '@/theme';
+import { FLAME, STAT_COLORS, TIER_COLORS, alpha, space, useTheme } from '@/theme';
 
 function greeting() {
   const h = new Date().getHours();
@@ -49,6 +51,8 @@ export default function QuestsScreen() {
   const toggle = useGame((s) => s.toggleQuest);
   const pendingLevelUp = useGame((s) => s.pendingLevelUp);
   const clearLevelUp = useGame((s) => s.clearLevelUp);
+  const flame = useFlame();
+  const gate = useGate();
 
   const isDone = (id: string, key: string) => (done[key] ?? []).includes(id);
   const daily = quests.filter((q) => q.cadence === 'daily');
@@ -216,7 +220,7 @@ export default function QuestsScreen() {
         <UpdateBanner />
 
         <TourSpot id="level">
-          <StatusCard name={name} totalXp={totalXp} streak={streak(activeDays)} />
+          <StatusCard totalXp={totalXp} flame={flame} />
         </TourSpot>
 
         <TourSpot id="today">
@@ -234,14 +238,16 @@ export default function QuestsScreen() {
               <View style={{ flex: 1, gap: space.xxs }}>
                 <AppText variant="title">{allClear ? 'Day cleared' : 'Today'}</AppText>
                 <AppText variant="bodySmall" color="onSurfaceVariant">
-                  {allClear ? `+${xpToday} XP earned. Come back tomorrow to keep the streak.` : `+${xpToday} XP earned · ${xpLeft} XP still on the table`}
+                  {allClear ? `+${xpToday} XP earned. The flame is fed for today.` : `+${xpToday} XP earned · ${xpLeft} XP still on the table`}
                 </AppText>
               </View>
             </View>
             <View style={{ height: 1, backgroundColor: c.hairline, marginVertical: space.lg }} />
-            <WeekStrip activeDays={activeDays} colors={HERO.streak} />
+            <WeekStrip activeDays={activeDays} colors={FLAME.lit} />
           </Surface>
         </TourSpot>
+
+        <GateCard gate={gate} onPress={() => router.push({ pathname: '/reports', params: { range: 'weekly' } })} />
 
         <ReminderPrompt />
 

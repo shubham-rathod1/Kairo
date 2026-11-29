@@ -35,6 +35,18 @@ export const HERO = {
   streak: ['#FFBE4D', '#FF7A3D'],
 } as const satisfies Record<string, readonly [string, string]>;
 
+/**
+ * Hunter theme. The streak flame by state (outer stop, inner core) and the weekly gate (crimson rift into violet).
+ */
+export const FLAME = {
+  blazing: ['#FF5A2C', '#FFE58A'],
+  lit: ['#FF6A3D', '#FFC24D'],
+  embers: ['#9A3A1E', '#FF8A3D'],
+  cold: ['#4A4860', '#6B6880'],
+} as const satisfies Record<'blazing' | 'lit' | 'embers' | 'cold', readonly [string, string]>;
+
+export const GATE = ['#FF4D6D', '#8E7DFF'] as const;
+
 /** Journal mood, 1 (very low) to 5 (great). */
 export const MOOD_COLORS = ['#FF5C7A', '#FF9A5C', '#F5C84B', '#7BE07B', '#4BE3C8'] as const;
 
