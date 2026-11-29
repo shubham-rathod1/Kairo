@@ -6,7 +6,7 @@ import { ApiError, api } from '@/lib/api';
 import { kvStorage } from '@/lib/kv';
 import { TemplatePlanEngine } from '@/lib/plan/template-engine';
 import { ProfileSchema, type Plan, type Profile, type Quest, type Stat } from '@/lib/plan/types';
-import { dayKey, levelFromXp, weekKey } from '@/lib/progress';
+import { dayKey, levelFromXp, levelUp, weekKey } from '@/lib/progress';
 import {
   applyPeriodEdits,
   emptyEdits,
@@ -22,7 +22,7 @@ import {
   type PeriodKeys,
   type QuestEdits,
 } from '@/lib/quest-edits';
-import { mergeProgress, planIdMap, remapById, remapDone } from '@/lib/progress-merge';
+import { dayActive, mergeProgress, planIdMap, pruneRemoved, pruneTicks, remapById, remapDone, remapTicks, tickKey, type Tick } from '@/lib/progress-merge';
 import { useDayKey } from '@/lib/use-day';
 import { isTrainingQuest, questsForToday, trainingDay, type TrainingDay } from '@/lib/quests';
 import { useLogs, visible } from '@/store/logs';
@@ -46,7 +46,13 @@ export type Progress = {
   /** days on which at least one quest was completed */
   activeDays: string[];
   /** Quests the user added on top of the plan (journal ideas, the journal quest itself). Kept across plan redos. */
-  extraQuests: ActiveQuest[];
+  extraQuests: (ActiveQuest & { addedAt?: number })[];
+  /** Every tick and untick of the last weeks (see Tick), so two phones merge an untick as an untick. Older records have none. */
+  ticks: Record<string, Tick>;
+  /** Added quests the user took off: id -> when, so another phone's copy does not bring them back. */
+  removed: Record<string, number>;
+  /** Highest level whose level-up was shown, so ticking past it again after an untick shows nothing. */
+  levelSeen: number;
   /** Renames and removals of plan quests, every day from now. Older records have none. */
   questEdits: QuestEdits;
   /** Renames, removals and adds for one day or week only, keyed by day/week key. Past periods are dropped. */
@@ -98,7 +104,7 @@ type GameState = Progress & {
 };
 
 const emptyStats: Record<Stat, number> = { strength: 0, discipline: 0, vitality: 0, wealth: 0, intellect: 0, charisma: 0 };
-const emptyProgress: Progress = { totalXp: 0, statXp: emptyStats, done: {}, activeDays: [], extraQuests: [], questEdits: emptyEdits(), periodEdits: {} };
+const emptyProgress: Progress = { totalXp: 0, statXp: emptyStats, done: {}, activeDays: [], extraQuests: [], ticks: {}, removed: {}, levelSeen: 1, questEdits: emptyEdits(), periodEdits: {} };
 
 /** Most quests a user can add on top of the plan, so the list stays short. The journal quest does not count. */
 export const MAX_EXTRA_QUESTS = 12;
@@ -120,6 +126,14 @@ const tickable = (s: Pick<GameState, 'quests' | 'periodEdits'>): ActiveQuest[] =
 
 /** Plan quest ids are positions (q0, q1...). */
 const isPlanId = (id: string) => /^q\d+$/.test(id);
+
+/** Tombstones for added quests that `next` no longer has, so a merge does not bring them back. */
+const removedFrom = (s: Pick<Progress, 'extraQuests' | 'removed'>, next: { id: string }[]): Record<string, number> => {
+  const kept = new Set(next.map((q) => q.id));
+  const gone = (s.extraQuests ?? []).filter((q) => !kept.has(q.id));
+  const now = Date.now();
+  return { ...pruneRemoved(s.removed, now), ...Object.fromEntries(gone.map((q) => [q.id, now])) };
+};
 
 /** Validate the draft and build a plan (server first, the same plan on device when offline). */
 async function buildPlan(get: () => GameState, introSeen: boolean): Promise<{ ok: true } | { ok: false; error: string }> {
@@ -175,6 +189,7 @@ export const useGame = create<GameState>()(
         const before = s.plan ? planQuests(s.plan) : (s.prevPlanQuests ?? []);
         const bothTraining = (a: ActiveQuest, b: ActiveQuest) => isTrainingQuest(a) && isTrainingQuest(b);
         const done = same || !before.length ? s.done : remapDone(s.done, [keys.day, keys.week], before, planQuests(plan), bothTraining);
+        const ticks = same || !before.length ? s.ticks : remapTicks(s.ticks, [keys.day, keys.week], planIdMap(before, planQuests(plan), bothTraining));
         // Alarms are keyed by quest id too: they follow their quest, and one whose quest left the plan goes.
         if (!same && before.length) {
           const alarms = useQuestAlarms.getState();
@@ -187,6 +202,7 @@ export const useGame = create<GameState>()(
           questEdits,
           periodEdits,
           done,
+          ticks,
           prevPlanQuests: null,
           quests: toQuests(plan, s.extraQuests, questEdits),
           draft: profile,
@@ -208,22 +224,25 @@ export const useGame = create<GameState>()(
         const list = s.done[key] ?? [];
         const completing = !list.includes(id);
         const delta = completing ? quest.xp : -quest.xp;
-        const before = levelFromXp(s.totalXp).level;
         const totalXp = Math.max(0, s.totalXp + delta);
-        const after = levelFromXp(totalXp).level;
+        const up = levelUp(s.levelSeen ?? 1, s.totalXp, totalXp);
         const today = dayKey();
+        const now = Date.now();
         const done = { ...s.done, [key]: completing ? [...list, id] : list.filter((x) => x !== id) };
-        // Unticking the day's only daily tick takes the day back off the streak (tick, untick no longer counts).
-        const emptied = !completing && quest.cadence === 'daily' && (done[today] ?? []).length === 0;
-        const activeDays = completing ? (s.activeDays.includes(today) ? s.activeDays : [...s.activeDays, today]) : emptied ? s.activeDays.filter((d) => d !== today) : s.activeDays;
+        const ticks = { ...pruneTicks(s.ticks, now), [tickKey(key, id)]: { on: completing, at: now, xp: quest.xp, stat: quest.stat, day: today } };
+        // Unticking the last quest ticked today takes the day back off the streak (tick, untick no longer counts).
+        const active = dayActive(done, ticks, today);
+        const activeDays = active ? (s.activeDays.includes(today) ? s.activeDays : [...s.activeDays, today]) : s.activeDays.filter((d) => d !== today);
 
         set({
           totalXp,
           statXp: { ...s.statXp, [quest.stat]: Math.max(0, (s.statXp[quest.stat] ?? 0) + delta) },
           done,
+          ticks,
           activeDays,
-          pendingLevelUp: after > before ? after : s.pendingLevelUp,
-          progressUpdatedAt: Date.now(),
+          levelSeen: up.seen,
+          pendingLevelUp: up.show ?? s.pendingLevelUp,
+          progressUpdatedAt: now,
           progressDirty: true,
         });
       },
@@ -235,7 +254,7 @@ export const useGame = create<GameState>()(
         if (!title || s.quests.some((q) => q.id === id || norm(q.title) === title)) return 'duplicate';
         // A full list says so; it never silently drops a quest the user added earlier.
         if (id !== 'journal' && addedCount(extra) >= MAX_EXTRA_QUESTS) return 'full';
-        const kept = [...extra, { ...quest, title: quest.title.trim(), id: id ?? `x${Date.now().toString(36)}` }];
+        const kept = [...extra, { ...quest, title: quest.title.trim(), id: id ?? `x${Date.now().toString(36)}`, addedAt: Date.now() }];
         set({ extraQuests: kept, quests: toQuests(s.plan, kept, s.questEdits), progressUpdatedAt: Date.now(), progressDirty: true });
         return 'ok';
       },
@@ -243,7 +262,7 @@ export const useGame = create<GameState>()(
       removeQuest: (id) => {
         const s = get();
         const kept = (s.extraQuests ?? []).filter((q) => q.id !== id);
-        set({ extraQuests: kept, quests: toQuests(s.plan, kept, s.questEdits), progressUpdatedAt: Date.now(), progressDirty: true });
+        set({ extraQuests: kept, removed: removedFrom(s, kept), quests: toQuests(s.plan, kept, s.questEdits), progressUpdatedAt: Date.now(), progressDirty: true });
       },
 
       renameQuest: (id, title, scope) => {
@@ -255,7 +274,7 @@ export const useGame = create<GameState>()(
       hideQuest: (id, scope) => {
         const s = get();
         const next = hideIn(s, id, scope, nowKeys());
-        if (next) set({ ...next, quests: toQuests(s.plan, next.extraQuests, next.questEdits), progressUpdatedAt: Date.now(), progressDirty: true });
+        if (next) set({ ...next, removed: removedFrom(s, next.extraQuests), quests: toQuests(s.plan, next.extraQuests, next.questEdits), progressUpdatedAt: Date.now(), progressDirty: true });
       },
 
       createQuest: (quest, scope) => {
@@ -274,7 +293,7 @@ export const useGame = create<GameState>()(
           return 'ok';
         }
         if (addedCount(s.extraQuests) >= MAX_EXTRA_QUESTS) return 'full';
-        const extraQuests = [...(s.extraQuests ?? []), added];
+        const extraQuests = [...(s.extraQuests ?? []), { ...added, addedAt: Date.now() }];
         set({ extraQuests, quests: toQuests(s.plan, extraQuests, s.questEdits), progressUpdatedAt: Date.now(), progressDirty: true });
         return 'ok';
       },
@@ -298,16 +317,21 @@ export const useGame = create<GameState>()(
           ...emptyProgress,
           ...p,
           extraQuests: p.extraQuests ?? [],
+          ticks: p.ticks ?? {},
+          removed: p.removed ?? {},
+          // Levels only go up: an older record without one, or a lower one, keeps this phone's.
+          levelSeen: Math.max(p.levelSeen ?? 1, s.levelSeen ?? 1, levelFromXp(p.totalXp ?? 0).level),
           // A record from an older app has no edits: keep this device's rather than wiping them.
           questEdits: p.questEdits ?? s.questEdits ?? emptyEdits(),
           periodEdits: prunePeriods(p.periodEdits ?? s.periodEdits, nowKeys()),
         };
         if (s.progressDirty) {
-          // Both phones changed progress since they last agreed: keep the ticks and XP from both, the newer
-          // side's quest edits, and push the result.
+          // Both phones changed progress since they last agreed: per quest the later tick or untick wins, XP
+          // follows, the newer side's quest edits stay, and the result is pushed.
           const mine = s.progressUpdatedAt > updatedAt;
           const lookup = new Map([...tickable(s), ...remote.extraQuests, ...periodAdds(remote.periodEdits, nowKeys())].map((q) => [q.id, q]));
           const merged = mergeProgress(progressOf(s), remote, (id) => lookup.get(id) ?? null);
+          merged.levelSeen = Math.max(merged.levelSeen ?? 1, s.levelSeen ?? 1, levelFromXp(merged.totalXp).level);
           const questEdits = mine ? (s.questEdits ?? emptyEdits()) : remote.questEdits;
           const periodEdits = mine ? prunePeriods(s.periodEdits, nowKeys()) : remote.periodEdits;
           set({ ...merged, questEdits, periodEdits, quests: toQuests(s.plan, merged.extraQuests, questEdits), progressUpdatedAt: Math.max(Date.now(), updatedAt + 1), progressDirty: true, progressSyncedAt: updatedAt });
@@ -328,10 +352,15 @@ export const useGame = create<GameState>()(
     {
       name: 'kairo-game',
       storage: createJSONStorage(() => kvStorage),
-      version: 2,
+      version: 3,
       // Only saves from before version 2 are dropped. A later bump must keep the data: new fields fill in
       // from the defaults above (zustand merges the saved state over them), so a migration only renames.
-      migrate: (saved, version) => (version < 2 ? {} : saved) as GameState,
+      // 3: levelSeen starts at the level already reached, so no old level-up shows again.
+      migrate: (saved, version) => {
+        if (version < 2) return {} as GameState;
+        const s = saved as Partial<GameState>;
+        return (version < 3 ? { ...s, levelSeen: levelFromXp(s.totalXp ?? 0).level } : s) as GameState;
+      },
     },
   ),
 );
@@ -343,6 +372,9 @@ export function progressOf(s: Progress): Progress {
     done: s.done,
     activeDays: s.activeDays,
     extraQuests: s.extraQuests ?? [],
+    ticks: pruneTicks(s.ticks),
+    removed: pruneRemoved(s.removed),
+    levelSeen: s.levelSeen ?? 1,
     questEdits: s.questEdits ?? emptyEdits(),
     periodEdits: prunePeriods(s.periodEdits, nowKeys()),
   };

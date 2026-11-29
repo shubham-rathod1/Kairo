@@ -31,6 +31,16 @@ export function levelFromXp(totalXp: number) {
   return { level, into, needed, progress: into / needed };
 }
 
+/**
+ * XP went from `fromXp` to `toXp`. A level-up shows only the first time a level is reached: `seen` is
+ * the highest level already celebrated, so unticking below a level and ticking past it again shows nothing.
+ */
+export function levelUp(seen: number, fromXp: number, toXp: number): { show: number | null; seen: number } {
+  const was = Math.max(seen, levelFromXp(fromXp).level);
+  const now = levelFromXp(toXp).level;
+  return { show: now > was ? now : null, seen: Math.max(was, now) };
+}
+
 export function tierForLevel(level: number): Tier {
   return [...TIERS].reverse().find((t) => level >= t.minLevel) ?? TIERS[0];
 }
