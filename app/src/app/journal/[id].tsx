@@ -9,7 +9,7 @@ import { Icon } from '@/components/icon';
 import { Section, Surface } from '@/components/section';
 import { confirm } from '@/lib/confirm';
 import { STAT_META } from '@/lib/progress';
-import { useGame } from '@/store/game';
+import { addedCount, MAX_EXTRA_QUESTS, useGame } from '@/store/game';
 import { canRetry, moodOf, noInsightText, useJournal, type Insight } from '@/store/journal';
 import { STAT_COLORS, alpha, space, useTheme } from '@/theme';
 
@@ -157,6 +157,7 @@ function QuestIdeas({ quests }: { quests: NonNullable<Insight['quests']> }) {
   const c = useTheme();
   const all = useGame((s) => s.quests);
   const addQuest = useGame((s) => s.addQuest);
+  const full = useGame((s) => addedCount(s.extraQuests) >= MAX_EXTRA_QUESTS);
   const has = (title: string) => all.some((q) => q.title.trim().toLowerCase() === title.trim().toLowerCase());
   return (
     <Section title="Quest ideas">
@@ -175,13 +176,18 @@ function QuestIdeas({ quests }: { quests: NonNullable<Insight['quests']> }) {
               </View>
               {added ? (
                 <Icon name="checkCircle" size={24} color={c.success} />
-              ) : (
+              ) : full ? null : (
                 <Button label="Add" size="sm" variant="tonal" icon="add" onPress={() => addQuest(q)} />
               )}
             </View>
           );
         })}
       </Surface>
+      {full ? (
+        <AppText variant="bodySmall" color="onSurfaceVariant" style={{ paddingHorizontal: space.xs }}>
+          You have {MAX_EXTRA_QUESTS} added quests, the most there can be. Remove one on the Quests screen (Edit) to add an idea.
+        </AppText>
+      ) : null}
     </Section>
   );
 }

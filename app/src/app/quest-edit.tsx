@@ -13,7 +13,7 @@ import type { Quest, Stat } from '@/lib/plan/types';
 import { STAT_META, STATS } from '@/lib/progress';
 import { removeQuest, scopeOptions } from '@/lib/quest-actions';
 import { QUEST_SIZES } from '@/lib/quest-edits';
-import { isOneOffQuest, MAX_EXTRA_QUESTS, shownQuests, useGame, type EditScope } from '@/store/game';
+import { addedCount, isOneOffQuest, MAX_EXTRA_QUESTS, shownQuests, useGame, type EditScope } from '@/store/game';
 import { space } from '@/theme';
 
 /**
@@ -23,7 +23,7 @@ import { space } from '@/theme';
 export default function QuestEditScreen() {
   const params = useLocalSearchParams<{ id?: string; cadence?: Quest['cadence'] }>();
   const quest = useGame((s) => (params.id ? shownQuests(s).find((q) => q.id === params.id) : undefined));
-  const extraCount = useGame((s) => s.extraQuests.length);
+  const extraCount = useGame((s) => addedCount(s.extraQuests));
   const renameQuest = useGame((s) => s.renameQuest);
   const createQuest = useGame((s) => s.createQuest);
   const adding = !params.id;

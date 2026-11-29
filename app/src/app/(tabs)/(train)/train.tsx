@@ -1,9 +1,11 @@
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { IconTile, Pill, Row, RoundAction, StatTile } from '@/components/bits';
 import { Button } from '@/components/button';
+import { ShowMore } from '@/components/fold';
 import { EmptyRow, LogRow } from '@/components/log-row';
 import { confirm } from '@/lib/confirm';
 import { ProgressRing } from '@/components/progress-ring';
@@ -11,6 +13,7 @@ import { TabScreen } from '@/components/screen';
 import { TabHint } from '@/components/tab-hint';
 import { Section, Surface } from '@/components/section';
 import { dayLabel } from '@/lib/format';
+import { PAGE } from '@/lib/list-view';
 import { weekKey } from '@/lib/progress';
 import { useGame } from '@/store/game';
 import { useLogs, visible } from '@/store/logs';
@@ -24,6 +27,7 @@ export default function TrainScreen() {
   const level = useGame((s) => s.profile?.trainingLevel);
   const table = useLogs((s) => s.workouts);
   const remove = useLogs((s) => s.remove);
+  const [shown, setShown] = useState(5);
   if (!plan) return null;
 
   const workouts = visible(table);
@@ -112,7 +116,7 @@ export default function TrainScreen() {
       <Section title="Recent workouts">
         <Surface padded={false}>
           {workouts.length === 0 ? <EmptyRow icon="train" text="No workouts yet. Log your first one to earn Strength XP." /> : null}
-          {workouts.slice(0, 20).map((w, i) => {
+          {workouts.slice(0, shown).map((w, i) => {
             const sets = w.exercises.reduce((n, e) => n + e.sets, 0);
             const volume = volumeOf(w);
             return (
@@ -130,6 +134,7 @@ export default function TrainScreen() {
             );
           })}
         </Surface>
+        <ShowMore total={workouts.length} shown={Math.min(shown, workouts.length)} onMore={() => setShown((n) => n + PAGE)} />
       </Section>
     </TabScreen>
   );

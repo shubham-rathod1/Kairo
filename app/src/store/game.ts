@@ -72,8 +72,8 @@ type GameState = Progress & {
   /** Go back through onboarding to build a new plan. XP and history are kept. */
   redoPlan: () => void;
   toggleQuest: (id: string) => void;
-  /** Add a quest on top of the plan. Returns false when it is already there. */
-  addQuest: (quest: Quest, id?: string) => boolean;
+  /** Add a quest on top of the plan (a journal idea, the journal quest). Never pushes another quest out. */
+  addQuest: (quest: Quest, id?: string) => 'ok' | 'duplicate' | 'full';
   removeQuest: (id: string) => void;
   /** Rename a quest. The id stays, so its done history, XP and alarm stay with it. */
   renameQuest: (id: string, title: string, scope: EditScope) => void;
@@ -92,8 +92,11 @@ type GameState = Progress & {
 const emptyStats: Record<Stat, number> = { strength: 0, discipline: 0, vitality: 0, wealth: 0, intellect: 0, charisma: 0 };
 const emptyProgress: Progress = { totalXp: 0, statXp: emptyStats, done: {}, activeDays: [], extraQuests: [], questEdits: emptyEdits(), periodEdits: {} };
 
-/** Most quests a user can add on top of the plan, so the list stays short. */
+/** Most quests a user can add on top of the plan, so the list stays short. The journal quest does not count. */
 export const MAX_EXTRA_QUESTS = 12;
+
+/** Quests the user added that count towards MAX_EXTRA_QUESTS. */
+export const addedCount = (extra: { id: string }[] | undefined) => (extra ?? []).filter((q) => q.id !== 'journal').length;
 
 const nowKeys = (): PeriodKeys => ({ day: dayKey(), week: weekKey() });
 
@@ -202,16 +205,13 @@ export const useGame = create<GameState>()(
       addQuest: (quest, id) => {
         const s = get();
         const extra = s.extraQuests ?? [];
-        const title = quest.title.trim().toLowerCase();
-        if (s.quests.some((q) => q.id === id || q.title.trim().toLowerCase() === title)) return false;
-        // Keep the list short: the journal quest stays, the oldest added idea makes room.
-        let kept = [...extra, { ...quest, id: id ?? `x${Date.now().toString(36)}` }];
-        while (kept.length > MAX_EXTRA_QUESTS) {
-          const drop = kept.findIndex((q) => q.id !== 'journal');
-          kept = kept.filter((_, i) => i !== drop);
-        }
+        const title = norm(quest.title);
+        if (!title || s.quests.some((q) => q.id === id || norm(q.title) === title)) return 'duplicate';
+        // A full list says so; it never silently drops a quest the user added earlier.
+        if (id !== 'journal' && addedCount(extra) >= MAX_EXTRA_QUESTS) return 'full';
+        const kept = [...extra, { ...quest, title: quest.title.trim(), id: id ?? `x${Date.now().toString(36)}` }];
         set({ extraQuests: kept, quests: toQuests(s.plan, kept, s.questEdits), progressUpdatedAt: Date.now(), progressDirty: true });
-        return true;
+        return 'ok';
       },
 
       removeQuest: (id) => {
@@ -247,7 +247,7 @@ export const useGame = create<GameState>()(
           set({ periodEdits, progressUpdatedAt: Date.now(), progressDirty: true });
           return 'ok';
         }
-        if ((s.extraQuests ?? []).length >= MAX_EXTRA_QUESTS) return 'full';
+        if (addedCount(s.extraQuests) >= MAX_EXTRA_QUESTS) return 'full';
         const extraQuests = [...(s.extraQuests ?? []), added];
         set({ extraQuests, quests: toQuests(s.plan, extraQuests, s.questEdits), progressUpdatedAt: Date.now(), progressDirty: true });
         return 'ok';

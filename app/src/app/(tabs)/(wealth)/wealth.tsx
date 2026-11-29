@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
@@ -7,6 +8,7 @@ import { Button } from '@/components/button';
 import { Icon } from '@/components/icon';
 import { InfoRow } from '@/components/info-row';
 import { MoneyBasics, MoneyCheck } from '@/components/money-check';
+import { ShowMore } from '@/components/fold';
 import { EmptyRow, LogRow } from '@/components/log-row';
 import { TabScreen } from '@/components/screen';
 import { TabHint } from '@/components/tab-hint';
@@ -14,6 +16,7 @@ import { Section, Surface } from '@/components/section';
 import { XpBar } from '@/components/xp-bar';
 import { confirm } from '@/lib/confirm';
 import { dayLabel } from '@/lib/format';
+import { PAGE } from '@/lib/list-view';
 import { useGame } from '@/store/game';
 import { useLogs } from '@/store/logs';
 import { useMonthMoney } from '@/store/month-money';
@@ -27,6 +30,7 @@ export default function WealthScreen() {
   const profile = useGame((s) => s.profile);
   const remove = useLogs((s) => s.remove);
   const m = useMonthMoney();
+  const [shown, setShown] = useState(PAGE);
   if (!plan || !profile || !m) return null;
 
   const { fmt, month, txns, share, inMonth: thisMonth, spent, extraIncome, budget, left, expenses, saveThisMonth, daysLeft } = m;
@@ -134,7 +138,7 @@ export default function WealthScreen() {
       <Section title="Recent">
         <Surface padded={false}>
           {txns.length === 0 ? <EmptyRow icon="wallet" text="Log every expense for a week and you'll see exactly where your money goes. Tap an entry later to fix or delete it." /> : null}
-          {txns.slice(0, 30).map((t, i) => (
+          {txns.slice(0, shown).map((t, i) => (
             <LogRow
               key={t.id}
               icon={t.type === 'income' ? 'income' : 'expense'}
@@ -151,6 +155,7 @@ export default function WealthScreen() {
             />
           ))}
         </Surface>
+        <ShowMore total={txns.length} shown={Math.min(shown, txns.length)} onMore={() => setShown((n) => n + PAGE)} />
       </Section>
 
       <Section title="Money moves">

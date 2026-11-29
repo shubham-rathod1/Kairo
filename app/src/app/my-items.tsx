@@ -1,17 +1,16 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { FlatList, View } from 'react-native';
 
 import { ActionRow } from '@/components/action-row';
 import { AppText } from '@/components/app-text';
-import { Surface } from '@/components/section';
 import { Segmented } from '@/components/segmented';
 import { TextField } from '@/components/text-field';
 import { money } from '@/lib/format';
 import { rankItems, searchItems, type ItemKind, type SavedExercise, type SavedFood, type SavedMoney } from '@/lib/items';
 import { useGame } from '@/store/game';
 import { useItems } from '@/store/items';
-import { space, useTheme } from '@/theme';
+import { radius, space, useTheme } from '@/theme';
 
 const KINDS: { value: ItemKind; label: string }[] = [
   { value: 'foods', label: 'Meals' },
@@ -44,24 +43,55 @@ export default function MyItems() {
   })();
   const icon = kind === 'foods' ? 'fuel' : kind === 'exercises' ? 'train' : 'wallet';
 
+  const last = rows.length - 1;
+
+  // A FlatList, so hundreds of saved items scroll smoothly; rows are drawn as one card.
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: c.background }} contentContainerStyle={{ padding: space.lg, paddingBottom: space.xxxl, gap: space.lg }} contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled">
-      <Segmented value={kind} options={KINDS} onChange={(k) => (setKind(k), setQuery(''))} />
-      {Object.keys(table).length > 8 ? <TextField label="Search" value={query} onChangeText={setQuery} autoCapitalize="none" /> : null}
-      {rows.length ? (
-        <Surface padded={false}>
-          {rows.map((r, i) => (
-            <ActionRow key={r.key} icon={icon} title={r.title} body={r.body} divider={i > 0} onPress={() => router.push({ pathname: '/my-item', params: { kind, key: r.key } })} />
-          ))}
-        </Surface>
-      ) : (
+    <FlatList
+      style={{ flex: 1, backgroundColor: c.background }}
+      contentContainerStyle={{ padding: space.lg, paddingBottom: space.xxxl }}
+      contentInsetAdjustmentBehavior="automatic"
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+      data={rows}
+      keyExtractor={(r) => r.key}
+      ListHeaderComponent={
+        <View style={{ gap: space.lg, marginBottom: space.lg }}>
+          <Segmented value={kind} options={KINDS} onChange={(k) => (setKind(k), setQuery(''))} />
+          {Object.keys(table).length > 8 ? <TextField label="Search" value={query} onChangeText={setQuery} autoCapitalize="none" /> : null}
+          {rows.length > 8 ? (
+            <AppText variant="bodySmall" color="onSurfaceVariant" style={{ paddingHorizontal: space.xs }}>
+              {rows.length} {query ? 'matching' : 'saved'}
+            </AppText>
+          ) : null}
+        </View>
+      }
+      renderItem={({ item: r, index: i }) => (
+        <View
+          style={{
+            backgroundColor: c.surfaceContainer,
+            borderColor: c.hairline,
+            borderLeftWidth: 1,
+            borderRightWidth: 1,
+            borderTopWidth: i === 0 ? 1 : 0,
+            borderBottomWidth: i === last ? 1 : 0,
+            borderTopLeftRadius: i === 0 ? radius.xl : 0,
+            borderTopRightRadius: i === 0 ? radius.xl : 0,
+            borderBottomLeftRadius: i === last ? radius.xl : 0,
+            borderBottomRightRadius: i === last ? radius.xl : 0,
+            overflow: 'hidden',
+          }}>
+          <ActionRow icon={icon} title={r.title} body={r.body} divider={i > 0} onPress={() => router.push({ pathname: '/my-item', params: { kind, key: r.key } })} />
+        </View>
+      )}
+      ListEmptyComponent={
         <View style={{ paddingVertical: space.xl, gap: space.sm }}>
           <AppText variant="titleSmall">{query ? 'Nothing matches' : 'Nothing saved yet'}</AppText>
           <AppText variant="bodySmall" color="onSurfaceVariant">
             {kind === 'money' ? 'Entries you log with a note show up here, so next time they are one tap.' : 'Everything you log shows up here, so next time it is one tap.'}
           </AppText>
         </View>
-      )}
-    </ScrollView>
+      }
+    />
   );
 }

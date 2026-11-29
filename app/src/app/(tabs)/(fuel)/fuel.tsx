@@ -1,10 +1,12 @@
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Pill, Row, RoundAction, StatTile } from '@/components/bits';
 import { Button } from '@/components/button';
 import { InfoRow } from '@/components/info-row';
+import { ShowMore } from '@/components/fold';
 import { EmptyRow, LogRow } from '@/components/log-row';
 import { confirm } from '@/lib/confirm';
 import { ProgressRing } from '@/components/progress-ring';
@@ -12,6 +14,7 @@ import { TabScreen } from '@/components/screen';
 import { TabHint } from '@/components/tab-hint';
 import { WaterTile } from '@/components/water-tile';
 import { Section, Surface } from '@/components/section';
+import { PAGE } from '@/lib/list-view';
 import { dayKey } from '@/lib/progress';
 import { useGame } from '@/store/game';
 import { useLogs, visible } from '@/store/logs';
@@ -36,6 +39,7 @@ export default function FuelScreen() {
   const plan = useGame((s) => s.plan);
   const table = useLogs((s) => s.meals);
   const remove = useLogs((s) => s.remove);
+  const [shown, setShown] = useState(6);
   if (!plan) return null;
 
   const today = visible(table).filter((m) => m.day === dayKey());
@@ -81,7 +85,7 @@ export default function FuelScreen() {
       <Section title="Today's meals">
         <Surface padded={false}>
           {today.length === 0 ? <EmptyRow icon="fuel" text="Nothing logged yet today. Every meal moves your Vitality." /> : null}
-          {today.map((m, i) => (
+          {today.slice(0, shown).map((m, i) => (
             <LogRow
               key={m.id}
               icon="fuel" tint={GREEN} title={m.name} body={`${m.calories} kcal`} value={`${m.proteinG} g`} onPress={() => router.push({ pathname: '/log-meal', params: { id: m.id } })}
@@ -90,6 +94,7 @@ export default function FuelScreen() {
             />
           ))}
         </Surface>
+        <ShowMore total={today.length} shown={Math.min(shown, today.length)} onMore={() => setShown((n) => n + PAGE)} />
       </Section>
 
       <Section title="How to hit it">
