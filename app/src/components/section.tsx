@@ -67,3 +67,36 @@ export function Surface({
     </View>
   );
 }
+
+/**
+ * Designed empty state for a list: icon on a soft wash, one line saying what goes here and why,
+ * and the action that fills it. Use in place of a bare "Add" link.
+ */
+export function EmptyState({ icon, color, title, body, action }: { icon: ReactNode; color: string; title: string; body: string; action?: ReactNode }) {
+  const c = useTheme();
+  return (
+    <View
+      style={{
+        alignItems: 'center',
+        gap: space.md,
+        padding: space.xl,
+        borderRadius: radius.xl,
+        borderCurve: 'continuous',
+        borderWidth: 1,
+        borderStyle: 'dashed',
+        borderColor: c.outline,
+        backgroundColor: c.surfaceContainerLow,
+      }}>
+      <View style={{ width: 56, height: 56, borderRadius: 20, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center', backgroundColor: color }}>{icon}</View>
+      <View style={{ gap: space.xs, alignItems: 'center' }}>
+        <AppText variant="titleSmall" style={{ textAlign: 'center' }}>
+          {title}
+        </AppText>
+        <AppText variant="bodySmall" color="onSurfaceVariant" style={{ textAlign: 'center', maxWidth: 280 }}>
+          {body}
+        </AppText>
+      </View>
+      {action}
+    </View>
+  );
+}

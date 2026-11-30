@@ -18,7 +18,7 @@ import { Button } from '@/components/button';
 import { FoldRow, ShowAll } from '@/components/fold';
 import { QuestEditRow, QuestRow } from '@/components/quest-row';
 import { ReminderPrompt } from '@/components/reminder-prompt';
-import { Section, Surface } from '@/components/section';
+import { EmptyState, Section, Surface } from '@/components/section';
 import { TabScreen } from '@/components/screen';
 import { StatusCard } from '@/components/status-card';
 import { GuidedTour, TourSpot } from '@/components/tour';
@@ -292,7 +292,13 @@ export default function QuestsScreen() {
           {daily.length || editing === 'daily' ? (
             questList(daily, 'daily')
           ) : (
-            <Button label="Add a daily quest" variant="text" size="sm" icon="add" onPress={() => addQuest('daily')} />
+            <EmptyState
+              icon={<Icon name="bolt" size={28} color={c.primary} />}
+              color={alpha(c.primary, 0.14)}
+              title="No daily quests yet"
+              body="Daily quests are small habits you tick every day. Each one earns XP and keeps your streak alive."
+              action={<Button label="Add a daily quest" variant="tonal" size="sm" icon="add" onPress={() => addQuest('daily')} />}
+            />
           )}
         </Section>
 
@@ -304,7 +310,13 @@ export default function QuestsScreen() {
           {weekly.length || editing === 'weekly' ? (
             questList(weekly, 'weekly')
           ) : (
-            <Button label="Add a weekly quest" variant="text" size="sm" icon="add" onPress={() => addQuest('weekly')} />
+            <EmptyState
+              icon={<Icon name="flag" size={28} color={c.tertiary} />}
+              color={alpha(c.tertiary, 0.14)}
+              title="No weekly quests"
+              body="Bigger wins you clear once a week, like a long run or a money review."
+              action={<Button label="Add a weekly quest" variant="tonal" size="sm" icon="add" onPress={() => addQuest('weekly')} />}
+            />
           )}
         </Section>
       </TabScreen>
