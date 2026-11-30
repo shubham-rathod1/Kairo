@@ -32,9 +32,9 @@ export function stepAfter(from: number, available: (t: TourTarget) => boolean, s
 export type HintTab = 'train' | 'fuel' | 'wealth' | 'status';
 
 export const TAB_HINTS: Record<HintTab, string> = {
-  train: 'Log each workout here. Your split shows what is next.',
+  train: 'Start a workout from the card at the top. Your split shows what is next.',
   fuel: 'Log meals to hit your protein target. Tap the glasses for water.',
-  wealth: 'Add every expense with +. Tap an entry to edit or delete it.',
+  wealth: 'Add every expense with Add transaction. Tap an entry to edit or delete it.',
   status: 'Your stats grow from the quests you clear. Settings are behind the gear.',
 };
 

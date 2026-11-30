@@ -1,4 +1,4 @@
-import { ChakraPetch_600SemiBold, ChakraPetch_700Bold, useFonts } from '@expo-google-fonts/chakra-petch';
+import { useFonts } from 'expo-font';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -27,7 +27,7 @@ const queryClient = new QueryClient();
 export default function RootLayout() {
   const light = useColorScheme() === 'light';
   const c = useTheme();
-  const [fontsLoaded, fontError] = useFonts({ ChakraPetch_600SemiBold, ChakraPetch_700Bold });
+  const [fontsLoaded, fontError] = useFonts({ Sora_600SemiBold: require('../../assets/fonts/Sora_600SemiBold.ttf'), Sora_700Bold: require('../../assets/fonts/Sora_700Bold.ttf') });
   const status = useAuth((s) => s.status);
   const userId = useAuth((s) => s.user?.id);
 

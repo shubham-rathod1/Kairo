@@ -1,4 +1,3 @@
-import { LinearGradient } from 'expo-linear-gradient';
 import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 
@@ -20,8 +19,6 @@ export function IconTile({ icon, color, size = 40, filled }: { icon: IconName; c
         alignItems: 'center',
         justifyContent: 'center',
         backgroundColor: filled ? color : alpha(color, 0.14),
-        borderWidth: filled ? 0 : 1,
-        borderColor: alpha(color, 0.22),
       }}>
       <Icon name={icon} size={size * 0.52} color={filled ? INK : color} />
     </View>
@@ -37,11 +34,9 @@ export function Pill({ label, color, icon, solid }: { label: string; color: stri
         alignItems: 'center',
         gap: space.xs,
         paddingHorizontal: space.sm + 2,
-        height: 26,
+        height: 28,
         borderRadius: radius.full,
         backgroundColor: solid ? color : alpha(color, 0.14),
-        borderWidth: solid ? 0 : 1,
-        borderColor: alpha(color, 0.25),
         alignSelf: 'flex-start',
       }}>
       {icon ? <Icon name={icon} size={14} color={solid ? INK : color} /> : null}
@@ -58,7 +53,7 @@ export function StatTile({ label, value, unit, hint, icon, color, children }: { 
   const accent = color ?? c.primary;
   return (
     <View style={{ flex: 1 }}>
-      <Surface tint={alpha(accent, 0.1)} style={{ flex: 1 }}>
+      <Surface style={{ flex: 1 }}>
         <View style={{ gap: space.sm, flex: 1 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <AppText variant="labelSmall" color="onSurfaceVariant" numberOfLines={1} style={{ flexShrink: 1 }}>
@@ -130,7 +125,7 @@ export function WeekStrip({ activeDays, colors }: { activeDays: string[]; colors
                 backgroundColor: on ? 'transparent' : future ? 'transparent' : c.surfaceContainerHighest,
                 opacity: future ? 0.45 : 1,
               }}>
-              {on ? <LinearGradient colors={colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} /> : null}
+              {on ? <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: colors[0] }} /> : null}
               {on ? (
                 <Icon name="flame" size={18} color={INK} />
               ) : (
@@ -146,14 +141,13 @@ export function WeekStrip({ activeDays, colors }: { activeDays: string[]; colors
   );
 }
 
-/** Round gradient action used in tab headers, e.g. "log workout". */
-export function RoundAction({ icon, label, onPress, colors }: { icon: IconName; label: string; onPress: () => void; colors?: readonly [string, string] }) {
+/** Quiet round action in a tab header (e.g. "log a past workout"): neutral tonal circle, no colour shout. */
+export function RoundAction({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void; colors?: readonly [string, string] }) {
   const c = useTheme();
   return (
-    <View style={{ width: 44, height: 44, borderRadius: 22, overflow: 'hidden' }}>
-      <LinearGradient colors={colors ?? [c.accentStart, c.accentEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
-      <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} android_ripple={{ color: 'rgba(255,255,255,0.25)' }} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-        <Icon name={icon} size={24} color={INK} />
+    <View style={{ width: 48, height: 48, borderRadius: 24, overflow: 'hidden', backgroundColor: c.surfaceContainer }}>
+      <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} android_ripple={{ color: c.ripple }} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+        <Icon name={icon} size={24} color={c.onSurface} />
       </Pressable>
     </View>
   );

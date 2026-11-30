@@ -1,25 +1,19 @@
-import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
-import { Avatar } from '@/components/avatar';
-import { IconTile, Pill } from '@/components/bits';
+import { IconTile } from '@/components/bits';
 import { ActionRow } from '@/components/action-row';
-import { Button } from '@/components/button';
 import { Icon } from '@/components/icon';
 import { TabScreen } from '@/components/screen';
 import { TabHint } from '@/components/tab-hint';
-import { Section, Surface } from '@/components/section';
-import { StatRadar } from '@/components/stat-radar';
-import { XpBar } from '@/components/xp-bar';
+import { HeroCard, Section, Surface } from '@/components/section';
 import { updateLabel } from '@/lib/app-update';
 import { trialDaysLeft, useBilling } from '@/lib/billing';
-import { STAT_META, STATS, TIERS, levelFromXp, statLevel, streakLabel, tierForLevel } from '@/lib/progress';
-import type { Stat } from '@/lib/plan/types';
+import { STAT_META, STATS, TIERS, levelFromXp, nextTier, statLevel, streakLabel, tierForLevel } from '@/lib/progress';
 import { streak, useGame } from '@/store/game';
 import { useJournal } from '@/store/journal';
-import { HERO, INK, STAT_COLORS, TIER_COLORS, alpha, radius, space, useTheme } from '@/theme';
+import { INK, STAT_COLORS, TIER_COLORS, alpha, radius, space, useTheme } from '@/theme';
 
 export default function StatusScreen() {
   const c = useTheme();
@@ -38,95 +32,101 @@ export default function StatusScreen() {
         : access
           ? 'Trial ended · bring AI insights back'
           : 'AI insights, quest ideas and plan refresh';
-  const { level } = levelFromXp(totalXp);
+  const lv = levelFromXp(totalXp);
+  const { level } = lv;
+  const nextT = nextTier(level);
   const tier = tierForLevel(level);
   const colors = TIER_COLORS[tier.id] ?? [c.accentStart, c.accentEnd];
-  const levels = Object.fromEntries(STATS.map((s) => [s, statLevel(statXp[s]).level])) as Record<Stat, number>;
   const name = profile?.name ?? 'Player';
 
   return (
-    <TabScreen eyebrow="Player status" title={name} glow={colors[0]} accessory={
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Settings"
-            onPress={() => router.push('/account/settings')}
-            hitSlop={8}
-            style={({ pressed }) => ({ width: 44, height: 44, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? c.surfaceContainerHigh : c.surfaceContainer, borderWidth: 1, borderColor: c.hairline })}>
-            <Icon name="settings" size={22} color={c.onSurfaceVariant} />
-          </Pressable>
-          <Avatar name={name} colors={colors} size={48} />
-        </View>
+    <TabScreen eyebrow="Player status" title={name} accessory={
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Settings"
+          onPress={() => router.push('/account/settings')}
+          hitSlop={8}
+          style={({ pressed }) => ({ width: 48, height: 48, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? c.surfaceContainerHigh : c.surfaceContainer })}>
+          <Icon name="settings" size={22} color={c.onSurface} />
+        </Pressable>
       }>
       <TabHint tab="status" />
 
-      <View style={{ flexDirection: 'row', gap: space.sm, flexWrap: 'wrap', marginTop: -space.sm, paddingHorizontal: space.xs }}>
-        <Pill label={`${tier.name} · LV ${level}`} color={colors[0]} icon="shield" />
-        <Pill label={`${totalXp.toLocaleString()} XP`} color={c.tertiary} icon="spark" />
-        <Pill label={streakLabel(streak(activeDays))} color={HERO.streak[1]} icon="flame" />
-      </View>
-
-      <Surface tint={alpha(c.secondary, 0.1)}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-          <IconTile icon="mic" color={c.secondary} size={44} />
-          <View style={{ flex: 1, gap: space.xxs }}>
-            <AppText variant="title">Your AI journal</AppText>
-            <AppText variant="bodySmall" color="onSurfaceVariant">
-              {journalCount ? `${journalCount} entr${journalCount === 1 ? 'y' : 'ies'} · mood and history` : 'Talk about your day; see your mood over time'}
+      <HeroCard bg={c.statusContainer}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
+          <View style={{ width: 72, height: 72, borderRadius: 24, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center', backgroundColor: c.status }}>
+            <Icon name="shield" size={36} color={c.onStatus} />
+          </View>
+          <View style={{ flex: 1, gap: space.xs }}>
+            <AppText variant="labelSmall" style={{ color: c.onStatusContainer }}>
+              Rank · Level {level}
+            </AppText>
+            <AppText variant="headline" style={{ color: c.onStatusContainer, fontSize: 28, lineHeight: 34 }}>
+              {tier.name} hunter
             </AppText>
           </View>
         </View>
-        <View style={{ marginTop: space.md }}>
-          <Button label="Open journal" variant="tonal" icon="forward" fullWidth onPress={() => router.push('/journal')} />
+        <View style={{ gap: space.sm }}>
+          <View style={{ height: 10, borderRadius: 5, backgroundColor: alpha(c.onStatusContainer, 0.18), overflow: 'hidden' }}>
+            <View style={{ width: `${Math.max(3, Math.round(lv.progress * 100))}%`, height: 10, borderRadius: 5, backgroundColor: c.status }} />
+          </View>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.md }}>
+            <AppText variant="bodySmall" style={{ color: c.onStatusContainer }}>
+              {lv.into.toLocaleString()} / {lv.needed.toLocaleString()} XP
+            </AppText>
+            {nextT ? (
+              <AppText variant="bodySmall" style={{ color: c.onStatusContainer }}>
+                {nextT.name} hunter at Lv {nextT.minLevel}
+              </AppText>
+            ) : null}
+          </View>
         </View>
-      </Surface>
+      </HeroCard>
 
-      <Surface padded={false}>
-        <ActionRow icon="trophy" title="Reports" body="Today, this week and this month in numbers" onPress={() => router.push('/reports')} />
-        <ActionRow divider icon="spark" title="Kairo Pro" body={proBody} tint={access?.tier === 'free' ? c.tertiary : access?.tier === 'pro' ? c.success : undefined} onPress={() => router.push('/pro')} />
-      </Surface>
-
-      <Surface tint={alpha(c.accentStart, 0.1)}>
-        <AppText variant="labelSmall" color="onSurfaceVariant">
-          Stat shape
-        </AppText>
-        <StatRadar levels={levels} size={320} />
-        {Object.values(levels).every((l) => l <= 1) ? (
-          <AppText variant="bodySmall" color="onSurfaceVariant" style={{ textAlign: 'center', marginTop: -space.sm }}>
-            Clear quests to grow your shape. Each quest feeds one stat.
-          </AppText>
-        ) : null}
-      </Surface>
+      <View style={{ flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' }}>
+        {[
+          { icon: 'flame' as const, label: streakLabel(streak(activeDays)), color: c.primary },
+          { icon: 'spark' as const, label: `${totalXp.toLocaleString()} XP in all`, color: c.tertiary },
+        ].map((chip) => (
+          <View key={chip.label} style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs + 2, height: 36, paddingHorizontal: space.md, borderRadius: radius.full, backgroundColor: c.surfaceContainer }}>
+            <Icon name={chip.icon} size={16} color={chip.color} />
+            <AppText variant="bodySmall" style={{ fontWeight: '500' }}>
+              {chip.label}
+            </AppText>
+          </View>
+        ))}
+      </View>
 
       <Section title="Stats">
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
           {STATS.map((stat) => {
-            const s = statLevel(statXp[stat]);
+            const st = statLevel(statXp[stat]);
             const color = STAT_COLORS[stat];
             return (
-              <View key={stat} style={{ width: '48.5%' }}>
-                <Surface tint={alpha(color, 0.1)}>
-                  <View style={{ gap: space.md }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                      <IconTile icon={STAT_META[stat].icon} color={color} size={34} />
-                      <AppText variant="number" style={{ color }}>
-                        {s.level}
-                      </AppText>
-                    </View>
-                    <AppText variant="titleSmall">{STAT_META[stat].label}</AppText>
-                    <View style={{ gap: space.xs }}>
-                      <XpBar progress={s.progress} height={5} colors={[color, alpha(color, 0.6)]} />
-                      <AppText variant="bodySmall" color="onSurfaceVariant" style={{ fontSize: 12, lineHeight: 16 }}>
-                        {s.into} / {s.needed} XP
-                      </AppText>
-                    </View>
-                  </View>
-                </Surface>
+              <View key={stat} accessible accessibilityLabel={`${STAT_META[stat].label}, level ${st.level}`} style={{ width: '31.8%', padding: space.md, gap: space.sm, borderRadius: radius.lg, borderCurve: 'continuous', backgroundColor: c.surfaceContainer }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <IconTile icon={STAT_META[stat].icon} color={color} size={32} />
+                  <AppText variant="number" style={{ color }}>
+                    {st.level}
+                  </AppText>
+                </View>
+                <AppText variant="bodySmall" numberOfLines={1} style={{ fontWeight: '500' }}>
+                  {STAT_META[stat].label}
+                </AppText>
+                <View style={{ height: 4, borderRadius: 2, backgroundColor: c.surfaceContainerHighest, overflow: 'hidden' }}>
+                  <View style={{ width: `${Math.round(st.progress * 100)}%`, height: 4, borderRadius: 2, backgroundColor: color }} />
+                </View>
               </View>
             );
           })}
         </View>
       </Section>
+
+      <Surface padded={false}>
+        <ActionRow icon="trophy" title="Reports" body="Today, this week and this month" onPress={() => router.push('/reports')} />
+        <ActionRow divider icon="mic" title="Journal" body={journalCount ? `${journalCount} entr${journalCount === 1 ? 'y' : 'ies'} · mood and history` : 'Talk about your day'} onPress={() => router.push('/journal')} />
+        <ActionRow divider icon="spark" title="Kairo Pro" body={proBody} tint={access?.tier === 'pro' ? c.success : c.tertiary} onPress={() => router.push('/pro')} />
+      </Surface>
 
       <Section title="Tier ladder">
         <Surface>
@@ -138,9 +138,8 @@ export default function StatusScreen() {
             return (
               <View key={t.id} style={{ flexDirection: 'row', gap: space.lg }}>
                 <View style={{ alignItems: 'center', width: 36 }}>
-                  <View style={{ width: 36, height: 36, borderRadius: radius.full, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', borderWidth: reached ? 0 : 1.5, borderColor: alpha(tc[0], 0.5) }}>
-                    {reached ? <LinearGradient colors={tc} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} /> : null}
-                    <Icon name={reached ? 'shield' : 'lock'} size={18} color={reached ? INK : alpha(tc[0], 0.7)} />
+                  <View style={{ width: 36, height: 36, borderRadius: radius.full, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: reached ? tc[0] : c.surfaceContainerHighest }}>
+                    <Icon name={reached ? 'shield' : 'lock'} size={18} color={reached ? INK : c.onSurfaceVariant} />
                   </View>
                   {!last ? <View style={{ width: 2, flex: 1, minHeight: 18, backgroundColor: reached && level >= TIERS[i + 1]!.minLevel ? tc[0] : c.hairline }} /> : null}
                 </View>

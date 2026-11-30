@@ -1,19 +1,16 @@
-import { LinearGradient } from 'expo-linear-gradient';
 import type { ReactNode } from 'react';
 import { View, type ViewStyle } from 'react-native';
 
 import { AppText } from '@/components/app-text';
-import { radius, space, useTheme } from '@/theme';
+import { layout, radius, space, useTheme } from '@/theme';
 
-/** A labelled group: small-caps title with an optional trailing action. */
+/** A labelled group: a short title with an optional trailing action. */
 export function Section({ title, action, children }: { title?: string; action?: ReactNode; children: ReactNode }) {
   return (
     <View style={{ gap: space.md }}>
       {title ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.xs }}>
-          <AppText variant="labelSmall" color="onSurfaceVariant">
-            {title}
-          </AppText>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 28 }}>
+          <AppText variant="section">{title}</AppText>
           {action}
         </View>
       ) : null}
@@ -25,8 +22,8 @@ export function Section({ title, action, children }: { title?: string; action?: 
 type Tone = 'surfaceContainerLow' | 'surfaceContainer' | 'surfaceContainerHigh';
 
 /**
- * Glass card: tonal fill, a hairline edge and a faint top sheen so cards lift off the
- * near-black background without drop shadows. `tint` washes the card with a colour.
+ * Card: a flat tonal fill with soft corners and no edge or shadow. `tint` gives the card a
+ * faint wash of a colour (used sparingly, for a state like "day cleared").
  */
 export function Surface({
   children,
@@ -49,20 +46,12 @@ export function Surface({
           backgroundColor: c[tone],
           borderRadius: radius.xl,
           borderCurve: 'continuous',
-          borderWidth: 1,
-          borderColor: c.hairline,
-          padding: padded ? space.lg : 0,
+          padding: padded ? layout.gutter : 0,
           overflow: 'hidden',
         },
         style,
       ]}>
-      <LinearGradient
-        pointerEvents="none"
-        colors={tint ? [tint, 'transparent'] : [c.highlight, 'transparent']}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 0.6, y: 1 }}
-        style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }}
-      />
+      {tint ? <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: tint }} /> : null}
       {children}
     </View>
   );
@@ -82,10 +71,7 @@ export function EmptyState({ icon, color, title, body, action }: { icon: ReactNo
         padding: space.xl,
         borderRadius: radius.xl,
         borderCurve: 'continuous',
-        borderWidth: 1,
-        borderStyle: 'dashed',
-        borderColor: c.outline,
-        backgroundColor: c.surfaceContainerLow,
+        backgroundColor: c.surfaceContainer,
       }}>
       <View style={{ width: 56, height: 56, borderRadius: 20, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center', backgroundColor: color }}>{icon}</View>
       <View style={{ gap: space.xs, alignItems: 'center' }}>
@@ -98,5 +84,15 @@ export function EmptyState({ icon, color, title, body, action }: { icon: ReactNo
       </View>
       {action}
     </View>
+  );
+}
+
+/**
+ * The one hero card per screen: a tonal container in the screen's accent, larger corners and
+ * padding. Text inside uses `fg` (the matching "on container" colour).
+ */
+export function HeroCard({ bg, children, style }: { bg: string; children: ReactNode; style?: ViewStyle }) {
+  return (
+    <View style={[{ backgroundColor: bg, borderRadius: radius.hero, borderCurve: 'continuous', padding: layout.card, gap: space.lg, overflow: 'hidden' }, style]}>{children}</View>
   );
 }

@@ -3,8 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
-import { ChatButton } from '@/components/chat-button';
-import { Pill, Row, RoundAction, StatTile } from '@/components/bits';
+import { ChatIconButton } from '@/components/chat-button';
 import { Button } from '@/components/button';
 import { InfoRow } from '@/components/info-row';
 import { ShowMore } from '@/components/fold';
@@ -14,7 +13,7 @@ import { ProgressRing } from '@/components/progress-ring';
 import { TabScreen } from '@/components/screen';
 import { TabHint } from '@/components/tab-hint';
 import { WaterTile } from '@/components/water-tile';
-import { Section, Surface } from '@/components/section';
+import { HeroCard, Section, Surface } from '@/components/section';
 import { PAGE } from '@/lib/list-view';
 import { dayKey } from '@/lib/progress';
 import { useGame } from '@/store/game';
@@ -51,38 +50,35 @@ export default function FuelScreen() {
   const logMeal = () => router.push('/log-meal');
 
   return (
-    <TabScreen eyebrow={DIET_LABEL[plan.diet.style] ?? plan.diet.style} title="Fuel" glow={GREEN} accessory={<RoundAction icon="add" label="Log meal" onPress={logMeal} colors={[GREEN, c.secondary]} />}>
+    <TabScreen eyebrow={DIET_LABEL[plan.diet.style] ?? plan.diet.style} title="Fuel" accessory={<ChatIconButton />}>
       <TabHint tab="fuel" />
-      <ChatButton />
 
-      <Surface tint={alpha(GREEN, 0.13)}>
+      <HeroCard bg={c.fuelContainer}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xl }}>
-          <ProgressRing progress={target ? protein / target : 0} size={120} stroke={11} colors={[GREEN, c.secondary]}>
-            <AppText variant="displaySmall">{protein}</AppText>
-            <AppText variant="labelSmall" color="onSurfaceVariant" style={{ fontSize: 9.5 }}>
-              g protein
+          <ProgressRing progress={target ? protein / target : 0} size={124} stroke={13} colors={[c.fuel, c.fuel]} track={alpha(c.onFuelContainer, 0.18)}>
+            <AppText variant="displaySmall" style={{ color: c.onFuelContainer, fontSize: 34, lineHeight: 40 }}>
+              {protein}
+            </AppText>
+            <AppText variant="bodySmall" style={{ color: c.onFuelContainer, fontSize: 12 }}>
+              {target ? `of ${target} g` : 'g protein'}
             </AppText>
           </ProgressRing>
           <View style={{ flex: 1, gap: space.sm }}>
-            <AppText variant="labelSmall" color="onSurfaceVariant">
+            <AppText variant="labelSmall" style={{ color: c.onFuelContainer }}>
               Protein today
             </AppText>
-            <AppText variant="title">{target ? (hit ? 'Target hit' : `${target - protein} g to go`) : 'No target yet'}</AppText>
-            <AppText variant="bodySmall" color="onSurfaceVariant">
-              {target ? `Goal ${target} g a day` : 'Add your weight in your plan to get one.'}
+            <AppText variant="headline" style={{ color: c.onFuelContainer, fontSize: 24, lineHeight: 30 }}>
+              {target ? (hit ? 'Target hit' : `${target - protein} g to go`) : 'No target yet'}
             </AppText>
-            {hit ? <Pill label="Quest cleared" color={GREEN} icon="check" /> : null}
+            <AppText variant="bodySmall" style={{ color: c.onFuelContainer }}>
+              {target ? `${calories.toLocaleString()} kcal from ${today.length} meal${today.length === 1 ? '' : 's'}` : 'Add your weight in your plan to get one.'}
+            </AppText>
           </View>
         </View>
-        <View style={{ marginTop: space.lg }}>
-          <Button label="Log a meal" icon="forward" fullWidth onPress={logMeal} colors={[GREEN, c.secondary]} />
-        </View>
-      </Surface>
+        <Button label="Log a meal" icon="forward" fullWidth onPress={logMeal} tone={{ bg: c.fuel, fg: c.onFuel }} />
+      </HeroCard>
 
-      <Row>
-        <StatTile label="Calories" value={calories.toLocaleString()} unit="kcal" hint={`${today.length} meal${today.length === 1 ? '' : 's'} logged`} icon="flame" color={c.tertiary} />
-        <WaterTile />
-      </Row>
+      <WaterTile />
 
       <Section title="Today's meals">
         <Surface padded={false}>

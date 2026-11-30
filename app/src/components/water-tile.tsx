@@ -39,11 +39,11 @@ export function WaterTile() {
         unit="/ 2 L"
         hint={hit ? 'Aim hit. Long-press to undo a glass' : 'Tap per 250 ml glass'}
         icon="water"
-        color={c.secondary}>
+        color={c.fuel}>
         <View style={{ flexDirection: 'row', gap: 3 }}>
           {Array.from({ length: WATER_GLASSES }, (_, i) => (
-            <View key={i} style={{ flex: 1, height: 14, borderRadius: radius.xs, alignItems: 'center', justifyContent: 'center', backgroundColor: i < glasses ? c.secondary : alpha(c.secondary, 0.14) }}>
-              {i < glasses && i === glasses - 1 ? <Icon name="water" size={10} color={c.onSecondary} /> : null}
+            <View key={i} style={{ flex: 1, height: 14, borderRadius: radius.xs, alignItems: 'center', justifyContent: 'center', backgroundColor: i < glasses ? c.fuel : alpha(c.fuel, 0.14) }}>
+              {i < glasses && i === glasses - 1 ? <Icon name="water" size={10} color={c.onFuel} /> : null}
             </View>
           ))}
         </View>

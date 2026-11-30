@@ -4,7 +4,7 @@ import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
-import { alpha, space, useIsDark, useTheme } from '@/theme';
+import { alpha, layout, space, useIsDark, useTheme } from '@/theme';
 
 /** Soft coloured light at the top of a screen, so each tab has its own mood. */
 export function Glow({ color, height = 420 }: { color: string; height?: number }) {
@@ -25,7 +25,6 @@ export function TabScreen({
   eyebrow,
   title,
   accessory,
-  glow,
   children,
   scrollRef,
   onScrollY,
@@ -33,7 +32,8 @@ export function TabScreen({
   eyebrow?: string;
   title: string;
   accessory?: ReactNode;
-  glow: string;
+  /** Kept for callers; the clean look has no top glow. */
+  glow?: string;
   children: ReactNode;
   /** Optional, so a caller (the guided tour) can scroll and track the scroll offset. */
   scrollRef?: RefObject<ScrollView | null>;
@@ -47,18 +47,15 @@ export function TabScreen({
         ref={scrollRef}
         onScroll={onScrollY ? (e) => onScrollY(e.nativeEvent.contentOffset.y) : undefined}
         scrollEventThrottle={onScrollY ? 32 : undefined}
-        contentContainerStyle={{ paddingTop: insets.top + space.lg, paddingHorizontal: space.lg, paddingBottom: space.xxxl, gap: space.xl }} showsVerticalScrollIndicator={false}>
-        <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0 }}>
-          <Glow color={glow} />
-        </View>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', paddingHorizontal: space.xs, gap: space.md }}>
-          <View style={{ flex: 1, gap: space.xxs }}>
+        contentContainerStyle={{ paddingTop: insets.top + space.xl, paddingHorizontal: layout.gutter, paddingBottom: space.xxxl * 2, gap: layout.section }} showsVerticalScrollIndicator={false}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md }}>
+          <View style={{ flex: 1, gap: space.xs }}>
             {eyebrow ? (
               <AppText variant="labelSmall" color="onSurfaceVariant">
                 {eyebrow}
               </AppText>
             ) : null}
-            <AppText variant="headline" numberOfLines={1} style={{ fontSize: 30, lineHeight: 36 }}>
+            <AppText variant="headline" numberOfLines={1} style={{ fontSize: 28, lineHeight: 34 }}>
               {title}
             </AppText>
           </View>

@@ -5,7 +5,7 @@ import type { Stat } from '@/lib/plan/types';
  * hero glow and badges); each stat owns one hue so it reads the same on every screen.
  */
 export const TIER_COLORS: Record<string, readonly [string, string]> = {
-  ember: ['#FF6A3D', '#FFB347'],
+  ember: ['#F28C38', '#E8B04A'],
   iron: ['#8E9AAE', '#DCE2EC'],
   steel: ['#3FC7E0', '#B4F1FB'],
   storm: ['#7B6CFF', '#4ED8FF'],
@@ -14,32 +14,32 @@ export const TIER_COLORS: Record<string, readonly [string, string]> = {
 };
 
 export const STAT_COLORS: Record<Stat, string> = {
-  strength: '#FF6B5B',
-  discipline: '#8E7DFF',
-  vitality: '#3EE6A0',
-  wealth: '#FFBE4D',
-  intellect: '#4ED8FF',
-  charisma: '#FF7FD1',
+  strength: '#F07A5A',
+  discipline: '#8B7CF6',
+  vitality: '#6FBF8E',
+  wealth: '#E8B04A',
+  intellect: '#5BC0EB',
+  charisma: '#E77FB3',
 };
 
 /** Dark ink for icons and labels sitting on a bright accent fill (gradients, filled tiles, checks). */
-export const INK = '#0A0A12';
+export const INK = '#1A1208';
 
 /** White label on the brand violet → cyan gradient (filled Button without custom colours). */
-export const ON_BRAND = '#FFFFFF';
+export const ON_BRAND = '#1A1208';
 
 /** Second stops for each tab's hero gradient, paired with its stat colour. */
 export const HERO = {
-  train: ['#FF6B5B', '#FFB347'],
-  wealth: ['#FFBE4D', '#FF8A3D'],
-  streak: ['#FFBE4D', '#FF7A3D'],
+  train: ['#F28C38', '#F28C38'],
+  wealth: ['#E8B04A', '#E8B04A'],
+  streak: ['#F28C38', '#F28C38'],
 } as const satisfies Record<string, readonly [string, string]>;
 
 /** Journal mood, 1 (very low) to 5 (great). */
 export const MOOD_COLORS = ['#FF5C7A', '#FF9A5C', '#F5C84B', '#7BE07B', '#4BE3C8'] as const;
 
 /** Notification LED / accent on Android (outside the React tree, so not from the palette hook). */
-export const NOTIFICATION_ACCENT = '#7C5CFF';
+export const NOTIFICATION_ACCENT = '#F28C38';
 
 /** `#RRGGBB` + opacity (0..1) → `#RRGGBBAA`. */
 export function alpha(hex: string, a: number): string {

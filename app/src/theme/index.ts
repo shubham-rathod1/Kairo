@@ -8,16 +8,19 @@ export { HERO, INK, MOOD_COLORS, NOTIFICATION_ACCENT, ON_BRAND, STAT_COLORS, TIE
 /** 4-pt grid with distinct steps so proximity means something: row < group < section. */
 export const space = { xxs: 2, xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28, xxxl: 44 } as const;
 
+/** Screen side gutter and the gap between a screen's sections: generous, so the app breathes. */
+export const layout = { gutter: 20, section: 28, card: 24 } as const;
+
 /** Soft, generous corners: cards 24, tiles 16, controls fully round. */
-export const radius = { xs: 6, sm: 10, md: 14, lg: 20, xl: 26, full: 999 } as const;
+export const radius = { xs: 6, sm: 10, md: 14, lg: 20, xl: 24, hero: 28, full: 999 } as const;
 
 /**
  * Type ramp. Body text stays on the system face (Roboto on Android) for readability;
- * the brand face (Chakra Petch) carries numbers, levels, titles and small caps labels.
+ * the brand face (Sora) carries numbers, levels and titles.
  */
 export const fonts = {
-  display: 'ChakraPetch_700Bold',
-  displayMedium: 'ChakraPetch_600SemiBold',
+  display: 'Sora_700Bold',
+  displayMedium: 'Sora_600SemiBold',
 } as const;
 
 export const type = {
@@ -25,12 +28,13 @@ export const type = {
   displayLarge: { fontFamily: fonts.display, fontSize: 44, lineHeight: 48, letterSpacing: -0.5 },
   displaySmall: { fontFamily: fonts.display, fontSize: 30, lineHeight: 36, letterSpacing: -0.3 },
   headline: { fontFamily: fonts.display, fontSize: 26, lineHeight: 32, letterSpacing: -0.2 },
+  section: { fontFamily: fonts.display, fontSize: 20, lineHeight: 26 },
   title: { fontSize: 18, lineHeight: 24, fontWeight: '700' },
   titleSmall: { fontSize: 15, lineHeight: 20, fontWeight: '600' },
   body: { fontSize: 16, lineHeight: 24 },
   bodySmall: { fontSize: 13.5, lineHeight: 19 },
   label: { fontSize: 14, lineHeight: 20, fontWeight: '700', letterSpacing: 0.1 },
-  labelSmall: { fontFamily: fonts.displayMedium, fontSize: 11.5, lineHeight: 16, letterSpacing: 1.4, textTransform: 'uppercase' },
+  labelSmall: { fontSize: 12, lineHeight: 16, fontWeight: '700', letterSpacing: 0.9, textTransform: 'uppercase' },
   number: { fontFamily: fonts.display, fontSize: 22, lineHeight: 26 },
 } as const;
 

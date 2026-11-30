@@ -1,4 +1,3 @@
-import * as Haptics from 'expo-haptics';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, View } from 'react-native';
@@ -6,19 +5,16 @@ import { Alert, Pressable, ScrollView, View } from 'react-native';
 import { AppText } from '@/components/app-text';
 import { ChatIconButton } from '@/components/chat-button';
 import { Avatar } from '@/components/avatar';
-import { WeekStrip } from '@/components/bits';
 import { DayCleared } from '@/components/celebration';
 import { DailyReportCard } from '@/components/daily-report';
 import { Icon } from '@/components/icon';
 import { JournalCard } from '@/components/journal-card';
 import { LevelUp } from '@/components/level-up';
-import { NextMoveCard } from '@/components/next-move-card';
-import { ProgressRing } from '@/components/progress-ring';
 import { Button } from '@/components/button';
 import { FoldRow, ShowAll } from '@/components/fold';
 import { QuestEditRow, QuestRow } from '@/components/quest-row';
 import { ReminderPrompt } from '@/components/reminder-prompt';
-import { EmptyState, Section, Surface } from '@/components/section';
+import { EmptyState, Section } from '@/components/section';
 import { TabScreen } from '@/components/screen';
 import { StatusCard } from '@/components/status-card';
 import { GuidedTour, TourSpot } from '@/components/tour';
@@ -33,7 +29,7 @@ import { isOneOffQuest, periodKey, streak, useGame, useToday, type ActiveQuest }
 import { useGuide } from '@/store/guide';
 import { useJournal } from '@/store/journal';
 import { useQuestAlarms } from '@/store/quest-alarms';
-import { HERO, STAT_COLORS, TIER_COLORS, alpha, space, useTheme } from '@/theme';
+import { STAT_COLORS, TIER_COLORS, alpha, space, useTheme } from '@/theme';
 
 function greeting() {
   const h = new Date().getHours();
@@ -57,7 +53,6 @@ export default function QuestsScreen() {
   const weekly = quests.filter((q) => q.cadence === 'weekly');
   const cleared = daily.filter((q) => isDone(q.id, periodKey(q))).length;
   const xpToday = daily.filter((q) => isDone(q.id, periodKey(q))).reduce((n, q) => n + q.xp, 0);
-  const xpLeft = daily.reduce((n, q) => n + q.xp, 0) - xpToday;
   const allClear = daily.length > 0 && cleared === daily.length;
   // Peak moment: celebrate when the last daily quest is ticked on this visit (not when the tab opens already cleared).
   const wasClear = useRef(allClear);
@@ -230,65 +225,37 @@ export default function QuestsScreen() {
         <UpdateBanner />
 
         <TourSpot id="level">
-          <StatusCard name={name} totalXp={totalXp} streak={streak(activeDays)} />
-        </TourSpot>
-
-        <TourSpot id="today">
-          <Surface tint={allClear ? alpha(c.success, 0.12) : undefined}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
-              <ProgressRing progress={daily.length ? cleared / daily.length : 0} size={64} stroke={7} colors={[c.success, c.secondary]}>
-                {allClear ? (
-                  <Icon name="check" size={28} color={c.success} />
-                ) : (
-                  <AppText variant="number" style={{ fontSize: 17 }}>
-                    {cleared}/{daily.length}
-                  </AppText>
-                )}
-              </ProgressRing>
-              <View style={{ flex: 1, gap: space.xxs }}>
-                <AppText variant="title">{allClear ? 'Day cleared' : 'Today'}</AppText>
-                <AppText variant="bodySmall" color="onSurfaceVariant">
-                  {allClear ? `+${xpToday} XP earned. Come back tomorrow to keep the streak.` : `+${xpToday} XP earned · ${xpLeft} XP left today`}
-                </AppText>
-              </View>
-            </View>
-            <View style={{ height: 1, backgroundColor: c.hairline, marginVertical: space.lg }} />
-            <WeekStrip activeDays={activeDays} colors={HERO.streak} />
-          </Surface>
+          <StatusCard totalXp={totalXp} streak={streak(activeDays)} activeDays={activeDays} />
         </TourSpot>
 
         <ReminderPrompt />
 
-        {/* Only when it adds something: a plain "Mark done" would just repeat the first quest row below. */}
-        {/* After 8 PM the day's report takes this slot, unless the next move is the journal or a workout. */}
-        {eveningReport ? (
-          <DailyReportCard />
-        ) : move.action && 'questId' in move.action ? null : (
-          <TourSpot id="next">
-            <NextMoveCard
-              move={move}
-              onMarkDone={(id) => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-                const q = daily.find((x) => x.id === id);
-                if (q) tick(q);
-                else toggle(id);
-              }}
-            />
-          </TourSpot>
-        )}
+        {/* After 8 PM the day's report has its own calm slot. */}
+        {eveningReport ? <DailyReportCard /> : null}
 
+        <TourSpot id="today">
         <Section
-          title="Daily quests"
+          title={allClear ? 'Day cleared' : 'Today'}
           action={
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-              {editing === 'daily' ? null : (
-                <AppText variant="labelSmall" color={allClear ? 'success' : 'onSurfaceVariant'}>
-                  {cleared} of {daily.length}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
+              {editing === 'daily' || !daily.length ? null : (
+                <AppText variant="bodySmall" color={allClear ? 'success' : 'onSurfaceVariant'}>
+                  {cleared} of {daily.length} ·{' '}
+                  <AppText variant="bodySmall" style={{ color: c.tertiary, fontWeight: '700' }}>
+                    +{xpToday} XP
+                  </AppText>
                 </AppText>
               )}
               {editToggle('daily', daily.length)}
             </View>
           }>
+          {daily.length && editing !== 'daily' ? (
+            <View style={{ flexDirection: 'row', gap: 4 }} accessibilityLabel={`${cleared} of ${daily.length} daily quests done`}>
+              {daily.map((q, i) => (
+                <View key={q.id} style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: i < cleared ? (allClear ? c.success : c.primary) : c.surfaceContainerHighest }} />
+              ))}
+            </View>
+          ) : null}
           {daily.length || editing === 'daily' ? (
             questList(daily, 'daily')
           ) : (
@@ -301,6 +268,7 @@ export default function QuestsScreen() {
             />
           )}
         </Section>
+        </TourSpot>
 
         <TourSpot id="journal">
           <JournalCard />

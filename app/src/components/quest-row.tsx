@@ -1,5 +1,4 @@
 import * as Haptics from 'expo-haptics';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef } from 'react';
 import { Pressable, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
@@ -9,7 +8,7 @@ import { IconTile } from '@/components/bits';
 import { Icon } from '@/components/icon';
 import { STAT_META } from '@/lib/progress';
 import type { ActiveQuest } from '@/store/game';
-import { INK, STAT_COLORS, alpha, motion, radius, space, useTheme } from '@/theme';
+import { STAT_COLORS, alpha, motion, radius, space, useTheme } from '@/theme';
 
 /**
  * Quest card: stat-coloured tile, title, stat + cadence, XP reward and a big round check.
@@ -63,8 +62,7 @@ export function QuestRow({
   };
 
   return (
-    <View style={{ borderRadius: radius.lg, borderCurve: 'continuous', overflow: 'hidden', borderWidth: 1, borderColor: done ? alpha(color, 0.25) : c.hairline, backgroundColor: c.surfaceContainer }}>
-      {done ? <LinearGradient pointerEvents="none" colors={[alpha(color, 0.14), 'transparent']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} /> : null}
+    <View style={{ borderRadius: radius.lg, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: c.surfaceContainer }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         <Pressable
           accessibilityRole={onOpen ? 'button' : 'checkbox'}
@@ -79,13 +77,13 @@ export function QuestRow({
             flex: 1,
             flexDirection: 'row',
             alignItems: 'center',
-            gap: space.md,
-            padding: space.md,
+            gap: space.lg,
+            padding: space.lg,
             paddingRight: space.sm,
-            minHeight: 68,
+            minHeight: 76,
             backgroundColor: pressed && process.env.EXPO_OS !== 'android' ? c.surfaceContainerHigh : 'transparent',
           })}>
-          <IconTile icon={meta.icon} color={color} size={40} />
+          <IconTile icon={meta.icon} color={color} size={44} />
           <View style={{ flex: 1, gap: space.xxs + 1 }}>
             <AppText variant="titleSmall" color={done ? 'onSurfaceVariant' : 'onSurface'} numberOfLines={2} style={{ textDecorationLine: done ? 'line-through' : 'none' }}>
               {quest.title}
@@ -121,16 +119,16 @@ export function QuestRow({
           <Animated.View style={checkStyle}>
             <View
               style={{
-                width: 32,
-                height: 32,
-                borderRadius: 16,
+                width: 36,
+                height: 36,
+                borderRadius: 18,
                 alignItems: 'center',
                 justifyContent: 'center',
-                backgroundColor: done ? color : 'transparent',
+                backgroundColor: done ? c.success : 'transparent',
                 borderWidth: done ? 0 : 2,
-                borderColor: alpha(color, 0.55),
+                borderColor: c.outlineVariant,
               }}>
-              {done ? <Icon name="check" size={20} color={INK} /> : null}
+              {done ? <Icon name="check" size={22} color={c.background} /> : null}
             </View>
           </Animated.View>
           <Animated.View pointerEvents="none" style={[{ position: 'absolute', right: space.sm, top: 26, alignItems: 'center' }, floatStyle]}>
@@ -149,7 +147,7 @@ export function QuestEditRow({ quest, onRename, onRemove }: { quest: ActiveQuest
   const c = useTheme();
   const color = STAT_COLORS[quest.stat];
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingLeft: space.md, minHeight: 60, borderRadius: radius.lg, borderCurve: 'continuous', borderWidth: 1, borderColor: c.hairline, backgroundColor: c.surfaceContainer }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingLeft: space.md, minHeight: 64, borderRadius: radius.lg, borderCurve: 'continuous', backgroundColor: c.surfaceContainer }}>
       <IconTile icon={STAT_META[quest.stat].icon} color={color} size={36} />
       <AppText variant="titleSmall" numberOfLines={2} style={{ flex: 1 }}>
         {quest.title}

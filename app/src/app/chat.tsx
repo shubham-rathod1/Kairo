@@ -15,7 +15,7 @@ import { applyActions, MSG_MAX_CHARS, sendChat, type ChatQuota, type ChatReply }
 import { historyOf, useChat, type ChatMessage } from '@/store/chat';
 import { useGame } from '@/store/game';
 import { useMonthMoney } from '@/store/month-money';
-import { INK, alpha, radius, space, useTheme } from '@/theme';
+import { alpha, layout, space, useTheme } from '@/theme';
 
 const STARTERS = ['What should I eat today for more protein?', 'Add a quest to stretch for 10 minutes', 'I spent 250 on lunch', 'How am I doing with money this month?'];
 
@@ -104,7 +104,7 @@ export default function ChatScreen() {
         ref={scroll}
         keyboardShouldPersistTaps="handled"
         onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })}
-        contentContainerStyle={{ padding: space.lg, gap: space.md, paddingBottom: space.xl }}>
+        contentContainerStyle={{ padding: layout.gutter, gap: space.lg, paddingBottom: space.xl }}>
         {messages.length === 0 ? (
           <View style={{ gap: space.lg, paddingTop: space.md }}>
             <AppText variant="headline">{firstName ? `Hi ${firstName}` : 'Hi'}</AppText>
@@ -127,7 +127,7 @@ export default function ChatScreen() {
           </AppText>
         ) : null}
         {tier === 'free' ? (
-          <Surface tint={alpha(c.primary, 0.1)}>
+          <Surface tint={c.primaryContainer}>
             <View style={{ gap: space.md }}>
               <AppText>Chat with Kairo is part of Kairo Pro.</AppText>
               <Button label="See Kairo Pro" icon="spark" size="sm" onPress={() => router.push('/pro')} />
@@ -136,9 +136,9 @@ export default function ChatScreen() {
         ) : null}
       </ScrollView>
 
-      <View style={{ paddingHorizontal: space.lg, paddingTop: space.sm, paddingBottom: Math.max(insets.bottom, space.md), gap: space.xs, borderTopWidth: 1, borderTopColor: c.hairline, backgroundColor: c.background }}>
+      <View style={{ paddingHorizontal: layout.gutter, paddingTop: space.sm, paddingBottom: Math.max(insets.bottom, space.md), gap: space.sm, backgroundColor: c.background }}>
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space.sm }}>
-          <View style={{ flex: 1, backgroundColor: c.surfaceContainer, borderRadius: radius.md, borderWidth: 1, borderColor: c.hairline, paddingHorizontal: space.md, paddingVertical: space.sm }}>
+          <View style={{ flex: 1, minHeight: 56, justifyContent: 'center', backgroundColor: c.surfaceContainer, borderRadius: 28, paddingHorizontal: space.xl, paddingVertical: space.md }}>
             <TextInput
               value={text}
               onChangeText={setText}
@@ -157,8 +157,8 @@ export default function ChatScreen() {
             accessibilityState={{ disabled: !canSend }}
             disabled={!canSend}
             onPress={() => void send()}
-            style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: c.primary, opacity: canSend ? 1 : 0.4 }}>
-            <Icon name="send" size={22} color={INK} />
+            style={{ width: 56, height: 56, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: c.primary, opacity: canSend ? 1 : 0.4 }}>
+            <Icon name="send" size={24} color={c.onPrimary} />
           </Pressable>
         </View>
         <AppText variant="bodySmall" color="onSurfaceVariant">
@@ -173,8 +173,8 @@ function Bubble({ msg, canUndo, onUndo }: { msg: ChatMessage; canUndo: boolean; 
   const c = useTheme();
   if (msg.role === 'user') {
     return (
-      <View style={{ alignSelf: 'flex-end', maxWidth: '85%', backgroundColor: alpha(c.primary, 0.16), borderRadius: radius.md, padding: space.md }}>
-        <AppText>{msg.text}</AppText>
+      <View style={{ alignSelf: 'flex-end', maxWidth: '82%', backgroundColor: c.primaryContainer, borderRadius: 22, borderBottomRightRadius: 6, paddingVertical: space.md, paddingHorizontal: space.lg }}>
+        <AppText style={{ color: c.onPrimaryContainer }}>{msg.text}</AppText>
       </View>
     );
   }
@@ -198,8 +198,8 @@ function Bubble({ msg, canUndo, onUndo }: { msg: ChatMessage; canUndo: boolean; 
     );
   }
   return (
-    <View style={{ alignSelf: 'flex-start', maxWidth: '92%', gap: space.sm }}>
-      <View style={{ backgroundColor: c.surfaceContainer, borderRadius: radius.md, padding: space.md, gap: space.sm }}>
+    <View style={{ alignSelf: 'flex-start', maxWidth: '88%', gap: space.sm }}>
+      <View style={{ backgroundColor: c.surfaceContainer, borderRadius: 22, borderBottomLeftRadius: 6, paddingVertical: space.md, paddingHorizontal: space.lg, gap: space.sm }}>
         <AppText color={msg.status === 'answer' ? undefined : 'onSurfaceVariant'}>{msg.text}</AppText>
         {msg.done?.map((d) => (
           <View key={d} style={{ flexDirection: 'row', gap: space.sm, alignItems: 'flex-start', opacity: msg.undone ? 0.5 : 1 }}>
