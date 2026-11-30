@@ -1,12 +1,13 @@
 import * as Haptics from 'expo-haptics';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { ChatIconButton } from '@/components/chat-button';
 import { Avatar } from '@/components/avatar';
 import { WeekStrip } from '@/components/bits';
+import { DayCleared } from '@/components/celebration';
 import { DailyReportCard } from '@/components/daily-report';
 import { Icon } from '@/components/icon';
 import { JournalCard } from '@/components/journal-card';
@@ -58,6 +59,14 @@ export default function QuestsScreen() {
   const xpToday = daily.filter((q) => isDone(q.id, periodKey(q))).reduce((n, q) => n + q.xp, 0);
   const xpLeft = daily.reduce((n, q) => n + q.xp, 0) - xpToday;
   const allClear = daily.length > 0 && cleared === daily.length;
+  // Peak moment: celebrate when the last daily quest is ticked on this visit (not when the tab opens already cleared).
+  const wasClear = useRef(allClear);
+  const [celebrate, setCelebrate] = useState(false);
+  useEffect(() => {
+    if (allClear && !wasClear.current) setCelebrate(true);
+    wasClear.current = allClear;
+  }, [allClear]);
+  const closeCelebrate = useCallback(() => setCelebrate(false), []);
   const tier = tierForLevel(levelFromXp(totalXp).level);
   const colors = TIER_COLORS[tier.id] ?? [c.accentStart, c.accentEnd];
   const name = profile?.name ?? '';
@@ -239,7 +248,7 @@ export default function QuestsScreen() {
               <View style={{ flex: 1, gap: space.xxs }}>
                 <AppText variant="title">{allClear ? 'Day cleared' : 'Today'}</AppText>
                 <AppText variant="bodySmall" color="onSurfaceVariant">
-                  {allClear ? `+${xpToday} XP earned. Come back tomorrow to keep the streak.` : `+${xpToday} XP earned · ${xpLeft} XP still on the table`}
+                  {allClear ? `+${xpToday} XP earned. Come back tomorrow to keep the streak.` : `+${xpToday} XP earned · ${xpLeft} XP left today`}
                 </AppText>
               </View>
             </View>
@@ -300,6 +309,7 @@ export default function QuestsScreen() {
         </Section>
       </TabScreen>
       <LevelUp level={pendingLevelUp} onClose={clearLevelUp} />
+      <DayCleared visible={celebrate && pendingLevelUp === null} xp={xpToday} onClose={closeCelebrate} />
       <GuidedTour visible={!tourSeen && tourReady && pendingLevelUp === null} onDone={finishTour} scroll={tourScroll} />
     </>
   );

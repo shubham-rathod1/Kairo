@@ -7,6 +7,7 @@ import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 import { AppText } from '@/components/app-text';
 import { Pill } from '@/components/bits';
 import { Button } from '@/components/button';
+import { Burst } from '@/components/celebration';
 import { ProgressRing } from '@/components/progress-ring';
 import { tierForLevel } from '@/lib/progress';
 import { TIER_COLORS, alpha, radius, space, useTheme } from '@/theme';
@@ -31,6 +32,7 @@ export function LevelUp({ level, onClose }: { level: number | null; onClose: () 
           <LinearGradient pointerEvents="none" colors={[alpha(colors[0], 0.3), 'transparent']} style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 260 }} />
           <Pill label={newTier ? 'New tier reached' : 'Level up'} color={colors[0]} icon={newTier ? 'trophy' : 'spark'} />
           <Animated.View entering={FadeIn.delay(150)}>
+            <Burst colors={[colors[0], colors[1], c.tertiary]} distance={130} count={22} delay={250} />
             <ProgressRing progress={1} size={168} stroke={12} colors={colors}>
               <AppText variant="labelSmall" color="onSurfaceVariant">
                 Level
