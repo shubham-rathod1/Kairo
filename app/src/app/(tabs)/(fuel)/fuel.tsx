@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
+import { AskKairoButton } from '@/components/ask-kairo-button';
 import { Pill, Row, RoundAction, StatTile } from '@/components/bits';
 import { Button } from '@/components/button';
 import { InfoRow } from '@/components/info-row';
@@ -52,6 +53,7 @@ export default function FuelScreen() {
   return (
     <TabScreen eyebrow={DIET_LABEL[plan.diet.style] ?? plan.diet.style} title="Fuel" glow={GREEN} accessory={<RoundAction icon="add" label="Log meal" onPress={logMeal} colors={[GREEN, c.secondary]} />}>
       <TabHint tab="fuel" />
+      <AskKairoButton topic="fuel" />
 
       <Surface tint={alpha(GREEN, 0.13)}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xl }}>

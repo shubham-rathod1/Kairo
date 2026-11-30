@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
+import { AskKairoButton } from '@/components/ask-kairo-button';
 import { IconTile, Row, RoundAction, StatTile } from '@/components/bits';
 import { Button } from '@/components/button';
 import { Icon } from '@/components/icon';
@@ -42,6 +43,7 @@ export default function WealthScreen() {
   return (
     <TabScreen eyebrow={`${monthName} · ${daysLeft} days left`} title="Wealth" glow={GOLD} accessory={<RoundAction icon="add" label="Add transaction" onPress={addTxn} colors={HERO.wealth} />}>
       <TabHint tab="wealth" />
+      <AskKairoButton topic="wealth" />
 
       <Surface tint={alpha(over ? c.error : GOLD, 0.13)}>
         <View style={{ gap: space.md }}>

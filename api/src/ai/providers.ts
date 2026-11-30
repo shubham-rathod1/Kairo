@@ -30,7 +30,7 @@ export type OpenAiProvider = Base & { kind: 'openai'; baseURL: string; apiKey: s
 export type Provider = AnthropicProvider | OpenAiProvider;
 
 /** Jobs whose input is the user's private writing, money or daily life. */
-export const PRIVATE_JOBS: ReadonlySet<AiJob> = new Set(['journal', 'money', 'report']);
+export const PRIVATE_JOBS: ReadonlySet<AiJob> = new Set(['journal', 'money', 'report', 'coach']);
 
 export function bedrockConfigured(): boolean {
   return Boolean(config.BEDROCK_API_KEY || (config.AWS_ACCESS_KEY_ID && config.AWS_SECRET_ACCESS_KEY) || config.AWS_PROFILE);
