@@ -4,7 +4,7 @@ import { useCallback, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
-import { ChatButton } from '@/components/chat-button';
+import { ChatIconButton } from '@/components/chat-button';
 import { Avatar } from '@/components/avatar';
 import { WeekStrip } from '@/components/bits';
 import { DailyReportCard } from '@/components/daily-report';
@@ -197,30 +197,32 @@ export default function QuestsScreen() {
     },
   }));
   const eveningReport = new Date().getHours() >= 20 && !(move.action && 'route' in move.action && (move.action.route === '/journal/new' || move.action.route === '/log-workout'));
-  const date = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' });
+  const date = new Date().toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+  const firstName = name.split(' ')[0];
 
   return (
     <>
       <TabScreen
-        eyebrow={date}
-        title={`${greeting()}${name ? `, ${name.split(' ')[0]}` : ''}`}
+        eyebrow={firstName ? `${greeting()} · ${date}` : date}
+        title={firstName || greeting()}
         glow={colors[0]}
         scrollRef={scrollRef}
         onScrollY={(y) => {
           offset.current = y;
         }}
         accessory={
-          <Pressable accessibilityRole="button" accessibilityLabel="Open status" onPress={() => router.navigate('/status')} hitSlop={8}>
-            <Avatar name={name} colors={colors} />
-          </Pressable>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+            <ChatIconButton />
+            <Pressable accessibilityRole="button" accessibilityLabel="Open status" onPress={() => router.navigate('/status')} hitSlop={8}>
+              <Avatar name={name} colors={colors} />
+            </Pressable>
+          </View>
         }>
         <UpdateBanner />
 
         <TourSpot id="level">
           <StatusCard name={name} totalXp={totalXp} streak={streak(activeDays)} />
         </TourSpot>
-
-        <ChatButton />
 
         <TourSpot id="today">
           <Surface tint={allClear ? alpha(c.success, 0.12) : undefined}>
