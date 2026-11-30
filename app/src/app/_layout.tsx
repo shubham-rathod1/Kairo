@@ -4,7 +4,6 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { useColorScheme } from 'react-native';
 
 import { stackOptions } from '@/components/stack-options';
 import { Toast } from '@/components/toast';
@@ -15,7 +14,7 @@ import { startSync, syncNow } from '@/lib/sync';
 import { useAuth } from '@/store/auth';
 import { useGame } from '@/store/game';
 import { useJournal } from '@/store/journal';
-import { useTheme } from '@/theme';
+import { useIsDark, useTheme } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
 startSync();
@@ -25,7 +24,7 @@ startUpdateChecks();
 const queryClient = new QueryClient();
 
 export default function RootLayout() {
-  const light = useColorScheme() === 'light';
+  const light = !useIsDark();
   const c = useTheme();
   const [fontsLoaded, fontError] = useFonts({ Sora_600SemiBold: require('../../assets/fonts/Sora_600SemiBold.ttf'), Sora_700Bold: require('../../assets/fonts/Sora_700Bold.ttf') });
   const status = useAuth((s) => s.status);

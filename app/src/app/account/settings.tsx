@@ -1,12 +1,14 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView } from 'react-native';
+import { ScrollView, View } from 'react-native';
 
 import { ActionRow } from '@/components/action-row';
 import { Section, Surface } from '@/components/section';
+import { Segmented } from '@/components/segmented';
 import { updateLabel, useAppUpdate } from '@/lib/app-update';
 import { confirm } from '@/lib/confirm';
 import { flushBeforeSignOut } from '@/lib/sync';
+import { useAppearance, type AppearancePref } from '@/store/appearance';
 import { useAuth } from '@/store/auth';
 import { useGame } from '@/store/game';
 import { useGuide } from '@/store/guide';
@@ -27,6 +29,8 @@ export default function Settings() {
   const remindersOn = useReminders((s) => s.enabled);
   const unsynced = pending + (progressDirty || itemsDirty ? 1 : 0);
   const replayGuide = useGuide((s) => s.replay);
+  const appearance = useAppearance((s) => s.pref);
+  const setAppearance = useAppearance((s) => s.setPref);
   const updateStatus = useAppUpdate((s) => s.status);
   const checkUpdate = useAppUpdate((s) => s.check);
   const restart = useAppUpdate((s) => s.restart);
@@ -53,6 +57,20 @@ export default function Settings() {
           <ActionRow icon="star" title="My items" body="Meals, exercises and money entries saved for one-tap logging" onPress={() => router.push('/my-items')} divider />
           <ActionRow icon="lock" title="Change password" onPress={() => router.push('/account/password')} divider />
         </Surface>
+      </Section>
+
+      <Section title="Appearance">
+        <View>
+          <Segmented<AppearancePref>
+            value={appearance}
+            onChange={setAppearance}
+            options={[
+              { value: 'light', label: 'Light' },
+              { value: 'dark', label: 'Dark' },
+              { value: 'system', label: 'System' },
+            ]}
+          />
+        </View>
       </Section>
 
       <Section title="App">

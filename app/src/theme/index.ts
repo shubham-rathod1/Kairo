@@ -1,5 +1,7 @@
 import { useColorScheme } from 'react-native';
 
+import { useAppearance } from '@/store/appearance';
+
 import { palettes, type Palette } from './colors';
 
 export type { Palette };
@@ -43,10 +45,13 @@ export type TypeVariant = keyof typeof type;
 /** Motion tokens (ms). Short for feedback, longer only for rare celebration moments. */
 export const motion = { fast: 120, base: 220, slow: 600 } as const;
 
-export function useTheme(): Palette {
-  return useColorScheme() === 'light' ? palettes.light : palettes.dark;
+/** Dark unless the user picked Light, or picked System and the phone is in light mode. */
+export function useIsDark(): boolean {
+  const system = useColorScheme();
+  const pref = useAppearance((s) => s.pref);
+  return pref === 'system' ? system !== 'light' : pref === 'dark';
 }
 
-export function useIsDark(): boolean {
-  return useColorScheme() !== 'light';
+export function useTheme(): Palette {
+  return useIsDark() ? palettes.dark : palettes.light;
 }
