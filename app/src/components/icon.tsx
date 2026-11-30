@@ -120,5 +120,6 @@ export const ICON_WEIGHT = 'duotone' as const;
 
 export function Icon({ name, size = 24, color }: { name: IconName; size?: number; color: string }) {
   const Glyph = ICONS[name];
-  return <Glyph size={size} color={color} weight={ICON_WEIGHT} />;
+  // A tick stays a clean stroke: duotone would draw a faint box behind it.
+  return <Glyph size={size} color={color} weight={name === 'check' ? 'bold' : ICON_WEIGHT} />;
 }

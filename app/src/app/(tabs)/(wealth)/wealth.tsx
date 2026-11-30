@@ -73,7 +73,7 @@ export default function WealthScreen() {
             </AppText>
           )}
         </View>
-        <Button label="Add transaction" icon="forward" fullWidth onPress={addTxn} tone={{ bg: c.wealth, fg: c.onWealth }} />
+        <Button label="Add transaction" fullWidth onPress={addTxn} tone={{ bg: c.wealth, fg: c.onWealth }} />
       </HeroCard>
 
       <Row>

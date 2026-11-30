@@ -68,7 +68,7 @@ export default function Welcome() {
           </Animated.View>
         </ScrollView>
         <View style={{ gap: space.sm }}>
-          <Button label="Start your climb" icon="forward" fullWidth onPress={() => router.push('/sign-up')} />
+          <Button label="Start your climb" fullWidth onPress={() => router.push('/sign-up')} />
           <Button label="I already have an account" variant="text" fullWidth onPress={() => router.push('/sign-in')} />
         </View>
       </View>

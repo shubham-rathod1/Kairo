@@ -69,7 +69,6 @@ export function Button({ label, onPress, variant = 'filled', icon, disabled, loa
             <AppText variant="label" style={{ color: fg, fontSize: fullWidth ? 16 : size === 'sm' ? 13 : 14 }}>
               {label}
             </AppText>
-            {icon && fullWidth ? <Icon name={icon} size={20} color={fg} /> : null}
           </>
         )}
       </Pressable>

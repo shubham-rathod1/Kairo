@@ -75,7 +75,7 @@ export default function FuelScreen() {
             </AppText>
           </View>
         </View>
-        <Button label="Log a meal" icon="forward" fullWidth onPress={logMeal} tone={{ bg: c.fuel, fg: c.onFuel }} />
+        <Button label="Log a meal" fullWidth onPress={logMeal} tone={{ bg: c.fuel, fg: c.onFuel }} />
       </HeroCard>
 
       <WaterTile />

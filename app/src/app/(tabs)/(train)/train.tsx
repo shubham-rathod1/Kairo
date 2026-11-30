@@ -57,7 +57,7 @@ export default function TrainScreen() {
             {thisWeek} of {target} sessions this week · +Strength XP
           </AppText>
         </View>
-        <Button label="Start workout" icon="forward" fullWidth onPress={logWorkout} />
+        <Button label="Start workout" fullWidth onPress={logWorkout} />
       </HeroCard>
 
       <Section title="Your split" action={<AppText variant="bodySmall" color="onSurfaceVariant">Day {nextIndex + 1} is next</AppText>}>

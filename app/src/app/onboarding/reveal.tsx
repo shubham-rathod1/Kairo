@@ -73,7 +73,7 @@ export default function Reveal() {
         </Animated.View>
       </ScrollView>
       <View style={{ paddingHorizontal: space.xl, paddingBottom: Math.max(insets.bottom, space.lg), paddingTop: space.md }}>
-        <Button label="Enter Kairo" icon="forward" fullWidth onPress={finishIntro} />
+        <Button label="Enter Kairo" fullWidth onPress={finishIntro} />
       </View>
     </View>
   );
