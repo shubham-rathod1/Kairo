@@ -4,6 +4,7 @@ import { useCallback, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
+import { ChatButton } from '@/components/chat-button';
 import { Avatar } from '@/components/avatar';
 import { WeekStrip } from '@/components/bits';
 import { DailyReportCard } from '@/components/daily-report';
@@ -218,6 +219,8 @@ export default function QuestsScreen() {
         <TourSpot id="level">
           <StatusCard name={name} totalXp={totalXp} streak={streak(activeDays)} />
         </TourSpot>
+
+        <ChatButton />
 
         <TourSpot id="today">
           <Surface tint={allClear ? alpha(c.success, 0.12) : undefined}>

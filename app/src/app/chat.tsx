@@ -1,0 +1,221 @@
+import { router, Stack } from 'expo-router';
+import { useRef, useState } from 'react';
+import { KeyboardAvoidingView, Linking, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { AppText } from '@/components/app-text';
+import { IconTile } from '@/components/bits';
+import { Button } from '@/components/button';
+import { Chip, ChipGroup } from '@/components/chip';
+import { Icon } from '@/components/icon';
+import { Surface } from '@/components/section';
+import { ApiError } from '@/lib/api';
+import { useBilling } from '@/lib/billing';
+import { applyActions, MSG_MAX_CHARS, sendChat, type ChatQuota, type ChatReply } from '@/lib/chat';
+import { historyOf, useChat, type ChatMessage } from '@/store/chat';
+import { useGame } from '@/store/game';
+import { useMonthMoney } from '@/store/month-money';
+import { INK, alpha, radius, space, useTheme } from '@/theme';
+
+const STARTERS = ['What should I eat today for more protein?', 'Add a quest to stretch for 10 minutes', 'I spent 250 on lunch', 'How am I doing with money this month?'];
+
+/** Plain words for why Kairo could not answer. Never model text. */
+function unavailableText(reason: string): string {
+  if (reason === 'subscription') return 'Chat with Kairo is part of Kairo Pro.';
+  if (reason === 'quota') return "That's today's messages. You get more tomorrow.";
+  if (reason === 'budget' || reason === 'no-key' || reason === 'off') return 'Kairo is resting right now. Try again later.';
+  return "I couldn't answer that one. Try asking it a different way.";
+}
+
+/** Undo for the latest reply's changes, while this screen is open. */
+const undos = new Map<string, () => void>();
+
+/**
+ * Chat with Kairo about your own training, food, money and habits. Kairo knows your onboarding answers
+ * and plan (the server adds them every turn), can make the changes you ask for, and shows each one with Undo.
+ */
+export default function ChatScreen() {
+  const c = useTheme();
+  const insets = useSafeAreaInsets();
+  const messages = useChat((s) => s.messages);
+  const add = useChat((s) => s.add);
+  const patch = useChat((s) => s.patch);
+  const clear = useChat((s) => s.clear);
+  const profile = useGame((s) => s.profile);
+  const m = useMonthMoney();
+  const tier = useBilling((s) => s.access?.tier);
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [quota, setQuota] = useState<ChatQuota | null>(null);
+  const scroll = useRef<ScrollView>(null);
+  const firstName = profile?.name?.trim().split(/\s+/)[0];
+
+  const t = text.trim();
+  const locked = tier === 'free' || quota?.remaining === 0;
+  const canSend = t.length >= 1 && t.length <= MSG_MAX_CHARS && !busy && !locked;
+
+  const send = async (raw = t) => {
+    const msg = raw.trim();
+    if (!msg || busy) return;
+    setBusy(true);
+    setText('');
+    add({ role: 'user', text: msg });
+    try {
+      const spending = m && profile ? { month: m.month, currency: profile.currency, income: Math.round(profile.monthlyIncome * m.share) + m.extraIncome, saveTarget: m.saveThisMonth, txns: m.inMonth } : undefined;
+      const r = await sendChat(historyOf(useChat.getState().messages), spending);
+      setQuota(r.quota);
+      const reply: ChatReply = r.reply;
+      if (reply.status === 'answer') {
+        const applied = applyActions(reply.actions);
+        const id = add({ role: 'assistant', text: reply.text, status: 'answer', done: applied.labels });
+        if (applied.undo) undos.set(id, applied.undo);
+      } else {
+        add({ role: 'assistant', text: reply.status === 'refused' ? reply.text : reply.status === 'support' ? '' : unavailableText(reply.reason), status: reply.status });
+      }
+    } catch (e) {
+      add({
+        role: 'assistant',
+        status: 'unavailable',
+        text: e instanceof ApiError && e.status === 429 ? 'Slow down a little. Try again in a minute.' : e instanceof ApiError && e.status !== 0 ? e.message : "Couldn't reach Kairo. Check your connection and try again.",
+      });
+    } finally {
+      setBusy(false);
+      requestAnimationFrame(() => scroll.current?.scrollToEnd({ animated: true }));
+    }
+  };
+
+  const lastAssistant = [...messages].reverse().find((x) => x.role === 'assistant')?.id;
+
+  return (
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.background }} behavior={process.env.EXPO_OS === 'ios' ? 'padding' : 'height'} keyboardVerticalOffset={process.env.EXPO_OS === 'ios' ? 90 : 0}>
+      <Stack.Screen
+        options={{
+          headerRight: () =>
+            messages.length ? (
+              <Pressable accessibilityRole="button" accessibilityLabel="Start a new chat" onPress={() => (undos.clear(), clear())} hitSlop={8}>
+                <AppText variant="label" color="primary">
+                  New chat
+                </AppText>
+              </Pressable>
+            ) : null,
+        }}
+      />
+      <ScrollView
+        ref={scroll}
+        keyboardShouldPersistTaps="handled"
+        onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })}
+        contentContainerStyle={{ padding: space.lg, gap: space.md, paddingBottom: space.xl }}>
+        {messages.length === 0 ? (
+          <View style={{ gap: space.lg, paddingTop: space.md }}>
+            <AppText variant="headline">{firstName ? `Hi ${firstName}` : 'Hi'}</AppText>
+            <AppText color="onSurfaceVariant">
+              Ask me about your training, food, money or habits. I know your plan and goals, and I can add or tick quests, log meals and expenses, and save foods or exercises for you. I don’t chat about anything else.
+            </AppText>
+            <ChipGroup>
+              {STARTERS.map((s) => (
+                <Chip key={s} label={s} selected={false} onPress={() => (locked ? undefined : void send(s))} />
+              ))}
+            </ChipGroup>
+          </View>
+        ) : null}
+        {messages.map((msg) => (
+          <Bubble key={msg.id} msg={msg} canUndo={msg.id === lastAssistant && undos.has(msg.id) && !msg.undone} onUndo={() => (undos.get(msg.id)?.(), undos.delete(msg.id), patch(msg.id, { undone: true }))} />
+        ))}
+        {busy ? (
+          <AppText variant="bodySmall" color="onSurfaceVariant">
+            Kairo is thinking…
+          </AppText>
+        ) : null}
+        {tier === 'free' ? (
+          <Surface tint={alpha(c.primary, 0.1)}>
+            <View style={{ gap: space.md }}>
+              <AppText>Chat with Kairo is part of Kairo Pro.</AppText>
+              <Button label="See Kairo Pro" icon="spark" size="sm" onPress={() => router.push('/pro')} />
+            </View>
+          </Surface>
+        ) : null}
+      </ScrollView>
+
+      <View style={{ paddingHorizontal: space.lg, paddingTop: space.sm, paddingBottom: Math.max(insets.bottom, space.md), gap: space.xs, borderTopWidth: 1, borderTopColor: c.hairline, backgroundColor: c.background }}>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space.sm }}>
+          <View style={{ flex: 1, backgroundColor: c.surfaceContainer, borderRadius: radius.md, borderWidth: 1, borderColor: c.hairline, paddingHorizontal: space.md, paddingVertical: space.sm }}>
+            <TextInput
+              value={text}
+              onChangeText={setText}
+              editable={!locked}
+              multiline
+              maxLength={MSG_MAX_CHARS}
+              placeholder={locked ? 'No more messages today' : 'Message Kairo'}
+              placeholderTextColor={c.onSurfaceVariant}
+              accessibilityLabel="Message Kairo"
+              style={{ color: c.onSurface, fontSize: 16, lineHeight: 22, maxHeight: 110 }}
+            />
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Send"
+            accessibilityState={{ disabled: !canSend }}
+            disabled={!canSend}
+            onPress={() => void send()}
+            style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: c.primary, opacity: canSend ? 1 : 0.4 }}>
+            <Icon name="send" size={22} color={INK} />
+          </Pressable>
+        </View>
+        <AppText variant="bodySmall" color="onSurfaceVariant">
+          {quota ? `${quota.remaining} of ${quota.limit} messages left today · ` : ''}General guidance, not medical or financial advice.
+        </AppText>
+      </View>
+    </KeyboardAvoidingView>
+  );
+}
+
+function Bubble({ msg, canUndo, onUndo }: { msg: ChatMessage; canUndo: boolean; onUndo: () => void }) {
+  const c = useTheme();
+  if (msg.role === 'user') {
+    return (
+      <View style={{ alignSelf: 'flex-end', maxWidth: '85%', backgroundColor: alpha(c.primary, 0.16), borderRadius: radius.md, padding: space.md }}>
+        <AppText>{msg.text}</AppText>
+      </View>
+    );
+  }
+  if (msg.status === 'support') {
+    return (
+      <Surface tint={alpha(c.secondary, 0.16)}>
+        <View style={{ gap: space.md }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+            <IconTile icon="support" color={c.secondary} size={40} />
+            <AppText variant="title" style={{ flex: 1 }}>
+              You don’t have to carry this alone
+            </AppText>
+          </View>
+          <AppText>Talking to someone can help, right now. Tele-MANAS is free, confidential and open 24 hours, in English, Hindi and other languages.</AppText>
+          <Button label="Call Tele-MANAS 14416" icon="call" onPress={() => Linking.openURL('tel:14416')} />
+          <AppText variant="bodySmall" color="onSurfaceVariant">
+            If you are in danger right now, call 112. Outside India, call your local emergency number.
+          </AppText>
+        </View>
+      </Surface>
+    );
+  }
+  return (
+    <View style={{ alignSelf: 'flex-start', maxWidth: '92%', gap: space.sm }}>
+      <View style={{ backgroundColor: c.surfaceContainer, borderRadius: radius.md, padding: space.md, gap: space.sm }}>
+        <AppText color={msg.status === 'answer' ? undefined : 'onSurfaceVariant'}>{msg.text}</AppText>
+        {msg.done?.map((d) => (
+          <View key={d} style={{ flexDirection: 'row', gap: space.sm, alignItems: 'flex-start', opacity: msg.undone ? 0.5 : 1 }}>
+            <Icon name={msg.undone ? 'undo' : 'check'} size={18} color={msg.undone ? c.onSurfaceVariant : c.success} />
+            <AppText variant="bodySmall" style={{ flex: 1, textDecorationLine: msg.undone ? 'line-through' : 'none' }}>
+              {d}
+            </AppText>
+          </View>
+        ))}
+        {msg.undone ? (
+          <AppText variant="bodySmall" color="onSurfaceVariant">
+            Undone.
+          </AppText>
+        ) : null}
+      </View>
+      {canUndo ? <Button label="Undo" icon="undo" size="sm" variant="text" onPress={onUndo} /> : null}
+    </View>
+  );
+}

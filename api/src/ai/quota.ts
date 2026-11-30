@@ -15,7 +15,7 @@ const WINDOW_MS: Record<Window, number> = { day: 86_400_000, week: 7 * 86_400_00
  */
 export const QUOTAS: Record<'journal' | 'coach' | 'refresh' | 'money' | 'report', Record<RuleTier, Rule>> = {
   journal: { free: { limit: 0, window: 'day' }, pro: { limit: 5, window: 'day' } },
-  coach: { free: { limit: 0, window: 'day' }, pro: { limit: 5, window: 'day' } },
+  coach: { free: { limit: 0, window: 'day' }, pro: { limit: 30, window: 'day' } },
   refresh: { free: { limit: 0, window: 'day' }, pro: { limit: 2, window: 'week' } },
   money: { free: { limit: 0, window: 'day' }, pro: { limit: 3, window: 'day' } },
   report: { free: { limit: 0, window: 'day' }, pro: { limit: 3, window: 'day' } },

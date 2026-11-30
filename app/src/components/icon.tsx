@@ -18,6 +18,8 @@ import { FlowerLotusIcon } from 'phosphor-react-native/src/icons/FlowerLotus';
 import { SparkleIcon } from 'phosphor-react-native/src/icons/Sparkle';
 import { FlagBannerIcon } from 'phosphor-react-native/src/icons/FlagBanner';
 import { UserIcon } from 'phosphor-react-native/src/icons/User';
+import { PaperPlaneRightIcon } from 'phosphor-react-native/src/icons/PaperPlaneRight';
+import { ArrowCounterClockwiseIcon } from 'phosphor-react-native/src/icons/ArrowCounterClockwise';
 import { StarIcon } from 'phosphor-react-native/src/icons/Star';
 import { MoonIcon } from 'phosphor-react-native/src/icons/Moon';
 import { BookOpenTextIcon } from 'phosphor-react-native/src/icons/BookOpenText';
@@ -107,6 +109,8 @@ const ICONS = {
   school: GraduationCapIcon,
   expand: CaretDownIcon,
   settings: GearSixIcon,
+  send: PaperPlaneRightIcon, // Chat
+  undo: ArrowCounterClockwiseIcon,
 } as const satisfies Record<string, PhosphorIcon>;
 
 export type IconName = keyof typeof ICONS;

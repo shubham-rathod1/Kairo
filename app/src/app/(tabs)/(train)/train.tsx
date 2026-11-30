@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
-import { AskKairoButton } from '@/components/ask-kairo-button';
+import { ChatButton } from '@/components/chat-button';
 import { IconTile, Pill, Row, RoundAction, StatTile } from '@/components/bits';
 import { Button } from '@/components/button';
 import { ShowMore } from '@/components/fold';
@@ -45,7 +45,7 @@ export default function TrainScreen() {
   return (
     <TabScreen eyebrow={`${level ?? 'Your'} level · ${target} days a week`} title="Train" glow={RED} accessory={<RoundAction icon="add" label="Log workout" onPress={logWorkout} colors={HERO.train} />}>
       <TabHint tab="train" />
-      <AskKairoButton topic="train" />
+      <ChatButton />
 
       <Surface tint={alpha(RED, 0.14)}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xl }}>

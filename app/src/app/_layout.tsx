@@ -82,7 +82,7 @@ export default function RootLayout() {
             <Stack.Screen name="journal/new" options={{ ...stackOptions(c), headerShown: true, title: 'Daily log', presentation: 'modal' }} />
             <Stack.Screen name="journal/[id]" options={{ ...stackOptions(c), headerShown: true, title: 'Journal' }} />
             <Stack.Screen name="journal/index" options={{ ...stackOptions(c), headerShown: true, title: 'Journal' }} />
-            <Stack.Screen name="ask" options={{ ...stackOptions(c), headerShown: true, title: '', presentation: 'modal' }} />
+            <Stack.Screen name="chat" options={{ ...stackOptions(c), headerShown: true, title: 'Kairo' }} />
             <Stack.Screen name="pro" options={{ ...stackOptions(c), headerShown: true, title: 'Kairo Pro', presentation: 'modal' }} />
           </Stack.Protected>
         </Stack>
