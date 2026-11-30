@@ -250,10 +250,6 @@ export default function QuestsScreen() {
 
         <ReminderPrompt />
 
-        <TourSpot id="journal">
-          <JournalCard />
-        </TourSpot>
-
         {/* Only when it adds something: a plain "Mark done" would just repeat the first quest row below. */}
         {/* After 8 PM the day's report takes this slot, unless the next move is the journal or a workout. */}
         {eveningReport ? (
@@ -290,6 +286,10 @@ export default function QuestsScreen() {
             <Button label="Add a daily quest" variant="text" size="sm" icon="add" onPress={() => addQuest('daily')} />
           )}
         </Section>
+
+        <TourSpot id="journal">
+          <JournalCard />
+        </TourSpot>
 
         <Section title="Weekly quests" action={weekly.length || editing === 'weekly' ? editToggle('weekly', weekly.length) : undefined}>
           {weekly.length || editing === 'weekly' ? (
