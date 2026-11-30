@@ -55,8 +55,8 @@ import { GearSixIcon } from 'phosphor-react-native/src/icons/GearSix';
 /**
  * The app's one icon set: Phosphor, duotone weight, on every platform. Every icon in the app goes through
  * this map, so a new visual theme can swap the set (or the weight) here without touching screens.
- * Deep imports keep the bundle to the icons listed. Native tab bar icons stay SF Symbols / Material
- * (see app-tabs.tsx), picked to match.
+ * Deep imports keep the bundle to the icons listed. The bottom nav uses these icons too
+ * (see app-tabs.tsx).
  */
 const ICONS = {
   bolt: LightningIcon, // Quests, XP

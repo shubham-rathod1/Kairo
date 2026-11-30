@@ -3,6 +3,7 @@ import type { RefObject, ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { TAB_BAR_SPACE } from '@/components/app-tabs';
 import { AppText } from '@/components/app-text';
 import { alpha, layout, space, useIsDark, useTheme } from '@/theme';
 
@@ -47,7 +48,7 @@ export function TabScreen({
         ref={scrollRef}
         onScroll={onScrollY ? (e) => onScrollY(e.nativeEvent.contentOffset.y) : undefined}
         scrollEventThrottle={onScrollY ? 32 : undefined}
-        contentContainerStyle={{ paddingTop: insets.top + space.xl, paddingHorizontal: layout.gutter, paddingBottom: space.xxxl * 2, gap: layout.section }} showsVerticalScrollIndicator={false}>
+        contentContainerStyle={{ paddingTop: insets.top + space.xl, paddingHorizontal: layout.gutter, paddingBottom: insets.bottom + TAB_BAR_SPACE, gap: layout.section }} showsVerticalScrollIndicator={false}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md }}>
           <View style={{ flex: 1, gap: space.xs }}>
             {eyebrow ? (

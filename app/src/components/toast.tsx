@@ -13,7 +13,7 @@ export function Toast() {
   const insets = useSafeAreaInsets();
   const toast = useToast((s) => s.current);
   return (
-    <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: insets.bottom + 88, alignItems: 'center' }}>
+    <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: insets.bottom + 108, alignItems: 'center' }}>
       {toast ? (
       <Animated.View
         key={toast.id}
