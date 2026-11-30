@@ -82,16 +82,16 @@ export function QuestRow({
             gap: space.md,
             padding: space.md,
             paddingRight: space.sm,
-            minHeight: 72,
+            minHeight: 68,
             backgroundColor: pressed && process.env.EXPO_OS !== 'android' ? c.surfaceContainerHigh : 'transparent',
           })}>
-          <IconTile icon={meta.icon} color={color} size={44} />
+          <IconTile icon={meta.icon} color={color} size={40} />
           <View style={{ flex: 1, gap: space.xxs + 1 }}>
             <AppText variant="titleSmall" color={done ? 'onSurfaceVariant' : 'onSurface'} numberOfLines={2} style={{ textDecorationLine: done ? 'line-through' : 'none' }}>
               {quest.title}
             </AppText>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-              <AppText variant="bodySmall" style={{ color, fontWeight: '600' }}>
+              <AppText variant="bodySmall" color="onSurfaceVariant">
                 {meta.label}
               </AppText>
               <View style={{ width: 3, height: 3, borderRadius: 2, backgroundColor: c.outline }} />
@@ -121,14 +121,14 @@ export function QuestRow({
           <Animated.View style={checkStyle}>
             <View
               style={{
-                width: 30,
-                height: 30,
-                borderRadius: 15,
+                width: 32,
+                height: 32,
+                borderRadius: 16,
                 alignItems: 'center',
                 justifyContent: 'center',
                 backgroundColor: done ? color : 'transparent',
                 borderWidth: done ? 0 : 2,
-                borderColor: c.outline,
+                borderColor: alpha(color, 0.55),
               }}>
               {done ? <Icon name="check" size={20} color={INK} /> : null}
             </View>
