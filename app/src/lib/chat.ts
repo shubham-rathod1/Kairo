@@ -6,7 +6,7 @@ import { dayKey, levelFromXp, weekKey } from '@/lib/progress';
 import { periodKey, shownQuests, streak, useGame } from '@/store/game';
 import { useItems } from '@/store/items';
 import { useLogs, visible, type Txn } from '@/store/logs';
-import { useWater } from '@/store/water';
+import { GLASS_ML, useWater } from '@/store/water';
 
 /** Mirror of kairo-api/src/chat/chat.ts. */
 export const MSG_MAX_CHARS = 300;
@@ -18,6 +18,8 @@ export type ChatAction =
   | { type: 'tick_quest'; questId: string; title: string }
   | { type: 'untick_quest'; questId: string; title: string }
   | { type: 'remove_quest'; questId: string; title: string; scope: 'today' | 'always' }
+  | { type: 'update_quest'; questId: string; from: string; title: string; scope: 'today' | 'always' }
+  | { type: 'log_water'; mode: 'add' | 'remove' | 'set'; glasses: number }
   | { type: 'log_meal'; name: string; proteinG: number | null; calories: number | null }
   | { type: 'log_money'; kind: 'expense' | 'income'; amount: number; category: string; note: string | null }
   | { type: 'save_food'; name: string; proteinG: number | null; calories: number | null }
@@ -57,6 +59,10 @@ export function todaySnapshot(spending?: Spending) {
     savedExercises: Object.values(items.exercises)
       .slice(0, 30)
       .map((e) => ({ name: e.name.slice(0, 60) })),
+    // Only what names the entry (note, category) and its amount, so "log my rent" finds it.
+    savedMoney: Object.values(items.money)
+      .slice(0, 30)
+      .map((m) => ({ type: m.type, note: m.note.slice(0, 60), category: m.category.slice(0, 30), amount: m.amount })),
     spending: spending
       ? {
           month: spending.month,
@@ -104,6 +110,9 @@ export function applyActions(actions: ChatAction[]): Applied {
   const itemsBefore = useItems.getState();
   const addedItems: { kind: 'foods' | 'exercises'; key: string }[] = [];
   const labels: string[] = [];
+  const waterDay = dayKey();
+  const waterBefore = useWater.getState().days[waterDay] ?? 0;
+  let waterChanged = false;
 
   for (const a of actions) {
     const g = useGame.getState();
@@ -127,6 +136,23 @@ export function applyActions(actions: ChatAction[]): Applied {
         if (!quest) break;
         g.hideQuest(quest.id, a.scope === 'today' ? 'period' : 'always');
         labels.push(`Cleared “${quest.title}”${a.scope === 'today' ? ' for today' : ''}`);
+        break;
+      }
+      case 'update_quest': {
+        if (!quest) break;
+        g.renameQuest(quest.id, a.title, a.scope === 'today' ? 'period' : 'always');
+        labels.push(`Renamed “${quest.title}” to “${a.title}”${a.scope === 'today' ? ' for today' : ''}`);
+        break;
+      }
+      case 'log_water': {
+        const w = useWater.getState();
+        const now = w.days[waterDay] ?? 0;
+        const next = a.mode === 'set' ? a.glasses : a.mode === 'remove' ? now - a.glasses : now + a.glasses;
+        w.setToday(next);
+        const after = useWater.getState().days[waterDay] ?? 0;
+        if (after === now) break;
+        waterChanged = true;
+        labels.push(`Water today: ${after} glass${after === 1 ? '' : 'es'} (${after * GLASS_ML} ml)`);
         break;
       }
       case 'log_meal': {
@@ -168,6 +194,7 @@ export function applyActions(actions: ChatAction[]): Applied {
     if (gameChanged && useGame.getState().progressUpdatedAt === after) useGame.setState({ ...before, progressUpdatedAt: Date.now(), progressDirty: true });
     for (const l of addedLogs) useLogs.getState().remove(l.kind, l.id);
     for (const i of addedItems) useItems.getState().remove(i.kind, i.key);
+    if (waterChanged) useWater.getState().setToday(waterBefore);
   };
   return { labels, undo };
 }

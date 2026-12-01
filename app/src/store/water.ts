@@ -13,6 +13,8 @@ type WaterState = {
   days: Record<string, number>;
   add: () => void;
   removeOne: () => void;
+  /** Set today's count (Kairo chat and its Undo), kept between 0 and the daily cap. */
+  setToday: (glasses: number) => void;
   reset: () => void;
 };
 
@@ -32,6 +34,10 @@ export const useWater = create<WaterState>()(
         const today = dayKey();
         const n = get().days[today] ?? 0;
         if (n > 0) set({ days: { ...get().days, [today]: n - 1 } });
+      },
+      setToday: (glasses) => {
+        const n = Math.max(0, Math.min(WATER_GLASSES * 2, Math.round(glasses)));
+        set({ days: recent({ ...get().days, [dayKey()]: n }) });
       },
       reset: () => set({ days: {} }),
     }),

@@ -17,7 +17,7 @@ import { useGame } from '@/store/game';
 import { useMonthMoney } from '@/store/month-money';
 import { alpha, layout, space, useTheme } from '@/theme';
 
-const STARTERS = ['What should I eat today for more protein?', 'Add a quest to stretch for 10 minutes', 'I spent 250 on lunch', 'How am I doing with money this month?'];
+const STARTERS = ['What should I eat today for more protein?', 'Add a quest to stretch for 10 minutes', 'I drank 2 glasses of water', 'I spent 250 on lunch'];
 
 /** Plain words for why Kairo could not answer. Never model text. */
 function unavailableText(reason: string): string {
