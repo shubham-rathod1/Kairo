@@ -7,6 +7,7 @@ import { Section, Surface } from '@/components/section';
 import { Segmented } from '@/components/segmented';
 import { updateLabel, useAppUpdate } from '@/lib/app-update';
 import { confirm } from '@/lib/confirm';
+import { QUESTS_HREF } from '@/lib/nav';
 import { flushBeforeSignOut } from '@/lib/sync';
 import { useAppearance, type AppearancePref } from '@/store/appearance';
 import { useAuth } from '@/store/auth';
@@ -81,7 +82,7 @@ export default function Settings() {
             body="Walk through the home screen and the tab tips again"
             onPress={() => {
               replayGuide();
-              router.navigate('/');
+              router.navigate(QUESTS_HREF);
             }}
           />
           <ActionRow

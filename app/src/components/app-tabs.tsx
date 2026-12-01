@@ -5,22 +5,30 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
 import { Icon, type IconName } from '@/components/icon';
+import { QUESTS_HREF } from '@/lib/nav';
 import { space, useIsDark, useTheme } from '@/theme';
 
 /** Height of the floating bar, and the gap under it. Screens pad by TAB_BAR_SPACE + the bottom inset. */
 export const TAB_BAR_HEIGHT = 72;
 export const TAB_BAR_GAP = space.xs;
 export const TAB_BAR_SPACE = TAB_BAR_HEIGHT + TAB_BAR_GAP + space.xxl;
+/** The selected tab's background: a true circle (equal sides, radius half the side). */
+const PILL = 40;
 
-/** Order matters: the first trigger is the default tab. */
-const TABS: { name: string; href: '/' | '/train' | '/fuel' | '/wealth' | '/status'; label: string; icon: IconName }[] = [
-  { name: '(quests)', href: '/', label: 'Quests', icon: 'bolt' },
-  { name: '(train)', href: '/train', label: 'Train', icon: 'train' },
-  { name: '(fuel)', href: '/fuel', label: 'Fuel', icon: 'fuel' },
-  { name: '(wealth)', href: '/wealth', label: 'Wealth', icon: 'wealth' },
-  { name: '(status)', href: '/status', label: 'Status', icon: 'shield' },
+/**
+ * Order matters: the first trigger is the default tab. `path` is what the screen shows in the URL;
+ * `href` is what the trigger resolves. Quests' path is `/`, which is also the signed-out Welcome screen
+ * ((auth)/index), so its trigger names the group: with plain `/` the tab bar could not find the
+ * Quests tab, dropped it, and fell back to the first other tab (Fuel) after a modal closed.
+ */
+const TABS: { name: string; href: typeof QUESTS_HREF | '/train' | '/fuel' | '/wealth' | '/status'; path: string; label: string; icon: IconName }[] = [
+  { name: '(quests)', href: QUESTS_HREF, path: '/', label: 'Quests', icon: 'bolt' },
+  { name: '(train)', href: '/train', path: '/train', label: 'Train', icon: 'train' },
+  { name: '(fuel)', href: '/fuel', path: '/fuel', label: 'Fuel', icon: 'fuel' },
+  { name: '(wealth)', href: '/wealth', path: '/wealth', label: 'Wealth', icon: 'wealth' },
+  { name: '(status)', href: '/status', path: '/status', label: 'Status', icon: 'shield' },
 ];
-const ROOTS = new Set<string>(TABS.map((t) => t.href));
+const ROOTS = new Set<string>(TABS.map((t) => t.path));
 
 /**
  * Floating bottom nav: a rounded bar that sits above the content, inset from the edges.
@@ -67,11 +75,10 @@ export default function AppTabs() {
 
 function TabButton({ isFocused, label, icon, ...props }: TabTriggerSlotProps & { label: string; icon: IconName }) {
   const c = useTheme();
-  const dark = useIsDark();
   const on = !!isFocused;
   return (
     <Pressable {...props} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: on }} style={{ flex: 1, alignItems: 'center', gap: space.xxs }}>
-      <View style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? c.accentSoft : 'transparent' }}>
+      <View style={{ width: PILL, height: PILL, borderRadius: PILL / 2, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: on ? c.accentSoft : 'transparent' }}>
         <Icon name={icon} size={22} color={on ? c.accentText : c.onSurfaceVariant} />
       </View>
       <AppText variant="label" style={{ fontSize: 11, fontWeight: on ? '600' : '500' }} color={on ? 'onSurface' : 'onSurfaceVariant'}>
