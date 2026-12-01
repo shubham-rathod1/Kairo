@@ -1,18 +1,19 @@
 import * as Haptics from 'expo-haptics';
+import { Image } from 'expo-image';
 import { useEffect, useRef } from 'react';
 import { Pressable, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { AppText } from '@/components/app-text';
-import { IconTile } from '@/components/bits';
 import { Icon } from '@/components/icon';
+import { STAT_PHOTO } from '@/lib/photos';
 import { STAT_META } from '@/lib/progress';
 import type { ActiveQuest } from '@/store/game';
-import { STAT_COLORS, alpha, motion, radius, space, useTheme } from '@/theme';
+import { alpha, motion, radius, space, useTheme } from '@/theme';
 
 /**
- * Quest card: stat-coloured tile, title, stat + cadence, XP reward and a big round check.
- * Completed cards dim and the check fills green, without a bounce. With onOpen the row body opens
+ * Quest card: photo thumbnail for the stat, title, stat + cadence, XP reward and a big round check.
+ * Completed cards dim and the check fills gold, without a bounce. With onOpen the row body opens
  * that quest's logger (a chevron shows it) and only the check ticks it.
  */
 export function QuestRow({
@@ -34,7 +35,6 @@ export function QuestRow({
   divider?: boolean;
 }) {
   const c = useTheme();
-  const color = STAT_COLORS[quest.stat];
 
   // "+N XP" floats up from the check when the quest is completed (by a tap or by a log), not on mount.
   const float = useSharedValue(0);
@@ -69,7 +69,7 @@ export function QuestRow({
           onLongPress={onAlarm}
           accessibilityActions={onAlarm ? [{ name: 'longpress', label: 'Alarm, edit or remove' }] : undefined}
           onAccessibilityAction={(e) => (e.nativeEvent.actionName === 'longpress' ? onAlarm?.() : undefined)}
-          android_ripple={{ color: alpha(color, 0.18) }}
+          android_ripple={{ color: alpha(c.onSurface, 0.08) }}
           style={({ pressed }) => ({
             flex: 1,
             flexDirection: 'row',
@@ -80,7 +80,7 @@ export function QuestRow({
             minHeight: 76,
             backgroundColor: pressed && process.env.EXPO_OS !== 'android' ? c.surfaceContainerHigh : 'transparent',
           })}>
-          <IconTile icon={meta.icon} color={color} size={44} />
+          <Image source={STAT_PHOTO[quest.stat]} contentFit="cover" style={{ width: 44, height: 44, borderRadius: radius.md, borderWidth: 1, borderColor: c.outlineVariant }} accessibilityIgnoresInvertColors />
           <View style={{ flex: 1, gap: space.xxs + 1 }}>
             <AppText variant="titleSmall" color={done ? 'onSurfaceVariant' : 'onSurface'} numberOfLines={2} style={{ textDecorationLine: done ? 'line-through' : 'none' }}>
               {quest.title}
@@ -120,11 +120,11 @@ export function QuestRow({
               borderRadius: 14,
               alignItems: 'center',
               justifyContent: 'center',
-              backgroundColor: done ? c.success : 'transparent',
+              backgroundColor: done ? c.accent : 'transparent',
               borderWidth: done ? 0 : 2,
               borderColor: c.outlineVariant,
             }}>
-            {done ? <Icon name="check" size={17} color={c.background} /> : null}
+            {done ? <Icon name="check" size={17} color={c.onAccent} /> : null}
           </View>
           <Animated.View pointerEvents="none" style={[{ position: 'absolute', right: space.sm, top: 26, alignItems: 'center' }, floatStyle]}>
             <AppText variant="labelSmall" color="tertiary" style={{ letterSpacing: 0.4 }}>
@@ -140,10 +140,9 @@ export function QuestRow({
 /** A quest in edit mode: its title with rename and remove. No tick, so editing never changes XP. */
 export function QuestEditRow({ quest, onRename, onRemove }: { quest: ActiveQuest; onRename: () => void; onRemove: () => void }) {
   const c = useTheme();
-  const color = STAT_COLORS[quest.stat];
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingLeft: space.md, minHeight: 64, borderRadius: radius.lg, borderCurve: 'continuous', backgroundColor: c.surfaceContainer }}>
-      <IconTile icon={STAT_META[quest.stat].icon} color={color} size={36} />
+      <Image source={STAT_PHOTO[quest.stat]} contentFit="cover" style={{ width: 36, height: 36, borderRadius: radius.sm }} accessibilityIgnoresInvertColors />
       <AppText variant="titleSmall" numberOfLines={2} style={{ flex: 1 }}>
         {quest.title}
       </AppText>

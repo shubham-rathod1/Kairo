@@ -13,7 +13,8 @@ import { ProgressRing } from '@/components/progress-ring';
 import { TabScreen } from '@/components/screen';
 import { TabHint } from '@/components/tab-hint';
 import { WaterTile } from '@/components/water-tile';
-import { HeroCard, Section, Surface } from '@/components/section';
+import { PhotoHero, Section, Surface } from '@/components/section';
+import { PHOTOS } from '@/lib/photos';
 import { PAGE } from '@/lib/list-view';
 import { dayKey } from '@/lib/progress';
 import { useGame } from '@/store/game';
@@ -53,30 +54,30 @@ export default function FuelScreen() {
     <TabScreen eyebrow={DIET_LABEL[plan.diet.style] ?? plan.diet.style} title="Fuel" accessory={<ChatIconButton />}>
       <TabHint tab="fuel" />
 
-      <HeroCard bg={c.fuelContainer}>
+      <PhotoHero source={PHOTOS.bowl} height={280}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xl }}>
-          <ProgressRing progress={target ? protein / target : 0} size={124} stroke={13} colors={[c.fuel, c.fuel]} track={alpha(c.onFuelContainer, 0.18)}>
-            <AppText variant="displaySmall" style={{ color: c.onFuelContainer, fontSize: 34, lineHeight: 40 }}>
+          <ProgressRing progress={target ? protein / target : 0} size={124} stroke={13} colors={[c.accent, c.accent]} track={alpha(c.onPhoto, 0.24)}>
+            <AppText variant="displaySmall" style={{ color: c.onPhoto, fontSize: 34, lineHeight: 40 }}>
               {protein}
             </AppText>
-            <AppText variant="bodySmall" style={{ color: c.onFuelContainer, fontSize: 12 }}>
+            <AppText variant="bodySmall" style={{ color: c.onPhoto, fontSize: 12 }}>
               {target ? `of ${target} g` : 'g protein'}
             </AppText>
           </ProgressRing>
           <View style={{ flex: 1, gap: space.sm }}>
-            <AppText variant="labelSmall" style={{ color: c.onFuelContainer }}>
+            <AppText variant="labelSmall" style={{ color: c.onPhoto }}>
               Protein today
             </AppText>
-            <AppText variant="headline" style={{ color: c.onFuelContainer, fontSize: 24, lineHeight: 30 }}>
+            <AppText variant="headline" style={{ color: c.onPhoto, fontSize: 24, lineHeight: 30 }}>
               {target ? (hit ? 'Target hit' : `${target - protein} g to go`) : 'No target yet'}
             </AppText>
-            <AppText variant="bodySmall" style={{ color: c.onFuelContainer }}>
+            <AppText variant="bodySmall" style={{ color: c.onPhoto }}>
               {target ? `${calories.toLocaleString()} kcal from ${today.length} meal${today.length === 1 ? '' : 's'}` : 'Add your weight in your plan to get one.'}
             </AppText>
           </View>
         </View>
-        <Button label="Log a meal" fullWidth onPress={logMeal} tone={{ bg: c.fuel, fg: c.onFuel }} />
-      </HeroCard>
+        <Button label="Log a meal" fullWidth onPress={logMeal} tone={{ bg: c.onPhoto, fg: c.photoInk }} />
+      </PhotoHero>
 
       <WaterTile />
 

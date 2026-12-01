@@ -17,26 +17,38 @@ export const layout = { gutter: 20, section: 28, card: 24 } as const;
 export const radius = { xs: 6, sm: 10, md: 14, lg: 20, xl: 24, hero: 28, full: 999 } as const;
 
 /**
- * Type ramp. Body text stays on the system face (Roboto on Android) for readability;
- * the brand face (Sora) carries numbers, levels and titles.
+ * Type ramp. Sora carries headings, numbers and levels; Inter carries everything else.
+ * Body styles keep a `fontWeight` and AppText swaps it for the matching Inter file
+ * (Android can't pick a weight from one custom family).
  */
 export const fonts = {
-  display: 'Sora_700Bold',
+  display: 'Sora_600SemiBold',
+  displayBold: 'Sora_700Bold',
   displayMedium: 'Sora_600SemiBold',
+  body: 'Inter_400Regular',
+  bodyMedium: 'Inter_500Medium',
+  bodySemiBold: 'Inter_600SemiBold',
+  bodyBold: 'Inter_700Bold',
 } as const;
 
+/** Inter file for a weight; used by AppText for every non-Sora style. */
+export function interFor(weight?: string | number): string {
+  const w = Number(weight === 'bold' ? 700 : weight === 'normal' || weight === undefined ? 400 : weight);
+  return w >= 700 ? fonts.bodyBold : w >= 600 ? fonts.bodySemiBold : w >= 500 ? fonts.bodyMedium : fonts.body;
+}
+
 export const type = {
-  hero: { fontFamily: fonts.display, fontSize: 64, lineHeight: 68, letterSpacing: -1 },
-  displayLarge: { fontFamily: fonts.display, fontSize: 44, lineHeight: 48, letterSpacing: -0.5 },
-  displaySmall: { fontFamily: fonts.display, fontSize: 30, lineHeight: 36, letterSpacing: -0.3 },
-  headline: { fontFamily: fonts.display, fontSize: 26, lineHeight: 32, letterSpacing: -0.2 },
-  section: { fontFamily: fonts.display, fontSize: 20, lineHeight: 26 },
-  title: { fontSize: 18, lineHeight: 24, fontWeight: '700' },
-  titleSmall: { fontSize: 15, lineHeight: 20, fontWeight: '600' },
-  body: { fontSize: 16, lineHeight: 24 },
-  bodySmall: { fontSize: 13.5, lineHeight: 19 },
-  label: { fontSize: 14, lineHeight: 20, fontWeight: '700', letterSpacing: 0.1 },
-  labelSmall: { fontSize: 12, lineHeight: 16, fontWeight: '700', letterSpacing: 0.9, textTransform: 'uppercase' },
+  hero: { fontFamily: fonts.display, fontSize: 56, lineHeight: 60, letterSpacing: -1 },
+  displayLarge: { fontFamily: fonts.display, fontSize: 40, lineHeight: 44, letterSpacing: -0.6 },
+  displaySmall: { fontFamily: fonts.display, fontSize: 28, lineHeight: 34, letterSpacing: -0.3 },
+  headline: { fontFamily: fonts.display, fontSize: 26, lineHeight: 32, letterSpacing: -0.3 },
+  section: { fontFamily: fonts.display, fontSize: 18, lineHeight: 24 },
+  title: { fontSize: 18, lineHeight: 24, fontWeight: '600' },
+  titleSmall: { fontSize: 15, lineHeight: 20, fontWeight: '500' },
+  body: { fontSize: 15, lineHeight: 22 },
+  bodySmall: { fontSize: 13, lineHeight: 18 },
+  label: { fontSize: 14, lineHeight: 20, fontWeight: '600', letterSpacing: 0.1 },
+  labelSmall: { fontSize: 12, lineHeight: 16, fontWeight: '600', letterSpacing: 1.6, textTransform: 'uppercase' },
   number: { fontFamily: fonts.display, fontSize: 22, lineHeight: 26 },
 } as const;
 

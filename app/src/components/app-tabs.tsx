@@ -48,12 +48,12 @@ export default function AppTabs() {
           borderRadius: 26,
           flexDirection: 'row',
           alignItems: 'center',
-          backgroundColor: dark ? c.surfaceContainerHigh : '#FFFFFF',
+          backgroundColor: dark ? c.surfaceContainerHigh : c.surfaceContainer,
           borderWidth: dark ? 1 : 0,
           borderColor: c.hairline,
           ...(Platform.OS === 'web'
             ? { boxShadow: '0 12px 32px rgba(90,40,15,0.12)' }
-            : { shadowColor: '#5A280F', shadowOpacity: dark ? 0.4 : 0.12, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 10 }),
+            : { shadowColor: '#15181C', shadowOpacity: dark ? 0.4 : 0.12, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 10 }),
         }}>
         {TABS.map((t) => (
           <TabTrigger key={t.name} name={t.name} href={t.href} asChild>
@@ -71,10 +71,10 @@ function TabButton({ isFocused, label, icon, ...props }: TabTriggerSlotProps & {
   const on = !!isFocused;
   return (
     <Pressable {...props} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: on }} style={{ flex: 1, alignItems: 'center', gap: space.xxs }}>
-      <View style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? (dark ? c.onSurface : c.primaryContainer) : 'transparent' }}>
-        <Icon name={icon} size={22} color={on ? c.primary : c.onSurfaceVariant} />
+      <View style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? c.accentSoft : 'transparent' }}>
+        <Icon name={icon} size={22} color={on ? c.accentText : c.onSurfaceVariant} />
       </View>
-      <AppText variant="label" style={{ fontSize: 11, fontWeight: on ? '600' : '500' }} color={on ? (dark ? 'onSurface' : 'primary') : 'onSurfaceVariant'}>
+      <AppText variant="label" style={{ fontSize: 11, fontWeight: on ? '600' : '500' }} color={on ? 'onSurface' : 'onSurfaceVariant'}>
         {label}
       </AppText>
     </Pressable>

@@ -12,7 +12,8 @@ import { ShowMore } from '@/components/fold';
 import { EmptyRow, LogRow } from '@/components/log-row';
 import { TabScreen } from '@/components/screen';
 import { TabHint } from '@/components/tab-hint';
-import { HeroCard, Section, Surface } from '@/components/section';
+import { PhotoChip, PhotoHero, Section, Surface } from '@/components/section';
+import { PHOTOS } from '@/lib/photos';
 import { confirm } from '@/lib/confirm';
 import { dayLabel } from '@/lib/format';
 import { PAGE } from '@/lib/list-view';
@@ -37,29 +38,26 @@ export default function WealthScreen() {
   const now = new Date();
   const monthName = now.toLocaleDateString(undefined, { month: 'long' });
   const addTxn = () => router.push('/log-money');
-  const fg = over ? c.error : c.onWealthContainer;
+  const fg = c.onPhoto;
 
   return (
     <TabScreen eyebrow={`${monthName} · ${daysLeft} days left`} title="Wealth" accessory={<ChatIconButton />}>
       <TabHint tab="wealth" />
 
-      <HeroCard bg={over ? c.errorContainer : c.wealthContainer}>
+      <PhotoHero source={PHOTOS.plant} height={300} top={<PhotoChip label={over ? 'Over budget' : 'Left to spend'} />}>
         <View style={{ gap: space.md }}>
-          <AppText variant="labelSmall" style={{ color: fg }}>
-            {over ? 'Over budget' : 'Left to spend'}
-          </AppText>
-          <AppText variant="hero" numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 52, lineHeight: 58, color: over ? c.error : fg }}>
+          <AppText variant="hero" numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 52, lineHeight: 58, color: fg }}>
             {fmt.format(left)}
           </AppText>
-          <View style={{ height: 10, borderRadius: 5, backgroundColor: alpha(fg, 0.18), overflow: 'hidden' }}>
-            <View style={{ width: `${Math.min(100, Math.round((budget ? spent / budget : 0) * 100))}%`, height: 10, borderRadius: 5, backgroundColor: over ? c.error : c.wealth }} />
+          <View style={{ height: 6, borderRadius: 3, backgroundColor: alpha(fg, 0.24), overflow: 'hidden' }}>
+            <View style={{ width: `${Math.min(100, Math.round((budget ? spent / budget : 0) * 100))}%`, height: 6, borderRadius: 3, backgroundColor: over ? c.error : c.accent }} />
           </View>
           <AppText variant="bodySmall" style={{ color: fg }}>
             {fmt.format(spent)} spent of {fmt.format(budget)}
             {share < 1 ? ' · counted from the day you joined' : ''}
           </AppText>
         </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md, paddingVertical: space.md, paddingHorizontal: space.lg, borderRadius: radius.lg, backgroundColor: alpha(fg, 0.1) }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md, paddingVertical: space.md, paddingHorizontal: space.lg, borderRadius: radius.lg, backgroundColor: c.photoGlass }}>
           <AppText variant="bodySmall" style={{ color: fg, fontWeight: '500' }}>
             Safe to spend per day
           </AppText>
@@ -73,8 +71,8 @@ export default function WealthScreen() {
             </AppText>
           )}
         </View>
-        <Button label="Add transaction" fullWidth onPress={addTxn} tone={{ bg: c.wealth, fg: c.onWealth }} />
-      </HeroCard>
+        <Button label="Add transaction" fullWidth onPress={addTxn} tone={{ bg: c.onPhoto, fg: c.photoInk }} />
+      </PhotoHero>
 
       <Row>
         <StatTile

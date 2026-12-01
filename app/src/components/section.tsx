@@ -1,8 +1,10 @@
+import { Image, type ImageSource } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import type { ReactNode } from 'react';
-import { View, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { AppText } from '@/components/app-text';
-import { layout, radius, space, useTheme } from '@/theme';
+import { layout, radius, space, useIsDark, useTheme } from '@/theme';
 
 /** A labelled group: a short title with an optional trailing action. */
 export function Section({ title, action, children }: { title?: string; action?: ReactNode; children: ReactNode }) {
@@ -39,11 +41,15 @@ export function Surface({
   style?: ViewStyle;
 }) {
   const c = useTheme();
+  const dark = useIsDark();
   return (
     <View
       style={[
         {
           backgroundColor: c[tone],
+          // Light mode: a hairline keeps white cards apart from the cool stone background.
+          borderWidth: dark ? 0 : StyleSheet.hairlineWidth,
+          borderColor: c.outlineVariant,
           borderRadius: radius.xl,
           borderCurve: 'continuous',
           padding: padded ? layout.gutter : 0,
@@ -94,5 +100,51 @@ export function EmptyState({ icon, color, title, body, action }: { icon: ReactNo
 export function HeroCard({ bg, children, style }: { bg: string; children: ReactNode; style?: ViewStyle }) {
   return (
     <View style={[{ backgroundColor: bg, borderRadius: radius.hero, borderCurve: 'continuous', padding: layout.card, gap: space.lg, overflow: 'hidden' }, style]}>{children}</View>
+  );
+}
+
+/**
+ * Photo hero: a real photo with a dark scrim at the bottom and white content on top. Replaces the
+ * tonal HeroCard on main screens. Children sit at the bottom; `top` sits in the top corner.
+ */
+export function PhotoHero({
+  source,
+  children,
+  top,
+  height = 220,
+  style,
+}: {
+  source: ImageSource;
+  children: ReactNode;
+  top?: ReactNode;
+  height?: number;
+  style?: ViewStyle;
+}) {
+  const c = useTheme();
+  return (
+    <View style={[{ minHeight: height, borderRadius: radius.hero, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: '#1A1D22', justifyContent: 'flex-end' }, style]}>
+      <Image source={source} contentFit="cover" transition={150} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} accessibilityIgnoresInvertColors />
+      <LinearGradient
+        pointerEvents="none"
+        colors={['rgba(12,10,18,0.05)', 'rgba(12,10,18,0.35)', c.photoScrim]}
+        locations={[0, 0.4, 1]}
+        style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }}
+      />
+      {top ? <View style={{ position: 'absolute', top: layout.card, left: layout.card, right: layout.card, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>{top}</View> : null}
+      <View style={{ padding: layout.card, paddingTop: top ? 64 : layout.card, gap: space.md }}>{children}</View>
+    </View>
+  );
+}
+
+/** Glass chip for use on a photo: white text on a translucent white pill. */
+export function PhotoChip({ icon, label }: { icon?: ReactNode; label: string }) {
+  const c = useTheme();
+  return (
+    <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, height: 28, paddingHorizontal: space.md, borderRadius: radius.full, backgroundColor: c.photoGlass }}>
+      {icon}
+      <AppText variant="labelSmall" style={{ color: c.onPhoto }}>
+        {label}
+      </AppText>
+    </View>
   );
 }

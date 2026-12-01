@@ -1,3 +1,5 @@
+import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 
@@ -7,7 +9,8 @@ import { ActionRow } from '@/components/action-row';
 import { Icon } from '@/components/icon';
 import { TabScreen } from '@/components/screen';
 import { TabHint } from '@/components/tab-hint';
-import { HeroCard, Section, Surface } from '@/components/section';
+import { PhotoHero, Section, Surface } from '@/components/section';
+import { PHOTOS, dreamPhoto } from '@/lib/photos';
 import { updateLabel } from '@/lib/app-update';
 import { trialDaysLeft, useBilling } from '@/lib/billing';
 import { STAT_META, STATS, TIERS, levelFromXp, nextTier, statLevel, streakLabel, tierForLevel } from '@/lib/progress';
@@ -53,36 +56,36 @@ export default function StatusScreen() {
       }>
       <TabHint tab="status" />
 
-      <HeroCard bg={c.statusContainer}>
+      <PhotoHero source={PHOTOS.mountain} height={240}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
-          <View style={{ width: 72, height: 72, borderRadius: 24, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center', backgroundColor: c.status }}>
-            <Icon name="shield" size={36} color={c.onStatus} />
+          <View style={{ width: 64, height: 64, borderRadius: 22, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center', backgroundColor: c.photoGlass }}>
+            <Icon name="shield" size={36} color={c.onPhoto} />
           </View>
           <View style={{ flex: 1, gap: space.xs }}>
-            <AppText variant="labelSmall" style={{ color: c.onStatusContainer }}>
+            <AppText variant="labelSmall" style={{ color: c.onPhoto }}>
               Rank · Level {level}
             </AppText>
-            <AppText variant="headline" style={{ color: c.onStatusContainer, fontSize: 28, lineHeight: 34 }}>
+            <AppText variant="headline" style={{ color: c.onPhoto, fontSize: 28, lineHeight: 34 }}>
               {tier.name} hunter
             </AppText>
           </View>
         </View>
         <View style={{ gap: space.sm }}>
-          <View style={{ height: 10, borderRadius: 5, backgroundColor: alpha(c.onStatusContainer, 0.18), overflow: 'hidden' }}>
-            <View style={{ width: `${Math.max(3, Math.round(lv.progress * 100))}%`, height: 10, borderRadius: 5, backgroundColor: c.status }} />
+          <View style={{ height: 6, borderRadius: 3, backgroundColor: alpha(c.onPhoto, 0.24), overflow: 'hidden' }}>
+            <View style={{ width: `${Math.max(3, Math.round(lv.progress * 100))}%`, height: 6, borderRadius: 3, backgroundColor: c.accent }} />
           </View>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.md }}>
-            <AppText variant="bodySmall" style={{ color: c.onStatusContainer }}>
+            <AppText variant="bodySmall" style={{ color: c.onPhoto }}>
               {lv.into.toLocaleString()} / {lv.needed.toLocaleString()} XP
             </AppText>
             {nextT ? (
-              <AppText variant="bodySmall" style={{ color: c.onStatusContainer }}>
+              <AppText variant="bodySmall" style={{ color: c.onPhoto }}>
                 {nextT.name} hunter at Lv {nextT.minLevel}
               </AppText>
             ) : null}
           </View>
         </View>
-      </HeroCard>
+      </PhotoHero>
 
       <View style={{ flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' }}>
         {[
@@ -127,30 +130,32 @@ export default function StatusScreen() {
         <Section title="Dreams">
           <View style={{ gap: space.sm }}>
             {plan.dreams.map((d) => (
-              <Surface key={d.dream}>
-                <View style={{ gap: space.md }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-                    <IconTile icon="flag" color={c.primary} size={38} />
-                    <AppText variant="title" style={{ flex: 1 }}>
+              <Surface key={d.dream} padded={false}>
+                <View style={{ height: 120, justifyContent: 'flex-end' }}>
+                  <Image source={dreamPhoto(d.dream)} contentFit="cover" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} accessibilityIgnoresInvertColors />
+                  <LinearGradient pointerEvents="none" colors={['rgba(12,10,18,0)', c.photoScrim]} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
+                  <View style={{ padding: space.lg, gap: space.xs }}>
+                    <AppText variant="labelSmall" style={{ color: c.accent }}>
+                      Dream
+                    </AppText>
+                    <AppText variant="title" style={{ color: c.onPhoto }}>
                       {d.dream}
                     </AppText>
                   </View>
-                  <View style={{ gap: space.sm, paddingLeft: space.xs }}>
-                    {d.milestones.map((ms, i) => (
-                      <View key={ms} style={{ flexDirection: 'row', gap: space.md, alignItems: 'flex-start' }}>
-                        <View style={{ alignItems: 'center', width: 28 }}>
-                          <View style={{ width: 22, height: 22, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', backgroundColor: alpha(c.primary, 0.16) }}>
-                            <AppText variant="labelSmall" style={{ color: c.primary, letterSpacing: 0, fontSize: 10.5 }}>
-                              {i + 1}
-                            </AppText>
-                          </View>
-                        </View>
-                        <AppText variant="bodySmall" color="onSurfaceVariant" style={{ flex: 1, paddingTop: 2 }}>
-                          {ms}
+                </View>
+                <View style={{ gap: space.sm, padding: space.lg }}>
+                  {d.milestones.map((ms, i) => (
+                    <View key={ms} style={{ flexDirection: 'row', gap: space.md, alignItems: 'flex-start' }}>
+                      <View style={{ width: 22, height: 22, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', backgroundColor: c.accentSoft }}>
+                        <AppText variant="labelSmall" style={{ color: c.accentText, letterSpacing: 0, fontSize: 10.5 }}>
+                          {i + 1}
                         </AppText>
                       </View>
-                    ))}
-                  </View>
+                      <AppText variant="bodySmall" color="onSurfaceVariant" style={{ flex: 1, paddingTop: 2 }}>
+                        {ms}
+                      </AppText>
+                    </View>
+                  ))}
                 </View>
               </Surface>
             ))}

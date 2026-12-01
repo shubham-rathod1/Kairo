@@ -11,13 +11,14 @@ import { EmptyRow, LogRow } from '@/components/log-row';
 import { confirm } from '@/lib/confirm';
 import { TabScreen } from '@/components/screen';
 import { TabHint } from '@/components/tab-hint';
-import { HeroCard, Section, Surface } from '@/components/section';
+import { PhotoChip, PhotoHero, Section, Surface } from '@/components/section';
+import { PHOTOS } from '@/lib/photos';
 import { dayLabel } from '@/lib/format';
 import { PAGE } from '@/lib/list-view';
 import { weekKey } from '@/lib/progress';
 import { useGame } from '@/store/game';
 import { useLogs, visible } from '@/store/logs';
-import { STAT_COLORS, layout, radius, space, useTheme } from '@/theme';
+import { alpha, STAT_COLORS, layout, radius, space, useTheme } from '@/theme';
 
 const RED = STAT_COLORS.strength;
 
@@ -45,20 +46,17 @@ export default function TrainScreen() {
     <TabScreen eyebrow={`${level ?? 'Your'} level · ${target} days a week`} title="Train" accessory={<ChatIconButton />}>
       <TabHint tab="train" />
 
-      <HeroCard bg={c.primaryContainer}>
+      <PhotoHero source={PHOTOS.barbell} height={260} top={<PhotoChip label={`Next up · Day ${nextIndex + 1} of ${split.length}`} />}>
         <View style={{ gap: space.sm }}>
-          <AppText variant="labelSmall" style={{ color: c.onPrimaryContainer }}>
-            Next up · Day {nextIndex + 1} of {split.length}
-          </AppText>
-          <AppText variant="displaySmall" numberOfLines={2} style={{ color: c.onPrimaryContainer, fontSize: 32, lineHeight: 38 }}>
+          <AppText variant="displaySmall" numberOfLines={2} style={{ color: c.onPhoto, fontSize: 32, lineHeight: 38 }}>
             {split[nextIndex]}
           </AppText>
-          <AppText variant="bodySmall" style={{ color: c.onPrimaryContainer }}>
+          <AppText variant="bodySmall" style={{ color: alpha(c.onPhoto, 0.8) }}>
             {thisWeek} of {target} sessions this week · +Strength XP
           </AppText>
         </View>
-        <Button label="Start workout" fullWidth onPress={logWorkout} />
-      </HeroCard>
+        <Button label="Start workout" fullWidth onPress={logWorkout} tone={{ bg: c.onPhoto, fg: c.photoInk }} />
+      </PhotoHero>
 
       <Section title="Your split" action={<AppText variant="bodySmall" color="onSurfaceVariant">Day {nextIndex + 1} is next</AppText>}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }} style={{ marginHorizontal: -layout.gutter }}>

@@ -26,7 +26,14 @@ const queryClient = new QueryClient();
 export default function RootLayout() {
   const light = !useIsDark();
   const c = useTheme();
-  const [fontsLoaded, fontError] = useFonts({ Sora_600SemiBold: require('../../assets/fonts/Sora_600SemiBold.ttf'), Sora_700Bold: require('../../assets/fonts/Sora_700Bold.ttf') });
+  const [fontsLoaded, fontError] = useFonts({
+    Sora_600SemiBold: require('../../assets/fonts/Sora_600SemiBold.ttf'),
+    Sora_700Bold: require('../../assets/fonts/Sora_700Bold.ttf'),
+    Inter_400Regular: require('../../assets/fonts/Inter_400Regular.ttf'),
+    Inter_500Medium: require('../../assets/fonts/Inter_500Medium.ttf'),
+    Inter_600SemiBold: require('../../assets/fonts/Inter_600SemiBold.ttf'),
+    Inter_700Bold: require('../../assets/fonts/Inter_700Bold.ttf'),
+  });
   const status = useAuth((s) => s.status);
   const userId = useAuth((s) => s.user?.id);
 

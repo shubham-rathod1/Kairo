@@ -252,7 +252,7 @@ export default function QuestsScreen() {
           {daily.length && editing !== 'daily' ? (
             <View style={{ flexDirection: 'row', gap: 4 }} accessibilityLabel={`${cleared} of ${daily.length} daily quests done`}>
               {daily.map((q, i) => (
-                <View key={q.id} style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: i < cleared ? (allClear ? c.success : c.primary) : c.surfaceContainerHighest }} />
+                <View key={q.id} style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: i < cleared ? c.accent : c.surfaceContainerHighest }} />
               ))}
             </View>
           ) : null}
@@ -260,8 +260,8 @@ export default function QuestsScreen() {
             questList(daily, 'daily')
           ) : (
             <EmptyState
-              icon={<Icon name="bolt" size={28} color={c.primary} />}
-              color={alpha(c.primary, 0.14)}
+              icon={<Icon name="bolt" size={28} color={c.accentText} />}
+              color={c.accentSoft}
               title="No daily quests yet"
               body="Daily quests are small habits you tick every day. Each one earns XP and keeps your streak alive."
               action={<Button label="Add a daily quest" variant="tonal" size="sm" icon="add" onPress={() => addQuest('daily')} />}

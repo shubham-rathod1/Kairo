@@ -21,7 +21,8 @@ function applyNative(pref: AppearancePref) {
 export const useAppearance = create<AppearanceState>()(
   persist(
     (set) => ({
-      pref: 'system',
+      // Light by default (the photo theme is designed light-first); Settings > Appearance changes it.
+      pref: 'light',
       setPref: (pref) => {
         applyNative(pref);
         set({ pref });
@@ -30,7 +31,13 @@ export const useAppearance = create<AppearanceState>()(
     {
       name: 'kairo-appearance',
       storage: createJSONStorage(() => kvStorage),
-      version: 1,
+      version: 2,
+      // v1 defaulted to "system". Move those to the new light default once; a real Light/Dark pick stays.
+      migrate: (persisted, version) => {
+        const st = (persisted ?? {}) as { pref?: AppearancePref };
+        if (version < 2 && (!st.pref || st.pref === 'system')) return { ...st, pref: 'light' as const } as AppearanceState;
+        return st as AppearanceState;
+      },
       onRehydrateStorage: () => (state) => {
         if (state) applyNative(state.pref);
       },

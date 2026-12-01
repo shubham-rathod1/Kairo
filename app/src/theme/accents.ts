@@ -40,20 +40,18 @@ export const HERO = {
  * Only the welcome screen uses it for now; the rest of the app keeps Forge at Dusk.
  */
 export const WELCOME = {
-  purple: '#723CD6', // Royal Purple
-  purpleLight: '#8F5CF0',
-  purpleDeep: '#3F1A8C',
-  white: '#FCFFFF', // White
+  white: '#FCFFFF',
   gold: '#EDB158', // Sunglow Gold
-  goldLight: '#F7D594',
-  ink: '#2A1158', // text on gold
+  ink: '#15181C', // text on the white button
+  onGold: '#2E1E00',
+  scrim: '#0C0A12',
 } as const;
 
 /** Journal mood, 1 (very low) to 5 (great). */
 export const MOOD_COLORS = ['#FF5C7A', '#FF9A5C', '#F5C84B', '#7BE07B', '#4BE3C8'] as const;
 
 /** Notification LED / accent on Android (outside the React tree, so not from the palette hook). */
-export const NOTIFICATION_ACCENT = '#F28C38';
+export const NOTIFICATION_ACCENT = '#EDB158';
 
 /** `#RRGGBB` + opacity (0..1) → `#RRGGBBAA`. */
 export function alpha(hex: string, a: number): string {
