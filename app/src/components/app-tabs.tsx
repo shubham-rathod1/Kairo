@@ -9,7 +9,7 @@ import { space, useIsDark, useTheme } from '@/theme';
 
 /** Height of the floating bar, and the gap under it. Screens pad by TAB_BAR_SPACE + the bottom inset. */
 export const TAB_BAR_HEIGHT = 72;
-export const TAB_BAR_GAP = space.md;
+export const TAB_BAR_GAP = space.xs;
 export const TAB_BAR_SPACE = TAB_BAR_HEIGHT + TAB_BAR_GAP + space.xxl;
 
 /** Order matters: the first trigger is the default tab. */
@@ -24,7 +24,7 @@ const ROOTS = new Set<string>(TABS.map((t) => t.href));
 
 /**
  * Floating bottom nav: a rounded bar that sits above the content, inset from the edges.
- * The active tab gets a soft rounded square behind its icon. It shows only on the five
+ * The active tab gets a soft circle behind its icon. It shows only on the five
  * tab roots, so forms pushed inside a tab keep the whole screen.
  */
 export default function AppTabs() {
@@ -42,7 +42,7 @@ export default function AppTabs() {
           position: 'absolute',
           left: space.lg,
           right: space.lg,
-          bottom: Math.max(insets.bottom, space.sm) + TAB_BAR_GAP,
+          bottom: Math.max(insets.bottom, space.xs) + TAB_BAR_GAP,
           height: TAB_BAR_HEIGHT,
           paddingHorizontal: space.xs,
           borderRadius: 26,
@@ -71,7 +71,7 @@ function TabButton({ isFocused, label, icon, ...props }: TabTriggerSlotProps & {
   const on = !!isFocused;
   return (
     <Pressable {...props} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: on }} style={{ flex: 1, alignItems: 'center', gap: space.xxs }}>
-      <View style={{ width: 40, height: 34, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? (dark ? c.onSurface : c.primaryContainer) : 'transparent' }}>
+      <View style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? (dark ? c.onSurface : c.primaryContainer) : 'transparent' }}>
         <Icon name={icon} size={22} color={on ? c.primary : c.onSurfaceVariant} />
       </View>
       <AppText variant="label" style={{ fontSize: 11, fontWeight: on ? '600' : '500' }} color={on ? (dark ? 'onSurface' : 'primary') : 'onSurfaceVariant'}>

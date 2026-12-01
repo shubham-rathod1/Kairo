@@ -2,7 +2,7 @@ import type { Icon as PhosphorIcon } from 'phosphor-react-native';
 import { LightningIcon } from 'phosphor-react-native/src/icons/Lightning';
 import { BarbellIcon } from 'phosphor-react-native/src/icons/Barbell';
 import { ForkKnifeIcon } from 'phosphor-react-native/src/icons/ForkKnife';
-import { TrendUpIcon } from 'phosphor-react-native/src/icons/TrendUp';
+import { CurrencyDollarIcon } from 'phosphor-react-native/src/icons/CurrencyDollar';
 import { ShieldStarIcon } from 'phosphor-react-native/src/icons/ShieldStar';
 import { CheckIcon } from 'phosphor-react-native/src/icons/Check';
 import { CheckCircleIcon } from 'phosphor-react-native/src/icons/CheckCircle';
@@ -62,7 +62,7 @@ const ICONS = {
   bolt: LightningIcon, // Quests, XP
   train: BarbellIcon, // Strength stat, training
   fuel: ForkKnifeIcon, // Fuel, meals
-  wealth: TrendUpIcon, // Wealth tab
+  wealth: CurrencyDollarIcon, // Wealth tab ($)
   shield: ShieldStarIcon, // Discipline stat, tiers
   check: CheckIcon,
   checkCircle: CheckCircleIcon,
