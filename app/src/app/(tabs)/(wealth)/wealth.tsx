@@ -4,7 +4,7 @@ import { Pressable, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { ChatIconButton } from '@/components/chat-button';
-import { IconTile, Row, StatTile } from '@/components/bits';
+import { Row, StatTile } from '@/components/bits';
 import { Button } from '@/components/button';
 import { InfoRow } from '@/components/info-row';
 import { MoneyBasics, MoneyCheck } from '@/components/money-check';
@@ -92,39 +92,6 @@ export default function WealthScreen() {
       </Row>
 
       <MoneyCheck month={month} currency={profile.currency} income={Math.round(profile.monthlyIncome * share) + extraIncome} saveTarget={saveThisMonth} txns={thisMonth} />
-
-      <Section title="Dreams">
-        <View style={{ gap: space.sm }}>
-          {plan.dreams.map((d) => (
-            <Surface key={d.dream}>
-              <View style={{ gap: space.md }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-                  <IconTile icon="flag" color={c.primary} size={38} />
-                  <AppText variant="title" style={{ flex: 1 }}>
-                    {d.dream}
-                  </AppText>
-                </View>
-                <View style={{ gap: space.sm, paddingLeft: space.xs }}>
-                  {d.milestones.map((m, i) => (
-                    <View key={m} style={{ flexDirection: 'row', gap: space.md, alignItems: 'flex-start' }}>
-                      <View style={{ alignItems: 'center', width: 28 }}>
-                        <View style={{ width: 22, height: 22, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', backgroundColor: alpha(c.primary, 0.16) }}>
-                          <AppText variant="labelSmall" style={{ color: c.primary, letterSpacing: 0, fontSize: 10.5 }}>
-                            {i + 1}
-                          </AppText>
-                        </View>
-                      </View>
-                      <AppText variant="bodySmall" color="onSurfaceVariant" style={{ flex: 1, paddingTop: 2 }}>
-                        {m}
-                      </AppText>
-                    </View>
-                  ))}
-                </View>
-              </View>
-            </Surface>
-          ))}
-        </View>
-      </Section>
 
       <Section title="Recent">
         <Surface padded={false}>
