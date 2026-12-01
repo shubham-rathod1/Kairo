@@ -8,10 +8,12 @@ import { TemplatePlanEngine } from '@/lib/plan/template-engine';
 import { ProfileSchema, type Plan, type Profile, type Quest, type Stat } from '@/lib/plan/types';
 import { dayKey, levelFromXp, levelUp, weekKey } from '@/lib/progress';
 import {
+  applyOrder,
   applyPeriodEdits,
   emptyEdits,
   hideIn,
   lookIn,
+  mergeOrder,
   norm,
   periodAdds,
   prunePeriods,
@@ -101,6 +103,8 @@ type GameState = Progress & {
   createQuest: (quest: Quest & QuestLook, scope: EditScope, id?: string) => 'ok' | 'duplicate' | 'full';
   /** Set a quest's picture and repeat days. */
   setQuestLook: (id: string, look: QuestLook) => void;
+  /** Save a dragged order for one section (its quest ids, top first). */
+  reorderQuests: (ids: string[]) => void;
   /** Complete the first open quest matching `match` (used when a log proves the quest was done). Returns it, or null. */
   autoComplete: (match: (q: ActiveQuest) => boolean) => ActiveQuest | null;
   clearLevelUp: () => void;
@@ -290,6 +294,12 @@ export const useGame = create<GameState>()(
         if (next) set({ ...next, quests: toQuests(s.plan, next.extraQuests, next.questEdits), progressUpdatedAt: Date.now(), progressDirty: true });
       },
 
+      reorderQuests: (ids) => {
+        const s = get();
+        const questEdits = { ...(s.questEdits ?? emptyEdits()), order: mergeOrder(s.questEdits?.order, ids) };
+        set({ questEdits, progressUpdatedAt: Date.now(), progressDirty: true });
+      },
+
       createQuest: (quest, scope, newId) => {
         const s = get();
         const keys = nowKeys();
@@ -414,6 +424,7 @@ export function streak(activeDays: string[]): number {
 export function useToday(): { quests: ActiveQuest[]; training: TrainingDay | null; workedOutToday: boolean } {
   const quests = useGame((s) => s.quests);
   const periodEdits = useGame((s) => s.periodEdits);
+  const order = useGame((s) => s.questEdits?.order);
   const plan = useGame((s) => s.plan);
   const done = useGame((s) => s.done);
   const workouts = useLogs((s) => s.workouts);
@@ -424,11 +435,11 @@ export function useToday(): { quests: ActiveQuest[]; training: TrainingDay | nul
     const workoutsBeforeToday = week.filter((w) => w.day !== today).length;
     const isDone = (q: ActiveQuest) => (done[periodKey(q)] ?? []).includes(q.id);
     return {
-      quests: questsForToday(applyPeriodEdits(quests, periodEdits, nowKeys()), plan, { workoutsBeforeToday, workedOutToday, isDone }),
+      quests: applyOrder(questsForToday(applyPeriodEdits(quests, periodEdits, nowKeys()), plan, { workoutsBeforeToday, workedOutToday, isDone }), order),
       training: plan ? trainingDay(plan, workoutsBeforeToday, workedOutToday) : null,
       workedOutToday,
     };
-  }, [quests, periodEdits, plan, done, workouts, today]);
+  }, [quests, periodEdits, order, plan, done, workouts, today]);
 }
 
 /** The quest list with today's and this week's one-off edits applied (before the split-day rules). */

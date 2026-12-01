@@ -6,6 +6,7 @@ All photos are from Unsplash (https://unsplash.com) under the Unsplash License: 
 | --- | --- |
 | welcome.jpg | 1476480862126-209bfaa8edc8 |
 | sunrise.jpg | 1470252649378-9c29740c9fa8 |
+| night.jpg | 1470252649378-9c29740c9fa8 (the sunrise photo graded to night, with a moon and stars added) |
 | barbell.jpg, barbell-sq.jpg, tile-body.jpg | 1517836357463-d25dfeac3438 |
 | press.jpg, press-sq.jpg | 1541534741688-6078c6bfb5c5 |
 | bowl.jpg | 1490645935967-10de6ba17061 |

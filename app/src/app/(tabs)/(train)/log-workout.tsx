@@ -12,7 +12,7 @@ import { TextField } from '@/components/text-field';
 import { confirm } from '@/lib/confirm';
 import { leaveLogger } from '@/lib/nav';
 import { num } from '@/lib/format';
-import { itemKey, rankItems, searchItems } from '@/lib/items';
+import { itemKey, orderItems, searchItems } from '@/lib/items';
 import { weekKey } from '@/lib/progress';
 import { isTrainingQuest } from '@/lib/quests';
 import { useGame } from '@/store/game';
@@ -53,7 +53,7 @@ export default function LogWorkout() {
   const [activeRow, setActiveRow] = useState<number | null>(null);
   const query = activeRow != null ? (rows[activeRow]?.name ?? '') : '';
   const options = useMemo(() => {
-    const mine = rankItems(Object.values(saved), now);
+    const mine = orderItems(Object.values(saved), now);
     const common = COMMON.filter((n) => !saved[itemKey(n)]).map((name) => ({ key: itemKey(name), name, sets: 3, reps: 10, weightKg: 0, uses: 0, lastUsed: 0 }));
     const all = [...mine, ...common];
     const q = all.some((o) => o.name === query.trim()) ? '' : query;
@@ -122,7 +122,7 @@ export default function LogWorkout() {
         />
       ) : null}
       <QuickPicks
-        title={Object.keys(saved).length ? 'My exercises' : 'Quick add'}
+        title={Object.keys(saved).length ? 'My exercises' : 'Suggestions'}
         manage="exercises"
         picks={options.map((o) => ({ key: o.key, label: o.name }))}
         selected={rows.map((r) => itemKey(r.name))}

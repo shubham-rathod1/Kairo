@@ -22,6 +22,8 @@ export type QuestEdits = {
   /** plan quest id -> its picture and repeat days, with the plan title so it survives Edit my plan.
    * Added quests keep these on the quest itself. Older records have none. */
   meta?: Record<string, QuestLook & { base: string }>;
+  /** Quest ids in the order the user dragged them to. Ids not listed keep their place after these. */
+  order?: string[];
 };
 
 export type PeriodEdit = { renamed: Record<string, string>; hidden: string[]; added: EditableQuest[] };
@@ -37,6 +39,8 @@ export const QUEST_SIZES = [
   { id: 'm', label: 'Medium', xp: 15 },
   { id: 'l', label: 'Large', xp: 25 },
 ] as const;
+
+const isPlanId = (id: string) => /^q\d+$/.test(id);
 
 export const norm = (title: string) => title.trim().toLowerCase().replace(/\s+/g, ' ');
 
@@ -115,6 +119,9 @@ export function remapEdits(edits: QuestEdits | undefined, next: EditableQuest[],
     const q = find(m.base);
     if (q) (out.meta ??= {})[q.id] = { ...m, base: q.title };
   }
+  // Plan ids are positions and mean other quests in a new plan; the user's own quests keep their place.
+  const kept = (e.order ?? []).filter((id) => !isPlanId(id));
+  if (kept.length) out.order = kept;
   return out;
 }
 
@@ -123,7 +130,6 @@ export type EditState = { quests: EditableQuest[]; extraQuests: EditableQuest[];
 type EditResult = { extraQuests: EditableQuest[]; questEdits: QuestEdits; periodEdits: PeriodEdits };
 export type Scope = 'period' | 'always';
 
-const isPlanId = (id: string) => /^q\d+$/.test(id);
 
 function locate(s: EditState, id: string, keys: PeriodKeys) {
   const oneOff = periodAdds(s.periodEdits, keys).find((q) => q.id === id);
@@ -208,4 +214,20 @@ export function lookIn(s: EditState, id: string, look: QuestLook, keys: PeriodKe
     extraQuests = extraQuests.map((q) => (q.id === id ? apply(q) : q));
   }
   return { extraQuests, questEdits, periodEdits };
+}
+
+/** The list in the user's order: ids in `order` first, in that order, then the rest as they were. */
+export function applyOrder<T extends { id: string }>(quests: T[], order: string[] | undefined): T[] {
+  if (!order?.length) return quests;
+  const at = new Map(order.map((id, i) => [id, i]));
+  return quests
+    .map((q, i) => ({ q, i, o: at.get(q.id) }))
+    .sort((a, b) => (a.o ?? Infinity) - (b.o ?? Infinity) || a.i - b.i)
+    .map((x) => x.q);
+}
+
+/** A section's new order (e.g. the daily quests) merged into the saved order, other sections untouched. */
+export function mergeOrder(order: string[] | undefined, section: string[]): string[] {
+  const moved = new Set(section);
+  return [...section, ...(order ?? []).filter((id) => !moved.has(id))];
 }

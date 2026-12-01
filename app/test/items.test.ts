@@ -75,6 +75,28 @@ describe('ranking', () => {
     assert.deepEqual(searchItems(foods, 'breast chicken', (f) => f.name, now).map((f) => f.key), ['chicken breast 150 g']);
     assert.equal(searchItems(foods, '', (f) => f.name, now).length, 3);
   });
+
+  it('forgives case, spelling mistakes and missing letters', () => {
+    const foods = [
+      { key: 'chicken curry', name: 'Chicken curry', uses: 1, lastUsed: now - 20 * DAY },
+      { key: 'paneer tikka', name: 'Paneer tikka', uses: 9, lastUsed: now },
+      { key: 'rice', name: 'Rice', uses: 2, lastUsed: now },
+    ];
+    const find = (q: string) => searchItems(foods, q, (f) => f.name, now).map((f) => f.key);
+    assert.deepEqual(find('CHIKEN'), ['chicken curry']);
+    assert.deepEqual(find('panner tika'), ['paneer tikka']);
+    assert.deepEqual(find('pnr'), ['paneer tikka']);
+    assert.deepEqual(find('ric'), ['rice']);
+    assert.deepEqual(find('pizza'), []);
+  });
+
+  it('puts a word that starts with the query above a near spelling', () => {
+    const items = [
+      { key: 'rent', name: 'Rent', uses: 1, lastUsed: now - 30 * DAY },
+      { key: 'red bull', name: 'Red bull', uses: 9, lastUsed: now },
+    ];
+    assert.deepEqual(searchItems(items, 'ren', (f) => f.name, now).map((f) => f.key), ['rent', 'red bull']);
+  });
 });
 
 describe('money', () => {
@@ -105,5 +127,17 @@ describe('mergeLibrary', () => {
     assert.equal(m.foods.dal!.proteinG, 18);
     assert.equal(m.foods.dal!.uses, 3);
     assert.equal(m.foods.oats, undefined);
+  });
+});
+
+describe('quick pick order', () => {
+  it('shows new items first, then the dragged ones in their order', async () => {
+    const { orderItems } = await import('../src/lib/items.ts');
+    const items = [
+      { key: 'a', uses: 1, lastUsed: now, pos: 1 },
+      { key: 'b', uses: 9, lastUsed: now, pos: 0 },
+      { key: 'new', uses: 1, lastUsed: now },
+    ];
+    assert.deepEqual(orderItems(items, now).map((i) => i.key), ['new', 'b', 'a']);
   });
 });

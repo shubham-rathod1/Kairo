@@ -3,7 +3,8 @@
  * Pure and import-free so it runs under `node --test` (see test/items.test.ts).
  */
 
-type Usage = { key: string; uses: number; lastUsed: number };
+/** `pos`: where the user dragged it in Quick Picks (0 = top); items never dragged have none. */
+type Usage = { key: string; uses: number; lastUsed: number; pos?: number };
 export type SavedFood = Usage & { name: string; calories: number; proteinG: number };
 export type SavedExercise = Usage & { name: string; sets: number; reps: number; weightKg: number };
 export type SavedMoney = Usage & { type: 'expense' | 'income'; note: string; category: string; amount: number };
@@ -41,6 +42,16 @@ export function rankItems<T extends Usage>(items: T[], now: number): T[] {
 }
 
 /**
+ * The user's arrangement: items they have not placed yet (new ones) come first, best first, then the
+ * ones they dragged, in their order.
+ */
+export function orderItems<T extends Usage>(items: T[], now: number): T[] {
+  const loose = rankItems(items.filter((i) => i.pos == null), now);
+  const placed = items.filter((i) => i.pos != null).sort((a, b) => a.pos! - b.pos!);
+  return [...loose, ...placed];
+}
+
+/**
  * Record a use: a new item is added, a known one counts one more use. `keepValues` keeps the saved
  * numbers (the user changed them for this one log but did not ask to update the saved item).
  */
@@ -59,11 +70,75 @@ export function capItems<T extends Usage>(table: Record<string, T>, cap: number,
   return Object.fromEntries(rankItems(rows, now).slice(0, cap).map((r) => [r.key, r]));
 }
 
-/** Items whose label contains every word of the query, best first. */
+/** Optimal string alignment distance (Levenshtein plus swapped neighbours), stopping early past `max`. */
+export function editDistance(a: string, b: string, max = 3): number {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  const prev2: number[] = [];
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    let best = i;
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      let v = Math.min(prev[j]! + 1, cur[j - 1]! + 1, prev[j - 1]! + cost);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, prev2[j - 2]! + 1);
+      cur[j] = v;
+      best = Math.min(best, v);
+    }
+    if (best > max) return max + 1;
+    prev2.splice(0, prev2.length, ...prev);
+    prev = cur;
+  }
+  return prev[b.length]!;
+}
+
+const inOrder = (word: string, w: string) => {
+  let i = 0;
+  for (const ch of w) if (ch === word[i]) i++;
+  return i === word.length;
+};
+
+/** Typos allowed in a typed word: none for very short words, one up to 5 letters, two beyond. */
+const typos = (len: number) => (len <= 2 ? 0 : len <= 5 ? 1 : 2);
+
+/**
+ * How well one typed word matches a label (0 = not at all): a word starting with it beats one
+ * containing it, which beats a near spelling ("chiken" for chicken, "panner" for paneer), which beats
+ * the letters appearing in order ("pnr" for paneer).
+ */
+export function wordMatch(word: string, label: string, words: string[]): number {
+  if (words.some((w) => w.startsWith(word))) return 4;
+  if (label.includes(word)) return 3;
+  const max = typos(word.length);
+  if (max && words.some((w) => editDistance(word, w, max) <= max || (w.length > word.length && editDistance(word, w.slice(0, word.length), max) <= max))) return 2;
+  // Letters in order inside one word that starts the same ("pnr" for paneer, "chkn" for chicken).
+  if (word.length >= 3 && words.some((w) => w[0] === word[0] && inOrder(word, w))) return 1;
+  return 0;
+}
+
+/**
+ * Forgiving search: case and extra spaces never matter, small spelling mistakes still find the item,
+ * and every typed word has to match. Best matches first, then the most used and recent.
+ */
 export function searchItems<T extends Usage>(items: T[], query: string, label: (t: T) => string, now: number): T[] {
-  const words = itemKey(query).split(' ').filter(Boolean);
-  const hits = words.length ? items.filter((t) => words.every((w) => itemKey(label(t)).includes(w))) : items;
-  return rankItems(hits, now);
+  const typed = itemKey(query).split(' ').filter(Boolean);
+  if (!typed.length) return rankItems(items, now);
+  const scored: { t: T; score: number }[] = [];
+  for (const t of items) {
+    const text = itemKey(label(t));
+    const words = text.split(/[^a-z0-9]+/).filter(Boolean);
+    let score = 0;
+    for (const w of typed) {
+      const m = wordMatch(w, text, words);
+      if (!m) {
+        score = 0;
+        break;
+      }
+      score += m;
+    }
+    if (score) scored.push({ t, score });
+  }
+  return scored.sort((a, b) => b.score - a.score || itemScore(b.t, now) - itemScore(a.t, now) || b.t.lastUsed - a.t.lastUsed).map((x) => x.t);
 }
 
 /** The category last used with this note ("Rent" -> "Housing"), or null. */

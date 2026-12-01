@@ -105,3 +105,18 @@ describe('quest alerts', () => {
     assert.equal(planned[0]!.title, 'In 1 hr: Gym');
   });
 });
+
+describe('quest order', () => {
+  const qs = [{ id: 'q0' }, { id: 'q1' }, { id: 'xa' }, { id: 'xb' }];
+  it('puts dragged ids first in their order, the rest after as they were', async () => {
+    const { applyOrder, mergeOrder } = await import('../src/lib/quest-edits.ts');
+    assert.deepEqual(applyOrder(qs, ['xb', 'q0']).map((q) => q.id), ['xb', 'q0', 'q1', 'xa']);
+    assert.deepEqual(applyOrder(qs, undefined).map((q) => q.id), ['q0', 'q1', 'xa', 'xb']);
+    assert.deepEqual(mergeOrder(['w1', 'q0', 'q1'], ['q1', 'q0']), ['q1', 'q0', 'w1']);
+  });
+
+  it('drops plan positions from the order after Edit my plan, keeps the user’s own quests', () => {
+    const next = remapEdits({ renamed: {}, hidden: {}, order: ['xa', 'q0', 'xb'] }, [], () => false);
+    assert.deepEqual(next.order, ['xa', 'xb']);
+  });
+});

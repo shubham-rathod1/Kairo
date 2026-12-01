@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { AppText } from '@/components/app-text';
 import { Icon } from '@/components/icon';
 import { PhotoChip, PhotoHero } from '@/components/section';
-import { PHOTOS } from '@/lib/photos';
+import { heroPhoto } from '@/lib/photos';
 import { dayKey, levelFromXp, nextTier, tierForLevel } from '@/lib/progress';
 import { alpha, radius, space, useTheme } from '@/theme';
 
@@ -21,7 +21,7 @@ function lastSeven(activeDays: string[]) {
 
 /**
  * Hero on Quests: rank chip, the level as one big number, the flame streak with the last 7 days
- * as dots, and a bar to the next level. On a sunrise photo; gold marks the streak and XP.
+ * as dots, and a bar to the next level. On a sunrise photo by day and a moonlit one at night; gold marks the streak and XP.
  */
 export function StatusCard({ totalXp, streak, activeDays = [] }: { name?: string; totalXp: number; streak: number; activeDays?: string[] }) {
   const c = useTheme();
@@ -34,7 +34,7 @@ export function StatusCard({ totalXp, streak, activeDays = [] }: { name?: string
 
   return (
     <PhotoHero
-      source={PHOTOS.sunrise}
+      source={heroPhoto()}
       height={240}
       top={
         <>

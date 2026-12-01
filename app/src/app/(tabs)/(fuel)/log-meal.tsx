@@ -6,12 +6,13 @@ import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { Chip } from '@/components/chip';
 import { FormScreen } from '@/components/form-screen';
+import { Icon } from '@/components/icon';
 import { QuickPicks } from '@/components/quick-picks';
 import { TextField } from '@/components/text-field';
 import { confirm } from '@/lib/confirm';
 import { leaveLogger } from '@/lib/nav';
 import { foodsFor } from '@/lib/foods';
-import { foodChanged, itemKey, rankItems, searchItems } from '@/lib/items';
+import { foodChanged, itemKey, orderItems, searchItems } from '@/lib/items';
 import { num } from '@/lib/format';
 import { dayKey } from '@/lib/progress';
 import { isProteinQuest } from '@/lib/quests';
@@ -19,10 +20,11 @@ import { useGame } from '@/store/game';
 import { useItems } from '@/store/items';
 import { useLogs, visible } from '@/store/logs';
 import { toastSaved } from '@/store/toast';
-import { space } from '@/theme';
+import { radius, space, useTheme } from '@/theme';
 import { decimalInput } from '@/lib/numbers';
 
 export default function LogMeal() {
+  const c = useTheme();
   const diet = useGame((s) => s.profile?.diet ?? 'any');
   const target = useGame((s) => s.plan?.diet.dailyProteinG ?? null);
   const autoComplete = useGame((s) => s.autoComplete);
@@ -40,11 +42,13 @@ export default function LogMeal() {
   const saveFood = useItems((s) => s.saveFood);
   const [picked, setPicked] = useState<string | null>(null);
   const [updateSaved, setUpdateSaved] = useState(false);
+  // Meals logged on this visit with "Save and add another", so several go in one after another.
+  const [loggedNow, setLoggedNow] = useState<string[]>([]);
 
   // My foods first (recent and most used), then the built-in portions for this diet. Typing a name searches both.
   const [now] = useState(() => Date.now());
   const options = useMemo(() => {
-    const mine = rankItems(Object.values(saved), now);
+    const mine = orderItems(Object.values(saved), now);
     const builtIn = foodsFor(diet)
       .filter((f) => !saved[itemKey(f.name)])
       .map((f) => ({ key: itemKey(f.name), name: f.name, calories: f.calories, proteinG: f.proteinG, uses: 0, lastUsed: 0 }));
@@ -55,7 +59,7 @@ export default function LogMeal() {
   const savedFood = saved[itemKey(name)];
   const changedSaved = foodChanged(savedFood, Math.round(num(calories)), Math.round(num(protein)));
 
-  const logMeal = (data: { name: string; proteinG: number; calories: number }) => {
+  const logMeal = (data: { name: string; proteinG: number; calories: number }, stay = false) => {
     if (editing) update('meals', existing.id, data);
     else add('meals', data);
     // New meals join My meals; a known one counts a use and keeps its saved numbers unless the user asked to update them.
@@ -64,8 +68,18 @@ export default function LogMeal() {
     const today = visible(useLogs.getState().meals).filter((m) => m.day === dayKey());
     const cleared = target && today.reduce((n, m) => n + m.proteinG, 0) >= target ? autoComplete(isProteinQuest) : null;
     toastSaved(editing ? 'Meal updated' : 'Meal saved', cleared);
+    if (stay) {
+      setLoggedNow((l) => [...l, data.name]);
+      setName('');
+      setProtein('');
+      setCalories('');
+      setPicked(null);
+      setUpdateSaved(false);
+      return;
+    }
     leaveLogger(from);
   };
+  const formData = () => ({ name: name.trim(), proteinG: Math.round(num(protein)), calories: Math.round(num(calories)) });
 
   if (id && !editing) {
     return (
@@ -79,8 +93,8 @@ export default function LogMeal() {
     <FormScreen
       title={editing ? 'Edit Meal' : 'What did you eat?'}
       body={editing ? "Today's protein and calories use the new numbers as soon as you save." : 'Tap a meal you had before, or type a new one. New meals are saved for next time.'}
-      cta={editing ? 'Save changes' : 'Save meal'}
-      canSubmit={name.trim().length > 0}
+      cta={editing ? 'Save changes' : loggedNow.length && !name.trim() ? 'Done' : 'Save meal'}
+      canSubmit={name.trim().length > 0 || loggedNow.length > 0}
       footer={
         editing ? (
           <Button
@@ -94,15 +108,22 @@ export default function LogMeal() {
               })
             }
           />
-        ) : undefined
+        ) : (
+          <Button label="Save and add another" variant="tonal" icon="add" disabled={!name.trim()} onPress={() => logMeal(formData(), true)} />
+        )
       }
-      onSubmit={() => {
-        const data = { name: name.trim(), proteinG: Math.round(num(protein)), calories: Math.round(num(calories)) };
-        logMeal(data);
-      }}>
+      onSubmit={() => (name.trim() ? logMeal(formData()) : leaveLogger(from))}>
       {editing ? <Stack.Screen options={{ title: 'Edit Meal' }} /> : null}
+      {loggedNow.length ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, borderRadius: radius.md, backgroundColor: c.accentSoft }}>
+          <Icon name="checkCircle" size={20} color={c.accentText} />
+          <AppText variant="bodySmall" style={{ flex: 1, color: c.accentText }} numberOfLines={2}>
+            Logged {loggedNow.length === 1 ? `“${loggedNow[0]}”` : `${loggedNow.length} meals: ${loggedNow.join(', ')}`}. Add the next one, or tap Done.
+          </AppText>
+        </View>
+      ) : null}
       <QuickPicks
-        title={Object.keys(saved).length ? 'My meals' : 'Quick picks'}
+        title={Object.keys(saved).length ? 'My meals' : 'Suggestions'}
         manage="foods"
         picks={options.map((f) => ({ key: f.key, label: f.name }))}
         selected={picked ? [picked] : []}

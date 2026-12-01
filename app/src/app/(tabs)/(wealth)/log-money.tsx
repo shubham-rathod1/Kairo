@@ -1,23 +1,26 @@
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
+import { View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { Chip, ChipGroup } from '@/components/chip';
 import { FormScreen } from '@/components/form-screen';
+import { Icon } from '@/components/icon';
 import { QuickPicks } from '@/components/quick-picks';
 import { Segmented } from '@/components/segmented';
 import { TextField } from '@/components/text-field';
 import { confirm } from '@/lib/confirm';
 import { leaveLogger } from '@/lib/nav';
 import { money, num } from '@/lib/format';
-import { lastCategoryFor, rankItems, searchItems, type SavedMoney } from '@/lib/items';
+import { lastCategoryFor, orderItems, searchItems, type SavedMoney } from '@/lib/items';
 import { isExpenseQuest } from '@/lib/quests';
 import { useGame } from '@/store/game';
 import { useItems } from '@/store/items';
 import { useLogs } from '@/store/logs';
 import { toastSaved } from '@/store/toast';
 import { decimalInput } from '@/lib/numbers';
+import { radius, space, useTheme } from '@/theme';
 
 const CATEGORIES = {
   expense: ['Food', 'Groceries', 'Rent', 'Transport', 'Bills', 'Shopping', 'Health', 'Fun', 'Learning', 'Other'],
@@ -25,6 +28,7 @@ const CATEGORIES = {
 };
 
 export default function LogMoney() {
+  const c = useTheme();
   const currency = useGame((s) => s.profile?.currency ?? 'INR');
   const autoComplete = useGame((s) => s.autoComplete);
   const add = useLogs((s) => s.add);
@@ -42,25 +46,36 @@ export default function LogMoney() {
   const saveMoney = useItems((s) => s.saveMoney);
   const [now] = useState(() => Date.now());
   const [picked, setPicked] = useState<string | null>(null);
+  // Entries logged on this visit with "Save and add another".
+  const [loggedNow, setLoggedNow] = useState<string[]>([]);
   const fmt = money(currency);
   // Entries you log often ("Rent ₹15,000 · Housing"), best first. Typing a note searches them.
   const options = useMemo(() => {
     const mine = Object.values(saved).filter((m) => m.type === type);
-    return (picked || !note.trim() ? rankItems(mine, now) : searchItems(mine, note, (m) => `${m.note} ${m.category}`, now)).slice(0, 16);
+    return (picked || !note.trim() ? orderItems(mine, now) : searchItems(mine, note, (m) => `${m.note} ${m.category}`, now)).slice(0, 16);
   }, [saved, type, note, picked, now]);
   const label = (m: SavedMoney) => `${m.note} ${fmt.format(m.amount)} · ${m.category}`;
-  const logEntry = (data: { type: 'expense' | 'income'; amount: number; category: string; note?: string }) => {
+  const logEntry = (data: { type: 'expense' | 'income'; amount: number; category: string; note?: string }, stay = false) => {
     if (editing) {
       update('transactions', existing.id, data);
       toastSaved('Entry updated', null);
     } else {
       add('transactions', data);
-      // An entry with a note joins My items, so next time it is one tap.
+      // An entry with a note joins Quick Picks, so next time it is one tap.
       saveMoney({ type: data.type, amount: data.amount, category: data.category, note: data.note ?? '' });
       toastSaved(data.type === 'expense' ? 'Expense saved' : 'Income saved', data.type === 'expense' ? autoComplete(isExpenseQuest) : null);
     }
+    if (stay) {
+      setLoggedNow((l) => [...l, data.note || data.category]);
+      setAmount('');
+      setNote('');
+      setPicked(null);
+      return;
+    }
     leaveLogger(from);
   };
+  const entry = () => ({ type, amount: num(amount), category, note: note.trim() || undefined });
+  const ready = num(amount) > 0 && !!category;
   // Categories from older versions or other phones still show, so editing never drops them.
   const categories = CATEGORIES[type].includes(category) ? CATEGORIES[type] : [category, ...CATEGORIES[type]];
 
@@ -76,9 +91,9 @@ export default function LogMoney() {
     <FormScreen
       title={editing ? (type === 'expense' ? 'Edit Expense' : 'Edit Income') : type === 'expense' ? 'Where did it go?' : 'Money In'}
       body={editing ? 'Your budget and spending check use the new numbers as soon as you save.' : undefined}
-      cta={editing ? 'Save changes' : 'Save'}
-      canSubmit={num(amount) > 0 && !!category}
-      onSubmit={() => logEntry({ type, amount: num(amount), category, note: note.trim() || undefined })}
+      cta={editing ? 'Save changes' : loggedNow.length && !ready ? 'Done' : 'Save'}
+      canSubmit={ready || loggedNow.length > 0}
+      onSubmit={() => (ready ? logEntry(entry()) : leaveLogger(from))}
       footer={
         editing ? (
           <Button
@@ -92,9 +107,19 @@ export default function LogMoney() {
               })
             }
           />
-        ) : undefined
+        ) : (
+          <Button label="Save and add another" variant="tonal" icon="add" disabled={!ready} onPress={() => logEntry(entry(), true)} />
+        )
       }>
       {editing ? <Stack.Screen options={{ title: 'Edit Transaction' }} /> : null}
+      {loggedNow.length ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, borderRadius: radius.md, backgroundColor: c.accentSoft }}>
+          <Icon name="checkCircle" size={20} color={c.accentText} />
+          <AppText variant="bodySmall" style={{ flex: 1, color: c.accentText }} numberOfLines={2}>
+            Logged {loggedNow.length === 1 ? `“${loggedNow[0]}”` : `${loggedNow.length}: ${loggedNow.join(', ')}`}. Add the next one, or tap Done.
+          </AppText>
+        </View>
+      ) : null}
       <Segmented
         value={type}
         onChange={(v) => {

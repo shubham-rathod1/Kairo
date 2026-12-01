@@ -20,6 +20,8 @@ type ItemsState = Library & {
   /** Change a saved item from My items. A new name moves it to the new key. */
   edit: <K extends ItemKind>(kind: K, key: string, patch: Partial<Library[K][string]>) => void;
   remove: (kind: ItemKind, key: string) => void;
+  /** Save a dragged order for one kind: keys top first. */
+  reorder: (kind: ItemKind, keys: string[]) => void;
   applyRemote: (lib: Partial<Library>, updatedAt: number) => void;
   markClean: (updatedAt: number) => void;
   reset: () => void;
@@ -71,6 +73,18 @@ export const useItems = create<ItemsState>()(
       remove: (kind, key) => {
         const { [key]: _gone, ...rest } = get()[kind];
         set({ [kind]: rest, removed: add(get().removed, `${kind}|${key}`), ...touched() } as Partial<ItemsState>);
+      },
+
+      reorder: (kind, keys) => {
+        const table = { ...(get()[kind] as Record<string, Library[typeof kind][string]>) };
+        let changed = get().changed;
+        keys.forEach((k, pos) => {
+          const cur = table[k];
+          if (!cur || cur.pos === pos) return;
+          table[k] = { ...cur, pos };
+          changed = add(changed, `${kind}|${k}`);
+        });
+        set({ [kind]: table, changed, ...touched() } as Partial<ItemsState>);
       },
 
       applyRemote: (lib, updatedAt) => {

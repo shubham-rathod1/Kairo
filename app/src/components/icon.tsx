@@ -52,6 +52,7 @@ import { GraduationCapIcon } from 'phosphor-react-native/src/icons/GraduationCap
 import { CaretDownIcon } from 'phosphor-react-native/src/icons/CaretDown';
 import { GearSixIcon } from 'phosphor-react-native/src/icons/GearSix';
 
+import { DotsSixVerticalIcon } from 'phosphor-react-native/src/icons/DotsSixVertical';
 import { ClockIcon } from 'phosphor-react-native/src/icons/Clock';
 import { ImageIcon } from 'phosphor-react-native/src/icons/Image';
 import { CoffeeIcon } from 'phosphor-react-native/src/icons/Coffee';
@@ -141,6 +142,7 @@ const ICONS = {
   undo: ArrowCounterClockwiseIcon,
   // Quest pictures (icon tab of the picture picker) and the time row
   clock: ClockIcon,
+  drag: DotsSixVerticalIcon,
   image: ImageIcon,
   coffee: CoffeeIcon,
   leaf: LeafIcon,

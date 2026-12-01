@@ -9,6 +9,7 @@ import type { Stat } from '@/lib/plan/types';
 export const PHOTOS = {
   welcome: require('../../assets/images/photos/welcome.jpg'),
   sunrise: require('../../assets/images/photos/sunrise.jpg'),
+  night: require('../../assets/images/photos/night.jpg'),
   barbell: require('../../assets/images/photos/barbell.jpg'),
   press: require('../../assets/images/photos/press.jpg'),
   bowl: require('../../assets/images/photos/bowl.jpg'),
@@ -48,3 +49,6 @@ export function dreamPhoto(title: string): ImageSource {
   if (/(run|marathon|race|fit|body|weight|muscle|gym)/.test(t)) return PHOTOS.runners;
   return PHOTOS.plant;
 }
+
+/** The Quests hero: the sunrise field by day, the same field by moonlight from 6 PM to 5 AM (phone time). */
+export const heroPhoto = (hour = new Date().getHours()): ImageSource => (hour >= 18 || hour < 5 ? PHOTOS.night : PHOTOS.sunrise);

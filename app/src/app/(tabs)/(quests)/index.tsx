@@ -4,7 +4,6 @@ import { Alert, Pressable, ScrollView, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { ChatIconButton } from '@/components/chat-button';
-import { Avatar } from '@/components/avatar';
 import { DayCleared } from '@/components/celebration';
 import { DailyReportCard } from '@/components/daily-report';
 import { Icon } from '@/components/icon';
@@ -13,6 +12,7 @@ import { LevelUp } from '@/components/level-up';
 import { Button } from '@/components/button';
 import { FoldRow, ShowAll } from '@/components/fold';
 import { AddQuestRow, QuestEditRow, QuestRow } from '@/components/quest-row';
+import { SortableList } from '@/components/sortable-list';
 import { ReminderPrompt } from '@/components/reminder-prompt';
 import { EmptyState, Section } from '@/components/section';
 import { TabScreen } from '@/components/screen';
@@ -45,6 +45,7 @@ export default function QuestsScreen() {
   const totalXp = useGame((s) => s.totalXp);
   const activeDays = useGame((s) => s.activeDays);
   const toggle = useGame((s) => s.toggleQuest);
+  const reorder = useGame((s) => s.reorderQuests);
   const pendingLevelUp = useGame((s) => s.pendingLevelUp);
   const clearLevelUp = useGame((s) => s.clearLevelUp);
 
@@ -129,9 +130,7 @@ export default function QuestsScreen() {
     if (editing === section) {
       return (
         <View style={{ gap: space.sm }}>
-          {list.map((q) => (
-            <QuestEditRow key={q.id} quest={q} onRename={() => editQuest(q)} onRemove={() => askRemoveQuest(q)} />
-          ))}
+          <SortableList items={list} keyOf={(q) => q.id} onReorder={reorder} renderItem={(q, handle) => <QuestEditRow quest={q} handle={handle} onRename={() => editQuest(q)} onRemove={() => askRemoveQuest(q)} />} />
           {addRow(section)}
         </View>
       );
@@ -221,14 +220,7 @@ export default function QuestsScreen() {
         onScrollY={(y) => {
           offset.current = y;
         }}
-        accessory={
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-            <ChatIconButton />
-            <Pressable accessibilityRole="button" accessibilityLabel="Open status" onPress={() => router.navigate('/status')} hitSlop={8}>
-              <Avatar name={name} colors={colors} />
-            </Pressable>
-          </View>
-        }>
+        accessory={<ChatIconButton />}>
         <UpdateBanner />
 
         <TourSpot id="level">

@@ -1,3 +1,4 @@
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useFonts } from 'expo-font';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
@@ -61,6 +62,7 @@ export default function RootLayout() {
   const signedIn = status === 'signedIn';
   const nav = light ? DefaultTheme : DarkTheme;
   return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
     <QueryClientProvider client={queryClient}>
       <ThemeProvider value={{ ...nav, colors: { ...nav.colors, background: c.background, card: c.background, primary: c.primary, text: c.onSurface } }}>
         <StatusBar style={light ? 'dark' : 'light'} />
@@ -76,7 +78,7 @@ export default function RootLayout() {
             <Stack.Screen name="quest-edit" options={{ ...stackOptions(c), headerShown: true, title: '', presentation: 'modal' }} />
             <Stack.Screen name="quest-picture" options={{ ...stackOptions(c), headerShown: true, title: 'Choose Picture', presentation: 'modal' }} />
             <Stack.Screen name="quest-list" options={{ ...stackOptions(c), headerShown: true, title: 'Quests' }} />
-            <Stack.Screen name="my-items" options={{ ...stackOptions(c), headerShown: true, title: 'My Items' }} />
+            <Stack.Screen name="my-items" options={{ ...stackOptions(c), headerShown: true, title: 'Quick Picks' }} />
             <Stack.Screen name="my-item" options={{ ...stackOptions(c), headerShown: true, title: '', presentation: 'modal' }} />
             <Stack.Screen name="reports" options={{ ...stackOptions(c), headerShown: true, title: 'Reports' }} />
             <Stack.Screen name="plan/index" options={{ ...stackOptions(c), headerShown: true, title: 'Edit My Plan' }} />
@@ -95,5 +97,6 @@ export default function RootLayout() {
         <Toast />
       </ThemeProvider>
     </QueryClientProvider>
+    </GestureHandlerRootView>
   );
 }
