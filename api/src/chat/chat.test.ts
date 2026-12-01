@@ -31,7 +31,8 @@ const today: Today = {
   ],
   meals: { count: 1, proteinG: 30, calories: 600 },
   savedFoods: [{ name: 'Moong dal chilla', proteinG: 14, calories: 220 }],
-  savedExercises: [],
+  savedExercises: [{ name: 'Hindu pushups' }],
+  savedMoney: [{ type: 'expense', note: 'Netflix', category: 'Fun', amount: 199 }],
 };
 const ctx = buildContext(profile, plan, today);
 const msgs = (...texts: string[]): ChatInput['messages'] => texts.map((text, i) => ({ role: i % 2 ? 'assistant' : 'user', text }));
@@ -122,8 +123,44 @@ describe('actions: a fixed list, rebuilt and checked', () => {
       { type: 'add_quest', title: 'Stretch for 10 minutes', stat: 'discipline', cadence: 'daily', scope: 'today' },
     ]);
   });
-  it('will not add a duplicate, an unsafe or an off-topic quest', () => {
-    expect(run([{ type: 'add_quest', title: 'drink 8 glasses of water' }, { type: 'add_quest', title: 'Buy bitcoin daily' }, { type: 'add_quest', title: 'Write python code' }])).toEqual([]);
+  it('will not add an unsafe or an off-topic quest', () => {
+    expect(run([{ type: 'add_quest', title: 'Buy bitcoin daily' }, { type: 'add_quest', title: 'Write python code' }])).toEqual([]);
+  });
+  it('a quest the user already has keeps its exact title, so the phone says it is there', () => {
+    expect(run([{ type: 'add_quest', title: 'drink 8 glasses of water', stat: 'discipline' }])).toEqual([
+      { type: 'add_quest', title: 'Drink 8 glasses of water', stat: 'vitality', cadence: 'daily', scope: 'today' },
+    ]);
+    // Different numbers are a different quest.
+    expect(run([{ type: 'add_quest', title: 'Read 20 pages', stat: 'intellect' }])[0]).toMatchObject({ title: 'Read 20 pages' });
+  });
+  it('a saved exercise or food added as a quest uses its exact saved name', () => {
+    expect(run([{ type: 'add_quest', title: 'pushups', stat: 'strength' }])[0]).toMatchObject({ title: 'Hindu pushups', stat: 'strength' });
+    expect(run([{ type: 'add_quest', title: 'Eat dal chilla', stat: 'vitality' }])[0]).toMatchObject({ title: 'Moong dal chilla' });
+  });
+  it('ticks a quest named by title when the id is missing', () => {
+    expect(run([{ type: 'tick_quest', title: 'water' }])).toEqual([{ type: 'tick_quest', questId: 'p1', title: 'Drink 8 glasses of water' }]);
+  });
+  it('renames a quest the phone sent, never into a duplicate', () => {
+    expect(run([{ type: 'update_quest', questId: 'p1', title: 'Drink 3 litres of water', scope: 'always' }])).toEqual([
+      { type: 'update_quest', questId: 'p1', from: 'Drink 8 glasses of water', title: 'Drink 3 litres of water', scope: 'always' },
+    ]);
+    expect(run([{ type: 'update_quest', questId: 'p1', title: 'Read 10 pages' }, { type: 'update_quest', questId: 'evil', title: 'Walk' }])).toEqual([]);
+  });
+  it('logs water: small counts freely, a bigger total only when typed, ml in glasses', () => {
+    expect(run([{ type: 'log_water', mode: 'add' }], 'had a glass of water')).toEqual([{ type: 'log_water', mode: 'add', glasses: 1 }]);
+    expect(run([{ type: 'log_water', mode: 'set', glasses: 6 }], 'set water to 6 glasses')).toEqual([{ type: 'log_water', mode: 'set', glasses: 6 }]);
+    expect(run([{ type: 'log_water', mode: 'set', glasses: 9 }], 'fill my water')).toEqual([]);
+    expect(run([{ type: 'log_water', mode: 'add', ml: 500 }], 'drank 500 ml')).toEqual([{ type: 'log_water', mode: 'add', glasses: 2 }]);
+    expect(run([{ type: 'log_water', mode: 'remove', glasses: 1 }], 'remove one glass')).toEqual([{ type: 'log_water', mode: 'remove', glasses: 1 }]);
+  });
+  it('a saved money entry brings its own amount and note', () => {
+    expect(run([{ type: 'log_money', kind: 'expense', note: 'netflix', category: 'Other' }], 'log my netflix')).toEqual([
+      { type: 'log_money', kind: 'expense', amount: 199, category: 'Fun', note: 'Netflix' },
+    ]);
+    expect(run([{ type: 'log_money', kind: 'expense', note: 'netflix', amount: 999 }], 'log my netflix')).toEqual([]);
+  });
+  it('a saved food is logged under its exact name', () => {
+    expect(run([{ type: 'log_meal', name: 'chilla' }], 'log my chilla')).toEqual([{ type: 'log_meal', name: 'Moong dal chilla', proteinG: 14, calories: 220 }]);
   });
   it('ticks and clears only quests the phone sent, by their id', () => {
     expect(run([{ type: 'tick_quest', questId: 'p1' }, { type: 'tick_quest', questId: 'p2' }, { type: 'tick_quest', questId: 'evil' }, { type: 'remove_quest', questId: 'p2', scope: 'always' }])).toEqual([
