@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { useEffect, useRef } from 'react';
 import { Pressable, View } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { AppText } from '@/components/app-text';
 import { IconTile } from '@/components/bits';
@@ -12,7 +12,7 @@ import { STAT_COLORS, alpha, motion, radius, space, useTheme } from '@/theme';
 
 /**
  * Quest card: stat-coloured tile, title, stat + cadence, XP reward and a big round check.
- * Completed cards dim, the check fills with the stat colour and pops. With onOpen the row body opens
+ * Completed cards dim and the check fills green, without a bounce. With onOpen the row body opens
  * that quest's logger (a chevron shows it) and only the check ticks it.
  */
 export function QuestRow({
@@ -34,22 +34,19 @@ export function QuestRow({
   divider?: boolean;
 }) {
   const c = useTheme();
-  const pop = useSharedValue(1);
   const color = STAT_COLORS[quest.stat];
 
   // "+N XP" floats up from the check when the quest is completed (by a tap or by a log), not on mount.
   const float = useSharedValue(0);
   const wasDone = useRef(done);
   useEffect(() => {
-    if (done) pop.value = withSequence(withSpring(1.2, { damping: 7 }), withSpring(1));
     if (done && !wasDone.current) {
       float.value = 0;
       float.value = withTiming(1, { duration: motion.slow + 300, easing: Easing.out(Easing.cubic) });
     }
     wasDone.current = done;
-  }, [done, pop, float]);
+  }, [done, float]);
 
-  const checkStyle = useAnimatedStyle(() => ({ transform: [{ scale: pop.value }] }));
   const floatStyle = useAnimatedStyle(() => ({
     opacity: float.value === 0 ? 0 : float.value < 0.2 ? float.value * 5 : 1 - (float.value - 0.2) / 0.8,
     transform: [{ translateY: -22 * float.value }],
@@ -116,21 +113,19 @@ export function QuestRow({
           onPress={toggle}
           hitSlop={8}
           style={{ paddingLeft: space.xs, paddingRight: space.lg, alignSelf: 'stretch', justifyContent: 'center' }}>
-          <Animated.View style={checkStyle}>
-            <View
-              style={{
-                width: 36,
-                height: 36,
-                borderRadius: 18,
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: done ? c.success : 'transparent',
-                borderWidth: done ? 0 : 2,
-                borderColor: c.outlineVariant,
-              }}>
-              {done ? <Icon name="check" size={22} color={c.background} /> : null}
-            </View>
-          </Animated.View>
+          <View
+            style={{
+              width: 28,
+              height: 28,
+              borderRadius: 14,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: done ? c.success : 'transparent',
+              borderWidth: done ? 0 : 2,
+              borderColor: c.outlineVariant,
+            }}>
+            {done ? <Icon name="check" size={17} color={c.background} /> : null}
+          </View>
           <Animated.View pointerEvents="none" style={[{ position: 'absolute', right: space.sm, top: 26, alignItems: 'center' }, floatStyle]}>
             <AppText variant="labelSmall" color="tertiary" style={{ letterSpacing: 0.4 }}>
               +{quest.xp} XP
