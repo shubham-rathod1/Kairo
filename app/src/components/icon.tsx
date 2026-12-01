@@ -52,6 +52,34 @@ import { GraduationCapIcon } from 'phosphor-react-native/src/icons/GraduationCap
 import { CaretDownIcon } from 'phosphor-react-native/src/icons/CaretDown';
 import { GearSixIcon } from 'phosphor-react-native/src/icons/GearSix';
 
+import { ClockIcon } from 'phosphor-react-native/src/icons/Clock';
+import { ImageIcon } from 'phosphor-react-native/src/icons/Image';
+import { CoffeeIcon } from 'phosphor-react-native/src/icons/Coffee';
+import { LeafIcon } from 'phosphor-react-native/src/icons/Leaf';
+import { PillIcon } from 'phosphor-react-native/src/icons/Pill';
+import { MusicNotesIcon } from 'phosphor-react-native/src/icons/MusicNotes';
+import { CodeIcon } from 'phosphor-react-native/src/icons/Code';
+import { PenNibIcon } from 'phosphor-react-native/src/icons/PenNib';
+import { SunIcon } from 'phosphor-react-native/src/icons/Sun';
+import { BroomIcon } from 'phosphor-react-native/src/icons/Broom';
+import { DogIcon } from 'phosphor-react-native/src/icons/Dog';
+import { PlantIcon } from 'phosphor-react-native/src/icons/Plant';
+import { PersonSimpleWalkIcon } from 'phosphor-react-native/src/icons/PersonSimpleWalk';
+import { PersonSimpleSwimIcon } from 'phosphor-react-native/src/icons/PersonSimpleSwim';
+import { BicycleIcon } from 'phosphor-react-native/src/icons/Bicycle';
+import { CarrotIcon } from 'phosphor-react-native/src/icons/Carrot';
+import { TranslateIcon } from 'phosphor-react-native/src/icons/Translate';
+import { CameraIcon } from 'phosphor-react-native/src/icons/Camera';
+import { GuitarIcon } from 'phosphor-react-native/src/icons/Guitar';
+import { ToothIcon } from 'phosphor-react-native/src/icons/Tooth';
+import { BathtubIcon } from 'phosphor-react-native/src/icons/Bathtub';
+import { ListChecksIcon } from 'phosphor-react-native/src/icons/ListChecks';
+import { NotebookIcon } from 'phosphor-react-native/src/icons/Notebook';
+import { HandsPrayingIcon } from 'phosphor-react-native/src/icons/HandsPraying';
+import { CalendarIcon } from 'phosphor-react-native/src/icons/Calendar';
+import { ShoppingCartIcon } from 'phosphor-react-native/src/icons/ShoppingCart';
+import { LaptopIcon } from 'phosphor-react-native/src/icons/Laptop';
+import { SmileyIcon } from 'phosphor-react-native/src/icons/Smiley';
 /**
  * The app's one icon set: Phosphor, duotone weight, on every platform. Every icon in the app goes through
  * this map, so a new visual theme can swap the set (or the weight) here without touching screens.
@@ -111,6 +139,35 @@ const ICONS = {
   settings: GearSixIcon,
   send: PaperPlaneRightIcon, // Chat
   undo: ArrowCounterClockwiseIcon,
+  // Quest pictures (icon tab of the picture picker) and the time row
+  clock: ClockIcon,
+  image: ImageIcon,
+  coffee: CoffeeIcon,
+  leaf: LeafIcon,
+  pill: PillIcon,
+  music: MusicNotesIcon,
+  code: CodeIcon,
+  pen: PenNibIcon,
+  sun: SunIcon,
+  broom: BroomIcon,
+  dog: DogIcon,
+  plant: PlantIcon,
+  walk: PersonSimpleWalkIcon,
+  swim: PersonSimpleSwimIcon,
+  bike: BicycleIcon,
+  carrot: CarrotIcon,
+  translate: TranslateIcon,
+  camera: CameraIcon,
+  guitar: GuitarIcon,
+  tooth: ToothIcon,
+  bath: BathtubIcon,
+  checklist: ListChecksIcon,
+  notebook: NotebookIcon,
+  pray: HandsPrayingIcon,
+  calendar: CalendarIcon,
+  cart: ShoppingCartIcon,
+  laptop: LaptopIcon,
+  smiley: SmileyIcon,
 } as const satisfies Record<string, PhosphorIcon>;
 
 export type IconName = keyof typeof ICONS;

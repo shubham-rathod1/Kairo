@@ -3,8 +3,10 @@
  * `node --test` (see test/). Works on saved plans too, because it runs at display time.
  */
 import type { Plan, Quest } from './plan/types';
+/** Same rule as onDay in quest-days.ts (Monday is bit 0), inlined so this file stays import-free for node --test. */
+const onDay = (mask: number | undefined, d: Date) => mask == null || (mask & 127) === 0 || (mask & (1 << ((d.getDay() + 6) % 7))) !== 0;
 
-type Q = Quest & { id: string; base?: string };
+type Q = Quest & { id: string; base?: string; days?: number };
 
 /** Smart quests are recognised by the plan's own title, so renaming one keeps its logger and split-day rules. */
 const planTitle = (q: Quest & { base?: string }) => (q.base ?? q.title).trim();
@@ -44,14 +46,20 @@ export function trainingDay(plan: Pick<Plan, 'training'>, workoutsBeforeToday: n
 /**
  * The quests to show today: the training quest is named after today's split day and hidden on rest
  * days, and the protein quest is hidden while the plan has no protein target (it would never clear).
+ * A daily quest set to repeat on some days only (its day mask) is hidden on the other days.
  * A quest already ticked in its period always stays, so earned XP never vanishes from the list.
  */
-export function questsForToday<T extends Q>(quests: T[], plan: Pick<Plan, 'training' | 'diet'> | null, ctx: { workoutsBeforeToday: number; workedOutToday: boolean; isDone: (q: T) => boolean }): T[] {
-  if (!plan) return quests;
-  const day = trainingDay(plan, ctx.workoutsBeforeToday, ctx.workedOutToday);
+export function questsForToday<T extends Q>(quests: T[], plan: Pick<Plan, 'training' | 'diet'> | null, ctx: { workoutsBeforeToday: number; workedOutToday: boolean; isDone: (q: T) => boolean; today?: Date }): T[] {
+  const today = ctx.today ?? new Date();
+  const day = plan ? trainingDay(plan, ctx.workoutsBeforeToday, ctx.workedOutToday) : null;
   const out: T[] = [];
   for (const q of quests) {
     const done = ctx.isDone(q);
+    if (q.cadence === 'daily' && !done && !onDay(q.days, today)) continue;
+    if (!plan) {
+      out.push(q);
+      continue;
+    }
     if (isTrainingQuest(q) && day) {
       if (day.rest && !done) continue;
       // A title the user chose wins over the split-day name; rest days still hide it.

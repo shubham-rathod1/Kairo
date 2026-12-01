@@ -71,7 +71,7 @@ export default function LogWorkout() {
 
   if (id && !editing) {
     return (
-      <FormScreen title="Workout not found" body="It was deleted, maybe on another phone." cta="Close" canSubmit onSubmit={() => router.back()}>
+      <FormScreen title="Workout Not Found" body="It was deleted, maybe on another phone." cta="Close" canSubmit onSubmit={() => router.back()}>
         {null}
       </FormScreen>
     );
@@ -79,7 +79,7 @@ export default function LogWorkout() {
 
   return (
     <FormScreen
-      title={editing ? 'Edit workout' : 'What did you train?'}
+      title={editing ? 'Edit Workout' : 'What did you train?'}
       cta={`${editing ? 'Save changes' : 'Save workout'}${valid.length ? ` · ${valid.length} exercise${valid.length > 1 ? 's' : ''}` : ''}`}
       canSubmit={title.trim().length > 0 && valid.length > 0}
       onSubmit={() => {
@@ -110,7 +110,7 @@ export default function LogWorkout() {
           />
         ) : undefined
       }>
-      {editing ? <Stack.Screen options={{ title: 'Edit workout' }} /> : null}
+      {editing ? <Stack.Screen options={{ title: 'Edit Workout' }} /> : null}
       <TextField label="Session name" value={title} onChangeText={setTitle} />
       {last ? (
         <Button

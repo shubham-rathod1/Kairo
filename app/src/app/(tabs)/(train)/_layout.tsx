@@ -8,7 +8,7 @@ export default function Layout() {
   return (
     <Stack screenOptions={stackOptions(c)}>
       <Stack.Screen name="train" options={{ title: 'Train', headerShown: false }} />
-      <Stack.Screen name="log-workout" options={{ title: 'Log workout', presentation: 'modal' }} />
+      <Stack.Screen name="log-workout" options={{ title: 'Log Workout', presentation: 'modal' }} />
     </Stack>
   );
 }

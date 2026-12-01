@@ -3,6 +3,7 @@ import { AppState } from 'react-native';
 import { getNotifications } from '@/lib/notifications';
 import { dayKey, levelFromXp, weekKey } from '@/lib/progress';
 import { planQuestAlarms } from '@/lib/quest-alarms';
+import { periodAdds } from '@/lib/quest-edits';
 import { useAuth } from '@/store/auth';
 import { periodKey, streak, useGame } from '@/store/game';
 import { useLogs, visible } from '@/store/logs';
@@ -125,8 +126,12 @@ async function configure() {
 export function plannedQuestAlarms(now = new Date()) {
   const game = useGame.getState();
   const { alarms } = useQuestAlarms.getState();
-  return planQuestAlarms(alarms, game.quests, (q, day) => {
+  // One-off quests (just today / this week) ring only in their own day or week.
+  const oneOffs = periodAdds(game.periodEdits, { day: dayKey(now), week: weekKey(now) });
+  const ids = new Set(oneOffs.map((q) => q.id));
+  return planQuestAlarms(alarms, [...game.quests, ...oneOffs], (q, day) => {
     const key = q.cadence === 'weekly' ? weekKey(day) : dayKey(day);
+    if (ids.has(q.id) && key !== (q.cadence === 'weekly' ? weekKey(now) : dayKey(now))) return true;
     // Taken off the list for just today (or this week): no alarm for it then either.
     return (game.done[key] ?? []).includes(q.id) || (game.periodEdits?.[key]?.hidden ?? []).includes(q.id);
   }, now);

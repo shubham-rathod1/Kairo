@@ -2,8 +2,7 @@ import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { FlatList, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
-import { Button } from '@/components/button';
-import { QuestEditRow } from '@/components/quest-row';
+import { AddQuestRow, QuestEditRow } from '@/components/quest-row';
 import { askRemoveQuest } from '@/lib/quest-actions';
 import { addedCount, MAX_EXTRA_QUESTS, useGame, useToday } from '@/store/game';
 import { space, useTheme } from '@/theme';
@@ -22,7 +21,7 @@ export default function QuestListEdit() {
 
   return (
     <>
-      <Stack.Screen options={{ title: cadence === 'weekly' ? 'Weekly quests' : 'Daily quests' }} />
+      <Stack.Screen options={{ title: cadence === 'weekly' ? 'Weekly Quests' : 'Daily Quests' }} />
       <FlatList
         style={{ flex: 1, backgroundColor: c.background }}
         contentInsetAdjustmentBehavior="automatic"
@@ -31,7 +30,7 @@ export default function QuestListEdit() {
         keyExtractor={(q) => q.id}
         ListHeaderComponent={
           <AppText variant="bodySmall" color="onSurfaceVariant" style={{ paddingHorizontal: space.xs, paddingBottom: space.sm }}>
-            {list.length} quest{list.length === 1 ? '' : 's'} · {added} of {MAX_EXTRA_QUESTS} added by you. Renaming keeps XP, streak and alarm.
+            {list.length} quest{list.length === 1 ? '' : 's'} · {added} of {MAX_EXTRA_QUESTS} added by you. Editing keeps XP, streak and time.
           </AppText>
         }
         renderItem={({ item }) => <QuestEditRow quest={item} onRename={() => router.push({ pathname: '/quest-edit', params: { id: item.id } })} onRemove={() => askRemoveQuest(item)} />}
@@ -42,7 +41,7 @@ export default function QuestListEdit() {
         }
         ListFooterComponent={
           <View style={{ paddingTop: space.sm }}>
-            <Button label="Add quest" variant="text" size="sm" icon="add" onPress={() => router.push({ pathname: '/quest-edit', params: { cadence } })} />
+            <AddQuestRow onPress={() => router.push({ pathname: '/quest-edit', params: { cadence } })} />
           </View>
         }
       />

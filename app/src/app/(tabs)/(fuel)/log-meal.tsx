@@ -69,7 +69,7 @@ export default function LogMeal() {
 
   if (id && !editing) {
     return (
-      <FormScreen title="Meal not found" body="It was deleted, maybe on another phone." cta="Close" canSubmit onSubmit={() => router.back()}>
+      <FormScreen title="Meal Not Found" body="It was deleted, maybe on another phone." cta="Close" canSubmit onSubmit={() => router.back()}>
         {null}
       </FormScreen>
     );
@@ -77,7 +77,7 @@ export default function LogMeal() {
 
   return (
     <FormScreen
-      title={editing ? 'Edit meal' : 'What did you eat?'}
+      title={editing ? 'Edit Meal' : 'What did you eat?'}
       body={editing ? "Today's protein and calories use the new numbers as soon as you save." : 'Tap a meal you had before, or type a new one. New meals are saved for next time.'}
       cta={editing ? 'Save changes' : 'Save meal'}
       canSubmit={name.trim().length > 0}
@@ -100,7 +100,7 @@ export default function LogMeal() {
         const data = { name: name.trim(), proteinG: Math.round(num(protein)), calories: Math.round(num(calories)) };
         logMeal(data);
       }}>
-      {editing ? <Stack.Screen options={{ title: 'Edit meal' }} /> : null}
+      {editing ? <Stack.Screen options={{ title: 'Edit Meal' }} /> : null}
       <QuickPicks
         title={Object.keys(saved).length ? 'My meals' : 'Quick picks'}
         manage="foods"

@@ -6,7 +6,8 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from '
 
 import { AppText } from '@/components/app-text';
 import { Icon } from '@/components/icon';
-import { STAT_PHOTO } from '@/lib/photos';
+import { daysLabel, isEveryDay } from '@/lib/quest-days';
+import { questPicture } from '@/lib/quest-pictures';
 import { STAT_META } from '@/lib/progress';
 import type { ActiveQuest } from '@/store/game';
 import { alpha, motion, radius, space, useTheme } from '@/theme';
@@ -80,12 +81,12 @@ export function QuestRow({
             minHeight: 76,
             backgroundColor: pressed && process.env.EXPO_OS !== 'android' ? c.surfaceContainerHigh : 'transparent',
           })}>
-          <Image source={STAT_PHOTO[quest.stat]} contentFit="cover" style={{ width: 44, height: 44, borderRadius: radius.md, borderWidth: 1, borderColor: c.outlineVariant }} accessibilityIgnoresInvertColors />
+          <QuestThumb quest={quest} size={44} />
           <View style={{ flex: 1, gap: space.xxs + 1 }}>
             <AppText variant="titleSmall" color={done ? 'onSurfaceVariant' : 'onSurface'} numberOfLines={2} style={{ textDecorationLine: done ? 'line-through' : 'none' }}>
               {quest.title}
             </AppText>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space.sm, rowGap: 2 }}>
               <AppText variant="bodySmall" color="onSurfaceVariant">
                 {meta.label}
               </AppText>
@@ -93,14 +94,22 @@ export function QuestRow({
               <AppText variant="bodySmall" color="tertiary" style={{ fontWeight: '700' }}>
                 +{quest.xp} XP
               </AppText>
-              {alarm ? (
-                <>
+              {quest.cadence === 'daily' && !isEveryDay(quest.days) ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
                   <View style={{ width: 3, height: 3, borderRadius: 2, backgroundColor: c.outline }} />
-                  <Icon name="schedule" size={12} color={c.onSurfaceVariant} />
+                  <AppText variant="bodySmall" color="onSurfaceVariant" numberOfLines={1}>
+                    {daysLabel(quest.days)}
+                  </AppText>
+                </View>
+              ) : null}
+              {alarm ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                  <View style={{ width: 3, height: 3, borderRadius: 2, backgroundColor: c.outline, marginRight: space.sm - 3 }} />
+                  <Icon name="clock" size={13} color={c.onSurfaceVariant} />
                   <AppText variant="bodySmall" color="onSurfaceVariant">
                     {alarm}
                   </AppText>
-                </>
+                </View>
               ) : null}
             </View>
           </View>
@@ -142,16 +151,53 @@ export function QuestEditRow({ quest, onRename, onRemove }: { quest: ActiveQuest
   const c = useTheme();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingLeft: space.md, minHeight: 64, borderRadius: radius.lg, borderCurve: 'continuous', backgroundColor: c.surfaceContainer }}>
-      <Image source={STAT_PHOTO[quest.stat]} contentFit="cover" style={{ width: 36, height: 36, borderRadius: radius.sm }} accessibilityIgnoresInvertColors />
+      <QuestThumb quest={quest} size={36} />
       <AppText variant="titleSmall" numberOfLines={2} style={{ flex: 1 }}>
         {quest.title}
       </AppText>
-      <Pressable accessibilityRole="button" accessibilityLabel={`Rename ${quest.title}`} onPress={onRename} hitSlop={6} style={{ padding: space.sm }}>
-        <Icon name="edit" size={20} color={c.onSurfaceVariant} />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Edit ${quest.title}`}
+        onPress={onRename}
+        hitSlop={6}
+        style={({ pressed }) => ({ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: c.accentSoft, opacity: pressed ? 0.7 : 1 })}>
+        <Icon name="edit" size={18} color={c.accentText} />
       </Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${quest.title}`} onPress={onRemove} hitSlop={6} style={{ padding: space.sm, paddingRight: space.lg }}>
         <Icon name="delete" size={20} color={c.error} />
       </Pressable>
     </View>
+  );
+}
+
+/** A quest's picture: its chosen photo or icon, else the photo for its stat. */
+export function QuestThumb({ quest, size }: { quest: Pick<ActiveQuest, 'stat' | 'image'>; size: number }) {
+  const c = useTheme();
+  const pic = questPicture(quest);
+  const r = size >= 44 ? radius.md : radius.sm;
+  if (pic.kind === 'icon') {
+    return (
+      <View style={{ width: size, height: size, borderRadius: r, alignItems: 'center', justifyContent: 'center', backgroundColor: c.accentSoft }}>
+        <Icon name={pic.icon} size={Math.round(size * 0.55)} color={c.accentText} />
+      </View>
+    );
+  }
+  return <Image source={pic.source} contentFit="cover" style={{ width: size, height: size, borderRadius: r, borderWidth: 1, borderColor: c.outlineVariant }} accessibilityIgnoresInvertColors />;
+}
+
+/** "+ Add quest" as a dashed row, always at the end of a quest list, so adding never hides behind Edit. */
+export function AddQuestRow({ onPress, label = 'Add quest' }: { onPress: () => void; label?: string }) {
+  const c = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => ({ minHeight: 52, borderRadius: radius.lg, borderCurve: 'continuous', borderWidth: 1.5, borderStyle: 'dashed', borderColor: c.outlineVariant, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm, backgroundColor: pressed ? c.surfaceContainerHigh : 'transparent' })}>
+      <Icon name="add" size={18} color={c.onSurface} />
+      <AppText variant="label" style={{ fontWeight: '600' }}>
+        Add quest
+      </AppText>
+    </Pressable>
   );
 }

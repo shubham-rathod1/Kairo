@@ -73,19 +73,19 @@ export default function RootLayout() {
           </Stack.Protected>
           <Stack.Protected guard={signedIn && hasPlan}>
             <Stack.Screen name="(tabs)" />
-            <Stack.Screen name="quest-alarm" options={{ ...stackOptions(c), headerShown: true, title: 'Quest alarm', presentation: 'modal' }} />
             <Stack.Screen name="quest-edit" options={{ ...stackOptions(c), headerShown: true, title: '', presentation: 'modal' }} />
+            <Stack.Screen name="quest-picture" options={{ ...stackOptions(c), headerShown: true, title: 'Choose Picture', presentation: 'modal' }} />
             <Stack.Screen name="quest-list" options={{ ...stackOptions(c), headerShown: true, title: 'Quests' }} />
-            <Stack.Screen name="my-items" options={{ ...stackOptions(c), headerShown: true, title: 'My items' }} />
+            <Stack.Screen name="my-items" options={{ ...stackOptions(c), headerShown: true, title: 'My Items' }} />
             <Stack.Screen name="my-item" options={{ ...stackOptions(c), headerShown: true, title: '', presentation: 'modal' }} />
             <Stack.Screen name="reports" options={{ ...stackOptions(c), headerShown: true, title: 'Reports' }} />
-            <Stack.Screen name="plan/index" options={{ ...stackOptions(c), headerShown: true, title: 'Edit my plan' }} />
+            <Stack.Screen name="plan/index" options={{ ...stackOptions(c), headerShown: true, title: 'Edit My Plan' }} />
             <Stack.Screen name="plan/[section]" options={{ ...stackOptions(c), headerShown: true, title: '' }} />
             <Stack.Screen name="account/settings" options={{ ...stackOptions(c), headerShown: true, title: 'Settings' }} />
-            <Stack.Screen name="account/password" options={{ ...stackOptions(c), headerShown: true, title: 'Change password', presentation: 'modal' }} />
+            <Stack.Screen name="account/password" options={{ ...stackOptions(c), headerShown: true, title: 'Change Password', presentation: 'modal' }} />
             <Stack.Screen name="account/reminders" options={{ ...stackOptions(c), headerShown: true, title: 'Reminders', presentation: 'modal' }} />
-            <Stack.Screen name="account/delete" options={{ ...stackOptions(c), headerShown: true, title: 'Delete account', presentation: 'modal' }} />
-            <Stack.Screen name="journal/new" options={{ ...stackOptions(c), headerShown: true, title: 'Daily log', presentation: 'modal' }} />
+            <Stack.Screen name="account/delete" options={{ ...stackOptions(c), headerShown: true, title: 'Delete Account', presentation: 'modal' }} />
+            <Stack.Screen name="journal/new" options={{ ...stackOptions(c), headerShown: true, title: 'Daily Log', presentation: 'modal' }} />
             <Stack.Screen name="journal/[id]" options={{ ...stackOptions(c), headerShown: true, title: 'Journal' }} />
             <Stack.Screen name="journal/index" options={{ ...stackOptions(c), headerShown: true, title: 'Journal' }} />
             <Stack.Screen name="chat" options={{ ...stackOptions(c), headerShown: true, title: 'Kairo' }} />

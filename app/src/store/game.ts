@@ -11,6 +11,7 @@ import {
   applyPeriodEdits,
   emptyEdits,
   hideIn,
+  lookIn,
   norm,
   periodAdds,
   prunePeriods,
@@ -21,6 +22,7 @@ import {
   type PeriodEdits,
   type PeriodKeys,
   type QuestEdits,
+  type QuestLook,
 } from '@/lib/quest-edits';
 import { dayActive, mergeProgress, planIdMap, pruneRemoved, pruneTicks, remapById, remapDone, remapTicks, tickKey, type Tick } from '@/lib/progress-merge';
 import { useDayKey } from '@/lib/use-day';
@@ -28,8 +30,11 @@ import { isTrainingQuest, questsForToday, trainingDay, type TrainingDay } from '
 import { useLogs, visible } from '@/store/logs';
 import { useQuestAlarms } from '@/store/quest-alarms';
 
-/** `base` is the plan's title when the user renamed the quest. */
-export type ActiveQuest = Quest & { id: string; base?: string };
+/** `base` is the plan's title when the user renamed the quest; `days` and `image` are the user's repeat days and picture. */
+export type ActiveQuest = Quest & { id: string; base?: string } & QuestLook;
+
+/** A fresh id for a new quest: `t…` for just today / this week, `x…` for every day. */
+export const newQuestId = (scope: EditScope) => `${scope === 'period' ? 't' : 'x'}${Date.now().toString(36)}`;
 
 /** "period": just today (just this week for a weekly quest). "always": every day from now. */
 export type EditScope = 'period' | 'always';
@@ -92,8 +97,10 @@ type GameState = Progress & {
   renameQuest: (id: string, title: string, scope: EditScope) => void;
   /** Take a quest off the list. XP already earned from it is kept. */
   hideQuest: (id: string, scope: EditScope) => void;
-  /** The user's own new quest, from the Quests screen. */
-  createQuest: (quest: Quest, scope: EditScope) => 'ok' | 'duplicate' | 'full';
+  /** The user's own new quest, from the Quests screen. Pass `id` (from newQuestId) to set an alarm on it after. */
+  createQuest: (quest: Quest & QuestLook, scope: EditScope, id?: string) => 'ok' | 'duplicate' | 'full';
+  /** Set a quest's picture and repeat days. */
+  setQuestLook: (id: string, look: QuestLook) => void;
   /** Complete the first open quest matching `match` (used when a log proves the quest was done). Returns it, or null. */
   autoComplete: (match: (q: ActiveQuest) => boolean) => ActiveQuest | null;
   clearLevelUp: () => void;
@@ -277,15 +284,22 @@ export const useGame = create<GameState>()(
         if (next) set({ ...next, removed: removedFrom(s, next.extraQuests), quests: toQuests(s.plan, next.extraQuests, next.questEdits), progressUpdatedAt: Date.now(), progressDirty: true });
       },
 
-      createQuest: (quest, scope) => {
+      setQuestLook: (id, look) => {
+        const s = get();
+        const next = lookIn(s, id, look, nowKeys());
+        if (next) set({ ...next, quests: toQuests(s.plan, next.extraQuests, next.questEdits), progressUpdatedAt: Date.now(), progressDirty: true });
+      },
+
+      createQuest: (quest, scope, newId) => {
         const s = get();
         const keys = nowKeys();
         const title = norm(quest.title);
         if (!title) return 'duplicate';
         const shown = applyPeriodEdits(s.quests, s.periodEdits, keys);
         if (shown.some((q) => norm(q.title) === title)) return 'duplicate';
-        const id = `${scope === 'period' ? 't' : 'x'}${Date.now().toString(36)}`;
-        const added: ActiveQuest = { ...quest, title: quest.title.trim(), id };
+        const id = newId ?? newQuestId(scope);
+        const { days, image, ...base } = quest;
+        const added: ActiveQuest = { ...base, title: quest.title.trim(), id, ...(days != null && scope === 'always' && quest.cadence === 'daily' ? { days } : {}), ...(image ? { image } : {}) };
         if (scope === 'period') {
           const key = quest.cadence === 'weekly' ? keys.week : keys.day;
           const periodEdits = updatePeriod(s.periodEdits, keys, key, (e) => ({ ...e, added: [...e.added, added] }));
@@ -422,5 +436,5 @@ export function shownQuests(s: Pick<Progress, 'periodEdits'> & { quests: ActiveQ
   return applyPeriodEdits(s.quests, s.periodEdits, nowKeys());
 }
 
-/** True for a quest added for just today or this week (it has no alarm and no "every day" version). */
+/** True for a quest added for just today or this week (it has no "every day" version). */
 export const isOneOffQuest = (id: string) => id.startsWith('t');

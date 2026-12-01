@@ -66,7 +66,7 @@ export default function LogMoney() {
 
   if (id && !editing) {
     return (
-      <FormScreen title="Entry not found" body="It was deleted, maybe on another phone." cta="Close" canSubmit onSubmit={() => router.back()}>
+      <FormScreen title="Entry Not Found" body="It was deleted, maybe on another phone." cta="Close" canSubmit onSubmit={() => router.back()}>
         {null}
       </FormScreen>
     );
@@ -74,7 +74,7 @@ export default function LogMoney() {
 
   return (
     <FormScreen
-      title={editing ? (type === 'expense' ? 'Edit expense' : 'Edit income') : type === 'expense' ? 'Where did it go?' : 'Money in'}
+      title={editing ? (type === 'expense' ? 'Edit Expense' : 'Edit Income') : type === 'expense' ? 'Where did it go?' : 'Money In'}
       body={editing ? 'Your budget and spending check use the new numbers as soon as you save.' : undefined}
       cta={editing ? 'Save changes' : 'Save'}
       canSubmit={num(amount) > 0 && !!category}
@@ -94,7 +94,7 @@ export default function LogMoney() {
           />
         ) : undefined
       }>
-      {editing ? <Stack.Screen options={{ title: 'Edit transaction' }} /> : null}
+      {editing ? <Stack.Screen options={{ title: 'Edit Transaction' }} /> : null}
       <Segmented
         value={type}
         onChange={(v) => {

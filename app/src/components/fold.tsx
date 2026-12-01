@@ -6,23 +6,26 @@ import { Icon, type IconName } from '@/components/icon';
 import { moreLabel, PAGE } from '@/lib/list-view';
 import { radius, space, useTheme } from '@/theme';
 
-/** A folded group, e.g. "Done today (4)": one quiet row that opens and closes the rows under it. */
+/** A folded group, e.g. "4 done · Show": one quiet row that opens and closes the rows under it. */
 export function FoldRow({ label, count, open, onToggle, icon = 'checkCircle', color }: { label: string; count: number; open: boolean; onToggle: () => void; icon?: IconName; color?: string }) {
   const c = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ expanded: open }}
-      accessibilityLabel={`${label}, ${count}`}
+      accessibilityLabel={`${count} ${label}, ${open ? 'hide' : 'show'}`}
       onPress={onToggle}
       android_ripple={{ color: c.ripple }}
       style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, minHeight: 52, borderRadius: radius.lg, borderCurve: 'continuous', borderWidth: 1, borderColor: c.hairline, backgroundColor: c.surfaceContainerLow, overflow: 'hidden' }}>
       <Icon name={icon} size={20} color={color ?? c.success} />
-      <AppText variant="titleSmall" color="onSurfaceVariant" style={{ flex: 1 }}>
-        {label} ({count})
+      <AppText variant="titleSmall" style={{ flex: 1 }}>
+        {count} {label}
+      </AppText>
+      <AppText variant="label" color="onSurfaceVariant">
+        {open ? 'Hide' : 'Show'}
       </AppText>
       <View style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }}>
-        <Icon name="expand" size={18} color={c.outline} />
+        <Icon name="expand" size={16} color={c.onSurfaceVariant} />
       </View>
     </Pressable>
   );

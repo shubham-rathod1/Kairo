@@ -12,7 +12,7 @@ import { JournalCard } from '@/components/journal-card';
 import { LevelUp } from '@/components/level-up';
 import { Button } from '@/components/button';
 import { FoldRow, ShowAll } from '@/components/fold';
-import { QuestEditRow, QuestRow } from '@/components/quest-row';
+import { AddQuestRow, QuestEditRow, QuestRow } from '@/components/quest-row';
 import { ReminderPrompt } from '@/components/reminder-prompt';
 import { EmptyState, Section } from '@/components/section';
 import { TabScreen } from '@/components/screen';
@@ -25,7 +25,7 @@ import { STAT_META, dayKey, levelFromXp, tierForLevel } from '@/lib/progress';
 import { clock } from '@/lib/quest-alarms';
 import { askRemoveQuest } from '@/lib/quest-actions';
 import { loggerFor } from '@/lib/quests';
-import { isOneOffQuest, periodKey, streak, useGame, useToday, type ActiveQuest } from '@/store/game';
+import { periodKey, streak, useGame, useToday, type ActiveQuest } from '@/store/game';
 import { useGuide } from '@/store/guide';
 import { useJournal } from '@/store/journal';
 import { useQuestAlarms } from '@/store/quest-alarms';
@@ -68,7 +68,7 @@ export default function QuestsScreen() {
   const alarms = useQuestAlarms((s) => s.alarms);
   const alarmOf = (id: string) => {
     const a = alarms[id];
-    return a?.on ? clock(a.minutes - a.lead) : undefined;
+    return a?.on ? clock(a.minutes) : undefined;
   };
   const openerFor = (q: (typeof quests)[number]) => {
     const route = loggerFor(q);
@@ -78,13 +78,11 @@ export default function QuestsScreen() {
   const [editing, setEditing] = useState<'daily' | 'weekly' | null>(null);
   const editQuest = (q: ActiveQuest) => router.push({ pathname: '/quest-edit', params: { id: q.id } });
   const addQuest = (cadence: 'daily' | 'weekly') => router.push({ pathname: '/quest-edit', params: { cadence } });
-  const setAlarm = (q: ActiveQuest) => router.push({ pathname: '/quest-alarm', params: { id: q.id } });
   // Long-press menu. Android dialogs hold three buttons, so Cancel is a tap outside there.
   const questMenu = (q: ActiveQuest) => {
     if (process.env.EXPO_OS === 'web') return editQuest(q);
     const options = [
-      ...(isOneOffQuest(q.id) ? [] : [{ text: 'Set alarm', onPress: () => setAlarm(q) }]),
-      { text: 'Edit', onPress: () => editQuest(q) },
+      { text: 'Edit, time and alert', onPress: () => editQuest(q) },
       { text: 'Remove', style: 'destructive' as const, onPress: () => askRemoveQuest(q) },
     ];
     Alert.alert(q.title, undefined, process.env.EXPO_OS === 'ios' ? [...options, { text: 'Cancel', style: 'cancel' }] : options, { cancelable: true });
@@ -108,16 +106,24 @@ export default function QuestsScreen() {
     if (!isDone(q.id, periodKey(q))) setKept((k) => new Set(k).add(q.id));
     toggle(q.id);
   };
-  const editToggle = (section: 'daily' | 'weekly', count: number) => (
-    <Pressable
-      accessibilityRole="button"
-      onPress={() => (editing !== section && count > GROUP_OVER ? router.push({ pathname: '/quest-list', params: { cadence: section } }) : setEditing(editing === section ? null : section))}
-      hitSlop={10}>
-      <AppText variant="labelSmall" color="primary">
-        {editing === section ? 'Done' : 'Edit'}
-      </AppText>
-    </Pressable>
-  );
+  // A small pill so it reads as an action: gold "✎ Edit", then an ink "Done" while editing.
+  const editToggle = (section: 'daily' | 'weekly', count: number) => {
+    const on = editing === section;
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={on ? 'Done editing' : `Edit ${section === 'daily' ? 'daily' : 'weekly'} quests`}
+        onPress={() => (!on && count > GROUP_OVER ? router.push({ pathname: '/quest-list', params: { cadence: section } }) : setEditing(on ? null : section))}
+        hitSlop={8}
+        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, height: 32, paddingHorizontal: space.md, borderRadius: 16, backgroundColor: on ? c.primary : c.accentSoft, opacity: pressed ? 0.75 : 1 })}>
+        {on ? null : <Icon name="edit" size={14} color={c.accentText} />}
+        <AppText variant="label" style={{ color: on ? c.onPrimary : c.accentText, fontWeight: '600' }}>
+          {on ? 'Done' : 'Edit'}
+        </AppText>
+      </Pressable>
+    );
+  };
+  const addRow = (section: 'daily' | 'weekly') => <AddQuestRow label={section === 'daily' ? 'Add a daily quest' : 'Add a weekly quest'} onPress={() => addQuest(section)} />;
   const row = (q: ActiveQuest) => <QuestRow key={q.id} quest={q} done={isDone(q.id, periodKey(q))} onToggle={() => tick(q)} onOpen={openerFor(q)} onAlarm={() => questMenu(q)} alarm={alarmOf(q.id)} />;
   const questList = (list: ActiveQuest[], section: 'daily' | 'weekly') => {
     if (editing === section) {
@@ -126,7 +132,7 @@ export default function QuestsScreen() {
           {list.map((q) => (
             <QuestEditRow key={q.id} quest={q} onRename={() => editQuest(q)} onRemove={() => askRemoveQuest(q)} />
           ))}
-          <Button label="Add quest" variant="text" size="sm" icon="add" onPress={() => addQuest(section)} />
+          {addRow(section)}
         </View>
       );
     }
@@ -159,7 +165,7 @@ export default function QuestsScreen() {
         {view.done.length ? (
           <>
             <FoldRow
-              label={section === 'daily' ? 'Done today' : 'Done this week'}
+              label="done"
               count={view.done.length}
               open={doneOpen[section]}
               onToggle={() => setDoneOpen((d) => ({ ...d, [section]: !d[section] }))}
@@ -167,6 +173,7 @@ export default function QuestsScreen() {
             {doneOpen[section] ? view.done.map(row) : null}
           </>
         ) : null}
+        {addRow(section)}
       </View>
     );
   };

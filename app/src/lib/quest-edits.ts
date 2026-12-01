@@ -9,13 +9,19 @@
 import type { Quest } from './plan/types';
 
 /** `base` is the plan's own title, kept when the user renames a quest so smart quests stay smart. */
-export type EditableQuest = Quest & { id: string; base?: string };
+export type EditableQuest = Quest & { id: string; base?: string; days?: number; image?: string };
+
+/** How a quest looks and when it repeats: a picture key and a day mask (see quest-days.ts). */
+export type QuestLook = { days?: number; image?: string };
 
 export type QuestEdits = {
   /** plan quest id -> the user's title, and the plan title it replaced */
   renamed: Record<string, { title: string; base: string }>;
   /** plan quest id -> the plan title it had when the user removed it */
   hidden: Record<string, string>;
+  /** plan quest id -> its picture and repeat days, with the plan title so it survives Edit my plan.
+   * Added quests keep these on the quest itself. Older records have none. */
+  meta?: Record<string, QuestLook & { base: string }>;
 };
 
 export type PeriodEdit = { renamed: Record<string, string>; hidden: string[]; added: EditableQuest[] };
@@ -44,7 +50,9 @@ export function resolveQuests<T extends EditableQuest>(plan: T[], extra: T[], ed
   for (const q of plan) {
     if (e.hidden[q.id] != null) continue;
     const r = e.renamed[q.id];
-    out.push(r ? { ...q, title: r.title, base: q.title } : q);
+    const m = e.meta?.[q.id];
+    const look = m ? { ...(m.days != null ? { days: m.days } : {}), ...(m.image ? { image: m.image } : {}) } : {};
+    out.push(r ? { ...q, ...look, title: r.title, base: q.title } : m ? { ...q, ...look } : q);
   }
   return [...out, ...extra];
 }
@@ -102,6 +110,10 @@ export function remapEdits(edits: QuestEdits | undefined, next: EditableQuest[],
   for (const base of Object.values(e.hidden)) {
     const q = find(base);
     if (q) out.hidden[q.id] = q.title;
+  }
+  for (const m of Object.values(e.meta ?? {})) {
+    const q = find(m.base);
+    if (q) (out.meta ??= {})[q.id] = { ...m, base: q.title };
   }
   return out;
 }
@@ -165,6 +177,35 @@ export function hideIn(s: EditState, id: string, scope: Scope, keys: PeriodKeys)
     questEdits = { ...questEdits, hidden: { ...questEdits.hidden, [id]: baseTitle(quest) } };
   } else {
     extraQuests = extraQuests.filter((q) => q.id !== id);
+  }
+  return { extraQuests, questEdits, periodEdits };
+}
+
+const clean = (look: QuestLook): QuestLook => ({ ...(look.days != null ? { days: look.days } : {}), ...(look.image ? { image: look.image } : {}) });
+
+/**
+ * Set a quest's picture and repeat days. Plan quests keep them in questEdits.meta (by id, with the plan
+ * title); added and one-off quests keep them on the quest itself. An empty look clears them.
+ */
+export function lookIn(s: EditState, id: string, look: QuestLook, keys: PeriodKeys): EditResult | null {
+  const found = locate(s, id, keys);
+  if (!found) return null;
+  const { quest, oneOff, key } = found;
+  const next = clean(look);
+  const apply = <T extends EditableQuest>(q: T): T => {
+    const { days: _d, image: _i, ...rest } = q;
+    return { ...rest, ...next } as T;
+  };
+  let extraQuests = s.extraQuests;
+  let questEdits = s.questEdits ?? emptyEdits();
+  let periodEdits = prunePeriods(s.periodEdits, keys);
+  if (oneOff) {
+    periodEdits = updatePeriod(periodEdits, keys, key, (e) => ({ ...e, added: e.added.map((q) => (q.id === id ? apply(q) : q)) }));
+  } else if (isPlanId(id)) {
+    const { [id]: _old, ...meta } = questEdits.meta ?? {};
+    questEdits = { ...questEdits, meta: Object.keys(next).length ? { ...meta, [id]: { ...next, base: baseTitle(quest) } } : meta };
+  } else {
+    extraQuests = extraQuests.map((q) => (q.id === id ? apply(q) : q));
   }
   return { extraQuests, questEdits, periodEdits };
 }

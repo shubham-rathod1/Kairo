@@ -74,7 +74,7 @@ export default function NewEntry() {
 
   return (
     <FormScreen
-      title={editing ? 'Edit your entry' : 'How did today go?'}
+      title={editing ? 'Edit Your Entry' : 'How did today go?'}
       body={editing ? 'Change the words, or tap the mic to add more.' : 'Talk or type freely: training, food, money, work, how you felt. You can edit the words before saving.'}
       cta={saving ? 'Saving…' : editing ? 'Save changes' : 'Save entry'}
       canSubmit={(d.text + d.interim).trim().length > 2 && !saving}

@@ -32,7 +32,7 @@ export default function MyItem() {
 
   if (!item || !kind || !key) {
     return (
-      <FormScreen title="Item not found" body="It may have been deleted." cta="Close" canSubmit onSubmit={() => router.back()}>
+      <FormScreen title="Item Not Found" body="It may have been deleted." cta="Close" canSubmit onSubmit={() => router.back()}>
         {null}
       </FormScreen>
     );
@@ -41,7 +41,7 @@ export default function MyItem() {
   const canSave = name.trim().length > 0 && (kind !== 'money' || (num(a) > 0 && b.trim().length > 0));
   return (
     <FormScreen
-      title={kind === 'foods' ? 'Saved meal' : kind === 'exercises' ? 'Saved exercise' : 'Saved entry'}
+      title={kind === 'foods' ? 'Saved Meal' : kind === 'exercises' ? 'Saved Exercise' : 'Saved Entry'}
       body="Changes apply to quick picks from now on. Past logs stay as they are."
       cta="Save"
       canSubmit={canSave}
