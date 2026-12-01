@@ -35,6 +35,20 @@ export const HERO = {
   streak: ['#F28C38', '#F28C38'],
 } as const satisfies Record<string, readonly [string, string]>;
 
+/**
+ * First-screen palette (Welcome): Royal Purple, White and Sunglow Gold. Fixed in light and dark mode.
+ * Only the welcome screen uses it for now; the rest of the app keeps Forge at Dusk.
+ */
+export const WELCOME = {
+  purple: '#723CD6', // Royal Purple
+  purpleLight: '#8F5CF0',
+  purpleDeep: '#3F1A8C',
+  white: '#FCFFFF', // White
+  gold: '#EDB158', // Sunglow Gold
+  goldLight: '#F7D594',
+  ink: '#2A1158', // text on gold
+} as const;
+
 /** Journal mood, 1 (very low) to 5 (great). */
 export const MOOD_COLORS = ['#FF5C7A', '#FF9A5C', '#F5C84B', '#7BE07B', '#4BE3C8'] as const;
 

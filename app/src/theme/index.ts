@@ -5,7 +5,7 @@ import { useAppearance } from '@/store/appearance';
 import { palettes, type Palette } from './colors';
 
 export type { Palette };
-export { HERO, INK, MOOD_COLORS, NOTIFICATION_ACCENT, ON_BRAND, STAT_COLORS, TIER_COLORS, alpha } from './accents';
+export { HERO, INK, MOOD_COLORS, NOTIFICATION_ACCENT, ON_BRAND, STAT_COLORS, TIER_COLORS, WELCOME, alpha } from './accents';
 
 /** 4-pt grid with distinct steps so proximity means something: row < group < section. */
 export const space = { xxs: 2, xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28, xxxl: 44 } as const;
