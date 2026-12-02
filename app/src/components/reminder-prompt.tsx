@@ -6,17 +6,16 @@ import { Button } from '@/components/button';
 import { Surface } from '@/components/section';
 import { notificationsSupported } from '@/lib/notifications';
 import { requestReminderPermission, rescheduleReminders } from '@/lib/reminders';
-import { useReminders } from '@/store/reminders';
+import { showReminderPrompt, useReminders } from '@/store/reminders';
 import { alpha, space, useTheme } from '@/theme';
 
 /** One-time card on Quests asking to turn on reminders. Hidden once enabled, dismissed, or unsupported. */
 export function ReminderPrompt() {
   const c = useTheme();
-  const enabled = useReminders((s) => s.enabled);
-  const dismissed = useReminders((s) => s.promptDismissed);
+  const show = useReminders((s) => showReminderPrompt(s));
   const setEnabled = useReminders((s) => s.setEnabled);
   const dismiss = useReminders((s) => s.dismissPrompt);
-  if (enabled || dismissed || !notificationsSupported) return null;
+  if (!show || !notificationsSupported) return null;
 
   return (
     <Surface tint={alpha(c.secondary, 0.12)}>
@@ -39,10 +38,10 @@ export function ReminderPrompt() {
               if (ok) {
                 setEnabled(true);
                 void rescheduleReminders();
-              } else dismiss();
+              } else dismiss(true);
             }}
           />
-          <Button label="Not now" variant="text" size="sm" onPress={dismiss} />
+          <Button label="Not now" variant="text" size="sm" onPress={() => dismiss()} />
         </View>
       </View>
     </Surface>

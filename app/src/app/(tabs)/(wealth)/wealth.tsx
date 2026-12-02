@@ -67,7 +67,7 @@ export default function WealthScreen() {
           </View>
           <AppText variant="bodySmall" style={{ color: fg }}>
             {fmt.format(spent)} spent of {fmt.format(budget)}
-            {share < 1 ? ' · counted from the day you joined' : ''}
+            {share < 1 ? ' · this first month counts from the day you joined' : ''}
           </AppText>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md, paddingVertical: space.md, paddingHorizontal: space.lg, borderRadius: radius.lg, backgroundColor: c.photoGlass }}>

@@ -11,7 +11,11 @@ type RemindersState = {
   enabled: boolean;
   /** the Quests screen nudge to turn reminders on was dismissed */
   promptDismissed: boolean;
-  dismissPrompt: () => void;
+  /** When "Not now" was tapped. The card comes back once, 3 days later. */
+  promptDismissedAt?: number;
+  promptFinal?: boolean;
+  /** final: the user declined twice, or Android blocked notifications. */
+  dismissPrompt: (final?: boolean) => void;
   items: Record<ReminderId, Reminder>;
   setEnabled: (on: boolean) => void;
   setItem: (id: ReminderId, patch: Partial<Reminder>) => void;
@@ -30,7 +34,7 @@ export const useReminders = create<RemindersState>()(
     (set, get) => ({
       enabled: false,
       promptDismissed: false,
-      dismissPrompt: () => set({ promptDismissed: true }),
+      dismissPrompt: (final) => set({ promptDismissed: true, promptDismissedAt: Date.now(), promptFinal: final || get().promptDismissed }),
       items: DEFAULT_REMINDERS,
       setEnabled: (enabled) => set({ enabled }),
       setItem: (id, patch) => set({ items: { ...get().items, [id]: { ...get().items[id], ...patch } } }),
@@ -44,4 +48,12 @@ export function formatTime(minutes: number): string {
   const m = minutes % 60;
   const d = new Date(2000, 0, 1, h, m);
   return d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+}
+
+/** Ask again 3 days after the first "Not now"; never after a second one. */
+export const PROMPT_AGAIN_MS = 3 * 86_400_000;
+export function showReminderPrompt(s: Pick<RemindersState, 'enabled' | 'promptDismissed' | 'promptDismissedAt' | 'promptFinal'>, now = Date.now()): boolean {
+  if (s.enabled) return false;
+  if (!s.promptDismissed) return true;
+  return !s.promptFinal && s.promptDismissedAt != null && now - s.promptDismissedAt > PROMPT_AGAIN_MS;
 }

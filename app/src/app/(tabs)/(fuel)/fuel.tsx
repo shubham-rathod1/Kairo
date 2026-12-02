@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { ChatIconButton } from '@/components/chat-button';
@@ -57,6 +57,8 @@ export default function FuelScreen() {
 
       <PhotoHero source={PHOTOS.bowl} height={280}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xl }}>
+          {/* A dark disc under the ring keeps the numbers readable on any photo. */}
+          <View style={{ width: 136, height: 136, borderRadius: 68, alignItems: 'center', justifyContent: 'center', backgroundColor: c.photoScrim }}>
           <ProgressRing progress={target ? protein / target : 0} size={124} stroke={13} colors={[c.accent, c.accent]} track={alpha(c.onPhoto, 0.24)}>
             <AppText variant="displaySmall" style={{ color: c.onPhoto, fontSize: 34, lineHeight: 40 }}>
               {protein}
@@ -65,6 +67,7 @@ export default function FuelScreen() {
               {target ? `of ${target} g` : 'g protein'}
             </AppText>
           </ProgressRing>
+          </View>
           <View style={{ flex: 1, gap: space.sm }}>
             <AppText variant="labelSmall" style={{ color: c.onPhoto }}>
               Protein today
@@ -72,9 +75,17 @@ export default function FuelScreen() {
             <AppText variant="headline" style={{ color: c.onPhoto, fontSize: 24, lineHeight: 30 }}>
               {target ? (hit ? 'Target hit' : `${target - protein} g to go`) : 'No target yet'}
             </AppText>
-            <AppText variant="bodySmall" style={{ color: c.onPhoto }}>
-              {target ? `${calories.toLocaleString()} kcal from ${today.length} meal${today.length === 1 ? '' : 's'}` : 'Add your weight in your plan to get one.'}
-            </AppText>
+            {target ? (
+              <AppText variant="bodySmall" style={{ color: c.onPhoto }}>
+                {`${calories.toLocaleString()} kcal from ${today.length} meal${today.length === 1 ? '' : 's'}`}
+              </AppText>
+            ) : (
+              <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/plan/[section]', params: { section: 'body' } })} hitSlop={8}>
+                <AppText variant="bodySmall" style={{ color: c.onPhoto, textDecorationLine: 'underline' }}>
+                  Add your weight to get one
+                </AppText>
+              </Pressable>
+            )}
           </View>
         </View>
         <Button label="Log a meal" fullWidth onPress={logMeal} tone={{ bg: c.onPhoto, fg: c.photoInk }} />

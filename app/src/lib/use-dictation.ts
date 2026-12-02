@@ -1,4 +1,5 @@
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
+import { Alert } from 'react-native';
 import { useCallback, useRef, useState } from 'react';
 
 export type DictationLang = 'en-IN' | 'hi-IN';
@@ -67,6 +68,17 @@ export function useDictation(initial = ''): Dictation {
 
   const start = useCallback(async (lang: DictationLang) => {
     setError(null);
+    // Say why before Android's own prompt, the first time only: a denied prompt is hard to undo.
+    const before = await ExpoSpeechRecognitionModule.getPermissionsAsync();
+    if (!before.granted && before.canAskAgain && before.status === 'undetermined' && process.env.EXPO_OS !== 'web') {
+      const ok = await new Promise<boolean>((resolve) =>
+        Alert.alert('Talk instead of typing?', "Kairo turns what you say into text using your phone's speech service. Audio is not saved. Next, Android asks to use the microphone.", [
+          { text: 'Not now', style: 'cancel', onPress: () => resolve(false) },
+          { text: 'Continue', onPress: () => resolve(true) },
+        ], { cancelable: true, onDismiss: () => resolve(false) }),
+      );
+      if (!ok) return;
+    }
     const perm = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
     if (!perm.granted) {
       setError(ERRORS['not-allowed']!);

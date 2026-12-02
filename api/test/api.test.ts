@@ -172,3 +172,10 @@ describe('plans and sync', () => {
     expect((await post('/v1/auth/login', { email, password: 'new-password-2' })).statusCode).toBe(401);
   });
 });
+
+describe('client error reports', () => {
+  it('takes a crash report without sign-in and refuses junk', async () => {
+    expect((await post('/v1/client-errors', { message: 'TypeError: x is undefined', stack: 'at Quests', fatal: true, version: '1.0.0', platform: 'android' })).statusCode).toBe(204);
+    expect((await post('/v1/client-errors', { stack: 'no message' })).statusCode).toBe(400);
+  });
+});
