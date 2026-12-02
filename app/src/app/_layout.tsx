@@ -69,6 +69,8 @@ export default function RootLayout() {
       <ThemeProvider value={{ ...nav, colors: { ...nav.colors, background: c.background, card: c.background, primary: c.primary, text: c.onSurface } }}>
         <StatusBar style={light ? 'dark' : 'light'} />
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.background } }}>
+          {/* Legal pages open from Sign up, Settings and Kairo Pro, so they sit outside the guards. */}
+          <Stack.Screen name="legal/[doc]" options={{ ...stackOptions(c), headerShown: true, title: '' }} />
           <Stack.Protected guard={!signedIn}>
             <Stack.Screen name="(auth)" />
           </Stack.Protected>

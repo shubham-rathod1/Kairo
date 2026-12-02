@@ -5,7 +5,7 @@ export const DIETS = ['any', 'vegetarian', 'vegan', 'eggetarian', 'jain', 'halal
 
 export const ProfileSchema = z.object({
   name: z.string().min(1),
-  age: z.number().int().min(13).max(100),
+  age: z.number().int().min(18).max(100),
   profession: z.string().min(1),
   monthlyIncome: z.number().nonnegative(),
   currency: z.string().length(3).default('INR'),
