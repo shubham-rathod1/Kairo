@@ -2,11 +2,11 @@ import { randomUUID } from 'node:crypto';
 
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { buildApp } from '../src/app.js';
-import { accessOf } from '../src/billing/access.js';
-import { fetchEntitlement, handleEvent } from '../src/billing/revenuecat.js';
+import { accessOf, needsCheck } from '../src/billing/access.js';
+import { fetchEntitlement, handleEvent, storeOf } from '../src/billing/revenuecat.js';
 import { config } from '../src/config.js';
 import { db, pool } from '../src/db/client.js';
 import { users } from '../src/db/schema.js';
@@ -81,7 +81,69 @@ describe('RevenueCat REST', () => {
     }) as unknown as typeof fetch;
     expect(await fetchEntitlement(userId, fake)).toEqual({ expiresAt: new Date('2099-01-01T00:00:00Z'), active: true, store: 'play_store' });
     expect(await handleEvent({ type: 'TEST', app_user_id: userId }, fake)).toBe('updated');
-    expect((await status()).tier).toBe('pro');
     config.REVENUECAT_SECRET_KEY = undefined;
+    expect((await status()).tier).toBe('pro');
+  });
+
+  it('finds the store for Google Play base plans', () => {
+    expect(storeOf('kairo_pro:monthly', { kairo_pro: { store: 'play_store' } })).toBe('play_store');
+    expect(storeOf('kairo_pro', { 'kairo_pro:yearly': { store: 'play_store' } })).toBe('play_store');
+    expect(storeOf('kairo_pro:monthly', { 'kairo_pro:monthly': { store: 'play_store' } })).toBe('play_store');
+    expect(storeOf('other', { kairo_pro: { store: 'play_store' } })).toBeNull();
+    expect(storeOf(undefined, undefined)).toBeNull();
+  });
+});
+
+describe('re-reading RevenueCat without webhooks', () => {
+  const h = 3_600_000;
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    config.REVENUECAT_SECRET_KEY = undefined;
+  });
+
+  it('checks only subscribers, every 12 hours while paid and every 10 minutes after the period ends', () => {
+    const now = Date.now();
+    expect(needsCheck({ proUntil: null, proStore: null }, undefined, now)).toBe(false);
+    const paid = { proUntil: new Date(now + 20 * day), proStore: 'play_store' };
+    expect(needsCheck(paid, undefined, now)).toBe(true);
+    expect(needsCheck(paid, now - 11 * h, now)).toBe(false);
+    expect(needsCheck(paid, now - 13 * h, now)).toBe(true);
+    const ended = { proUntil: new Date(now - 1000), proStore: 'play_store' };
+    expect(needsCheck(ended, now - 5 * 60_000, now)).toBe(false);
+    expect(needsCheck(ended, now - 11 * 60_000, now)).toBe(true);
+  });
+
+  it('picks up a renewal on the next status call once the stored period has ended', async () => {
+    // Stored period ended yesterday; RevenueCat knows it renewed.
+    await db.update(users).set({ proUntil: new Date(Date.now() - day), proStore: 'play_store' }).where(eq(users.id, userId));
+    const until = '2099-02-01T00:00:00.000Z';
+    const fake = vi.fn(async () => new Response(JSON.stringify({ subscriber: { entitlements: { pro: { expires_date: until, product_identifier: 'kairo_pro:monthly' } }, subscriptions: { kairo_pro: { store: 'play_store' } } } })));
+    vi.stubGlobal('fetch', fake);
+    config.REVENUECAT_SECRET_KEY = 'sk_test';
+    expect(await status()).toMatchObject({ tier: 'pro', proUntil: until, store: 'play_store' });
+    // Checked just now, so the next call doesn't ask again.
+    await status();
+    expect(fake).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the stored answer when RevenueCat is unreachable', async () => {
+    const other = await app.inject({ method: 'POST', url: '/v1/auth/register', payload: { email: `b-${randomUUID()}@kairo.test`, password: 'correct-horse-1' } });
+    const id = other.json().user.id;
+    const until = new Date(Date.now() + 5 * day);
+    await db.update(users).set({ createdAt: new Date(Date.now() - 10 * day), proUntil: until, proStore: 'play_store' }).where(eq(users.id, id));
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('offline'); }));
+    config.REVENUECAT_SECRET_KEY = 'sk_test';
+    const res = await app.inject({ url: '/v1/billing/status', headers: { authorization: `Bearer ${other.json().accessToken}` } });
+    expect(res.json().access).toMatchObject({ tier: 'pro', proUntil: until.toISOString() });
+  });
+
+  it('turns Pro off after a refund once RevenueCat drops the entitlement', async () => {
+    const other = await app.inject({ method: 'POST', url: '/v1/auth/register', payload: { email: `b-${randomUUID()}@kairo.test`, password: 'correct-horse-1' } });
+    const id = other.json().user.id;
+    await db.update(users).set({ createdAt: new Date(Date.now() - 10 * day), proUntil: new Date(Date.now() + 20 * day), proStore: 'play_store' }).where(eq(users.id, id));
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ subscriber: { entitlements: {}, subscriptions: {} } }))));
+    config.REVENUECAT_SECRET_KEY = 'sk_test';
+    const res = await app.inject({ url: '/v1/billing/status', headers: { authorization: `Bearer ${other.json().accessToken}` } });
+    expect(res.json().access.tier).toBe('free');
   });
 });

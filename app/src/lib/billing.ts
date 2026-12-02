@@ -1,9 +1,11 @@
-import Purchases, { LOG_LEVEL, PURCHASES_ERROR_CODE, type PurchasesPackage } from 'react-native-purchases';
+import Constants from 'expo-constants';
+import Purchases, { LOG_LEVEL, type CustomerInfo, type PurchasesPackage } from 'react-native-purchases';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { api } from '@/lib/api';
 import { kvStorage } from '@/lib/kv';
+import { playSubscriptionsUrl, purchaseOutcome } from '@/lib/purchase-result';
 
 /**
  * Kairo Pro through RevenueCat: Google Play Billing on Android today, the App Store on iOS later with the
@@ -14,6 +16,9 @@ import { kvStorage } from '@/lib/kv';
 const KEY = process.env.EXPO_OS === 'ios' ? process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY : process.env.EXPO_OS === 'android' ? process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY : undefined;
 
 export const storeAvailable = Boolean(KEY);
+
+/** RevenueCat entitlement that means Pro (same as the server's REVENUECAT_ENTITLEMENT). */
+const ENTITLEMENT = 'pro';
 
 /** Mirror of kairo-api/src/billing/access.ts. */
 export type Access = { tier: 'trial' | 'pro' | 'free'; trialEndsAt: string; proUntil: string | null; store: string | null };
@@ -29,12 +34,35 @@ export async function startBilling(userId: string) {
     if (!configuredFor) {
       if (__DEV__) void Purchases.setLogLevel(LOG_LEVEL.WARN);
       Purchases.configure({ apiKey: KEY, appUserID: userId });
+      Purchases.addCustomerInfoUpdateListener(onCustomerInfo);
     } else {
       await Purchases.logIn(userId);
     }
     configuredFor = userId;
   } catch {
     // Store unavailable (emulator without Play, old Play services): Pro just can't be bought here.
+  }
+}
+
+/**
+ * RevenueCat tells us when the store changes this user's purchases: a pending UPI or cash payment
+ * that went through later, a renewal, or a purchase made on another phone. When the store says Pro
+ * but the server doesn't know yet, ask the server to check (it reads RevenueCat itself).
+ */
+function onCustomerInfo(info: CustomerInfo) {
+  const storePro = Boolean(info.entitlements.active[ENTITLEMENT]);
+  const serverPro = useBilling.getState().access?.tier === 'pro';
+  if (storePro !== serverPro) void useBilling.getState().sync().catch(() => {});
+}
+
+/** Where to manage or cancel the subscription: RevenueCat's link, else Google Play's page for this app. */
+export async function manageSubscriptionUrl(): Promise<string> {
+  const pkg = Constants.expoConfig?.android?.package ?? 'com.nitara.kairo';
+  try {
+    const info = await Purchases.getCustomerInfo();
+    return info.managementURL ?? playSubscriptionsUrl(pkg, info.entitlements.active[ENTITLEMENT]?.productIdentifier);
+  } catch {
+    return playSubscriptionsUrl(pkg);
   }
 }
 
@@ -65,7 +93,9 @@ type Billing = {
   access: Access | null;
   /** Ask the server who this user is: trial, Pro or free. */
   refresh: () => Promise<Access | null>;
-  /** Buy a plan. Resolves 'cancelled' when the user backs out of the store sheet. */
+  /** Ask the server to re-read the store now (after a purchase or restore). */
+  sync: () => Promise<Access>;
+  /** Buy a plan. Resolves 'cancelled' when the user backs out of the store sheet; throws with a message to show. */
   buy: (plan: Plan) => Promise<'ok' | 'cancelled' | 'pending'>;
   restore: () => Promise<Access | null>;
   reset: () => void;
@@ -81,6 +111,7 @@ export const useBilling = create<Billing>()(
       };
       return {
         access: null,
+        sync,
         refresh: async () => {
           try {
             const { access } = await api<{ access: Access }>('/v1/billing/status');
@@ -94,13 +125,18 @@ export const useBilling = create<Billing>()(
           try {
             await Purchases.purchasePackage(plan.pkg);
           } catch (e) {
-            const err = e as { userCancelled?: boolean | null; code?: string };
-            if (err.userCancelled || err.code === PURCHASES_ERROR_CODE.PURCHASE_CANCELLED_ERROR) return 'cancelled';
-            if (err.code === PURCHASES_ERROR_CODE.PAYMENT_PENDING_ERROR) return 'pending';
-            throw e;
+            const out = purchaseOutcome(e as { userCancelled?: boolean | null; code?: string });
+            if (out === 'cancelled' || out === 'pending') return out;
+            if (out === 'owned') {
+              // Already paid on this Google account: bring it back instead of failing.
+              await Purchases.restorePurchases();
+            } else {
+              throw new Error(out.message);
+            }
           }
-          const access = await sync();
-          return access.tier === 'pro' ? 'ok' : 'pending';
+          // Paid; if our server can't be reached right now, the listener and the next app start finish the job.
+          const access = await sync().catch(() => null);
+          return access?.tier === 'pro' ? 'ok' : 'pending';
         },
         restore: async () => {
           await Purchases.restorePurchases();

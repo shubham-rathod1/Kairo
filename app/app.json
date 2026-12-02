@@ -23,7 +23,7 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.kairo.app",
+      "package": "com.nitara.kairo",
       "permissions": [
         "POST_NOTIFICATIONS",
         "VIBRATE"

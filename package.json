@@ -4,6 +4,8 @@
   "scripts": {
     "deploy:api": "bash scripts/deploy-api.sh",
     "build:android": "cd app && EXPO_PUBLIC_API_URL=https://173.212.201.56:8443 npx eas-cli@latest build --platform android --profile preview --non-interactive",
+    "build:play": "cd app && npx eas-cli@latest build --platform android --profile production --non-interactive",
+    "submit:play": "cd app && npx eas-cli@latest submit --platform android --profile production --latest --non-interactive",
     "update:android": "bash scripts/update-android.sh",
     "rollback:android": "cd app && npx eas-cli@latest update:roll-back-to-embedded --channel preview --platform android",
     "build:legal": "node --experimental-strip-types --no-warnings scripts/build-legal.mjs"
