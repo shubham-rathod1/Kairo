@@ -17,7 +17,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#07070F",
+        "backgroundColor": "#15181C",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -26,8 +26,11 @@
       "package": "com.kairo.app",
       "permissions": [
         "POST_NOTIFICATIONS",
-        "SCHEDULE_EXACT_ALARM",
         "VIBRATE"
+      ],
+      "blockedPermissions": [
+        "android.permission.SCHEDULE_EXACT_ALARM",
+        "android.permission.USE_EXACT_ALARM"
       ]
     },
     "web": {
@@ -39,9 +42,13 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#07070F",
+          "backgroundColor": "#F4F5F6",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "imageWidth": 96,
+          "dark": {
+            "backgroundColor": "#0E1013",
+            "image": "./assets/images/splash-icon.png"
+          }
         }
       ],
       "expo-sqlite",
@@ -63,7 +70,7 @@
       [
         "expo-notifications",
         {
-          "color": "#7C5CFF",
+          "color": "#EDB158",
           "sounds": [
             "./assets/sounds/kairo_alarm.wav"
           ]
@@ -82,7 +89,7 @@
       "typedRoutes": true,
       "reactCompiler": true
     },
-    "primaryColor": "#7C5CFF",
+    "primaryColor": "#15181C",
     "extra": {
       "router": {},
       "eas": {

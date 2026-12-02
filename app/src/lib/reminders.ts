@@ -187,8 +187,7 @@ export function rescheduleReminders(): Promise<void> {
           });
         }
       }
-      // On Android this uses an exact alarm when "Alarms & reminders" is allowed for Kairo, otherwise the
-      // system may deliver it a few minutes late.
+      // No exact-alarm permission (Play only allows it for alarm-clock apps): Android may ring these a few minutes late.
       for (const a of plannedQuestAlarms()) {
         await Notifications.scheduleNotificationAsync({
           content: { title: a.title, body: a.body, data: { url: '/' }, sound: ALARM_SOUND, priority: Notifications.AndroidNotificationPriority.MAX, vibrate: [0, 400, 250, 400, 250, 600] },
