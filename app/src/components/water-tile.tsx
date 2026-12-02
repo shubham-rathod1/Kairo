@@ -3,14 +3,15 @@ import { Pressable, View } from 'react-native';
 
 import { StatTile } from '@/components/bits';
 import { Icon } from '@/components/icon';
-import { dayKey } from '@/lib/progress';
 import { GLASS_ML, WATER_GLASSES, useWater } from '@/store/water';
 import { alpha, radius, useTheme } from '@/theme';
+import { useDayKey } from '@/lib/use-day';
 
 /** Fuel's water tile: tap to add a 250 ml glass, long-press to take one back. Stored on this phone. */
 export function WaterTile() {
   const c = useTheme();
-  const glasses = useWater((s) => s.days[dayKey()] ?? 0);
+  const day = useDayKey();
+  const glasses = useWater((s) => s.days[day] ?? 0);
   const add = useWater((s) => s.add);
   const removeOne = useWater((s) => s.removeOne);
   const litres = (glasses * GLASS_ML) / 1000;

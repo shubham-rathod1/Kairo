@@ -1,10 +1,10 @@
-import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useFonts } from 'expo-font';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { stackOptions } from '@/components/stack-options';
 import { Toast } from '@/components/toast';
@@ -12,6 +12,7 @@ import { startUpdateChecks } from '@/lib/app-update';
 import { startBilling, useBilling } from '@/lib/billing';
 import { startReminders } from '@/lib/reminders';
 import { startSync, syncNow } from '@/lib/sync';
+import { useDayClock } from '@/lib/use-day';
 import { useAuth } from '@/store/auth';
 import { useGame } from '@/store/game';
 import { useJournal } from '@/store/journal';
@@ -27,6 +28,7 @@ const queryClient = new QueryClient();
 export default function RootLayout() {
   const light = !useIsDark();
   const c = useTheme();
+  useDayClock();
   const [fontsLoaded, fontError] = useFonts({
     Sora_600SemiBold: require('../../assets/fonts/Sora_600SemiBold.ttf'),
     Sora_700Bold: require('../../assets/fonts/Sora_700Bold.ttf'),
@@ -80,6 +82,7 @@ export default function RootLayout() {
             <Stack.Screen name="quest-list" options={{ ...stackOptions(c), headerShown: true, title: 'Quests' }} />
             <Stack.Screen name="my-items" options={{ ...stackOptions(c), headerShown: true, title: 'Quick Picks' }} />
             <Stack.Screen name="my-item" options={{ ...stackOptions(c), headerShown: true, title: '', presentation: 'modal' }} />
+            <Stack.Screen name="money-setup" options={{ ...stackOptions(c), headerShown: true, title: '', presentation: 'modal' }} />
             <Stack.Screen name="reports" options={{ ...stackOptions(c), headerShown: true, title: 'Reports' }} />
             <Stack.Screen name="plan/index" options={{ ...stackOptions(c), headerShown: true, title: 'Edit My Plan' }} />
             <Stack.Screen name="plan/[section]" options={{ ...stackOptions(c), headerShown: true, title: '' }} />

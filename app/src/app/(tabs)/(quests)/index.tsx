@@ -21,7 +21,7 @@ import { GuidedTour, TourSpot } from '@/components/tour';
 import { UpdateBanner } from '@/components/update-banner';
 import { GROUP_OVER, OPEN_CAP, SHORT_LIST, groupBy, questLayout } from '@/lib/list-view';
 import { nextMove } from '@/lib/next-move';
-import { STAT_META, dayKey, levelFromXp, tierForLevel } from '@/lib/progress';
+import { STAT_META, levelFromXp, tierForLevel } from '@/lib/progress';
 import { clock } from '@/lib/quest-alarms';
 import { askRemoveQuest } from '@/lib/quest-actions';
 import { loggerFor } from '@/lib/quests';
@@ -30,6 +30,7 @@ import { useGuide } from '@/store/guide';
 import { useJournal } from '@/store/journal';
 import { useQuestAlarms } from '@/store/quest-alarms';
 import { STAT_COLORS, TIER_COLORS, alpha, space, useTheme } from '@/theme';
+import { useDayKey } from '@/lib/use-day';
 
 function greeting() {
   const h = new Date().getHours();
@@ -40,7 +41,8 @@ export default function QuestsScreen() {
   const c = useTheme();
   const profile = useGame((s) => s.profile);
   const { quests, training, workedOutToday } = useToday();
-  const journaledToday = useJournal((s) => Object.values(s.entries).some((e) => e.day === dayKey()));
+  const today = useDayKey();
+  const journaledToday = useJournal((s) => Object.values(s.entries).some((e) => e.day === today));
   const done = useGame((s) => s.done);
   const totalXp = useGame((s) => s.totalXp);
   const activeDays = useGame((s) => s.activeDays);
@@ -103,6 +105,13 @@ export default function QuestsScreen() {
       [],
     ),
   );
+  // A new day starts clean: nothing held in place from yesterday's taps.
+  const [shownDay, setShownDay] = useState(today);
+  if (shownDay !== today) {
+    setShownDay(today);
+    setKept(new Set());
+    setDoneOpen({ daily: false, weekly: false });
+  }
   const tick = (q: ActiveQuest) => {
     if (!isDone(q.id, periodKey(q))) setKept((k) => new Set(k).add(q.id));
     toggle(q.id);

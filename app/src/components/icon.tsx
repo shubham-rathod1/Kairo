@@ -174,11 +174,15 @@ const ICONS = {
 
 export type IconName = keyof typeof ICONS;
 
+/** Marks drawn as plain bold strokes, never duotone. */
+const PLAIN = new Set<IconName>(['check', 'add', 'minus', 'close', 'drag']);
+
 /** The single weight used everywhere. */
 export const ICON_WEIGHT = 'duotone' as const;
 
 export function Icon({ name, size = 24, color }: { name: IconName; size?: number; color: string }) {
   const Glyph = ICONS[name];
-  // A tick stays a clean stroke: duotone would draw a faint box behind it.
-  return <Glyph size={size} color={color} weight={name === 'check' ? 'bold' : ICON_WEIGHT} />;
+  // Plain marks stay clean strokes: duotone draws a faint square behind a tick, plus or minus,
+  // which looked like a boxed "+" inside buttons.
+  return <Glyph size={size} color={color} weight={PLAIN.has(name) ? 'bold' : ICON_WEIGHT} />;
 }

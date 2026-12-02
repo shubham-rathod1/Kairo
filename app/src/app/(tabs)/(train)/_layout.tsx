@@ -3,6 +3,9 @@ import { Stack } from 'expo-router';
 import { stackOptions } from '@/components/stack-options';
 import { useTheme } from '@/theme';
 
+/** The tab's own screen is always under its logger, so leaving the logger lands here, never on an empty stack. */
+export const unstable_settings = { initialRouteName: 'train' };
+
 export default function Layout() {
   const c = useTheme();
   return (

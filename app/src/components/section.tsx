@@ -130,8 +130,9 @@ export function PhotoHero({
         locations={[0, 0.4, 1]}
         style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }}
       />
-      {top ? <View style={{ position: 'absolute', top: layout.card, left: layout.card, right: layout.card, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>{top}</View> : null}
       <View style={{ padding: layout.card, paddingTop: top ? 64 : layout.card, gap: space.md }}>{children}</View>
+      {/* After the content, so a button in the top row sits above it and gets the tap. */}
+      {top ? <View style={{ position: 'absolute', top: layout.card, left: layout.card, right: layout.card, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>{top}</View> : null}
     </View>
   );
 }

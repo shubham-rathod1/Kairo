@@ -16,10 +16,10 @@ import { WaterTile } from '@/components/water-tile';
 import { PhotoHero, Section, Surface } from '@/components/section';
 import { PHOTOS } from '@/lib/photos';
 import { PAGE } from '@/lib/list-view';
-import { dayKey } from '@/lib/progress';
 import { useGame } from '@/store/game';
 import { useLogs, visible } from '@/store/logs';
 import { STAT_COLORS, alpha, space, useTheme } from '@/theme';
+import { useDayKey } from '@/lib/use-day';
 
 const DIET_LABEL: Record<string, string> = {
   any: 'No restrictions',
@@ -41,9 +41,10 @@ export default function FuelScreen() {
   const table = useLogs((s) => s.meals);
   const remove = useLogs((s) => s.remove);
   const [shown, setShown] = useState(6);
+  const day = useDayKey();
   if (!plan) return null;
 
-  const today = visible(table).filter((m) => m.day === dayKey());
+  const today = visible(table).filter((m) => m.day === day);
   const protein = today.reduce((n, m) => n + m.proteinG, 0);
   const calories = today.reduce((n, m) => n + m.calories, 0);
   const target = plan.diet.dailyProteinG;

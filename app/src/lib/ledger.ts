@@ -26,13 +26,38 @@ export function categoryTotals(txns: TxnLike[]) {
  * `share` pro-rates the planned budget (income minus saving) for the month the user joined, see
  * monthShare. Income logged this month is money in hand, so it is added in full.
  */
-export function monthSummary<T extends TxnLike>(txns: T[], month: string, monthlyIncome: number, saveTarget: number, share = 1) {
+export function monthSummary<T extends TxnLike>(txns: T[], month: string, monthlyIncome: number, saveTarget: number, share = 1, opts: { bills?: number; addIncome?: boolean } = {}) {
+  const { bills = 0, addIncome = true } = opts;
   const inMonth = txns.filter((t) => t.day.slice(0, 7) === month);
   const spent = inMonth.filter((t) => t.type === 'expense').reduce((n, t) => n + t.amount, 0);
   const extraIncome = inMonth.filter((t) => t.type === 'income').reduce((n, t) => n + t.amount, 0);
-  const budget = Math.max(0, Math.round((monthlyIncome - saveTarget) * share) + extraIncome);
+  const budget = Math.max(0, Math.round((monthlyIncome - saveTarget - bills) * share) + (addIncome ? extraIncome : 0));
   const expenses = inMonth.filter((t) => t.type === 'expense').length;
   return { inMonth, spent, extraIncome, budget, left: budget - spent, expenses };
+}
+
+/**
+ * How the user wants "left to spend" worked out, set on Wealth > Budget setup. Missing means the plan's
+ * defaults: save the plan's % of income, no fixed bills, and income logged this month adds to the budget.
+ */
+export type MoneySetup = {
+  /** 'pct': save `save` % of income; 'amount': save a fixed `save` a month. */
+  saveMode: 'pct' | 'amount';
+  save: number;
+  /** Rent, EMIs, subscriptions: money that leaves every month and is not logged as expenses. */
+  bills: number;
+  /** Add income logged this month (a bonus, a refund) to what is left to spend. */
+  addIncome: boolean;
+  /** When it was last changed (ms), so the newer of two phones wins. */
+  at: number;
+};
+
+/** The monthly saving, bills and income rule the budget uses: the user's setup, else the plan's. */
+export function moneyRules(setup: MoneySetup | null | undefined, monthlyIncome: number, plan: { saveTargetPct: number; monthlySaveTarget: number }) {
+  if (!setup) return { saveTarget: plan.monthlySaveTarget, savePct: plan.saveTargetPct, bills: 0, addIncome: true, custom: false };
+  const saveTarget = Math.max(0, Math.round(setup.saveMode === 'pct' ? (monthlyIncome * Math.min(100, setup.save)) / 100 : setup.save));
+  const savePct = monthlyIncome > 0 ? Math.round((saveTarget / monthlyIncome) * 100) : 0;
+  return { saveTarget, savePct, bills: Math.max(0, Math.round(setup.bills)), addIncome: setup.addIncome, custom: true };
 }
 
 /** The day the user started (YYYY-MM-DD): the earliest of the known dates, else today. */

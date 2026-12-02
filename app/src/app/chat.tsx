@@ -61,7 +61,7 @@ export default function ChatScreen() {
     setText('');
     add({ role: 'user', text: msg });
     try {
-      const spending = m && profile ? { month: m.month, currency: profile.currency, income: Math.round(profile.monthlyIncome * m.share) + m.extraIncome, saveTarget: m.saveThisMonth, txns: m.inMonth } : undefined;
+      const spending = m && profile ? { month: m.month, currency: profile.currency, income: m.incomeThisMonth - m.billsThisMonth, saveTarget: m.saveThisMonth, txns: m.inMonth } : undefined;
       const r = await sendChat(historyOf(useChat.getState().messages), spending);
       setQuota(r.quota);
       const reply: ChatReply = r.reply;

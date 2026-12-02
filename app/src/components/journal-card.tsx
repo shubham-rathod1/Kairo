@@ -6,9 +6,9 @@ import { IconTile } from '@/components/bits';
 import { Icon } from '@/components/icon';
 import { Surface } from '@/components/section';
 import { useBilling } from '@/lib/billing';
-import { dayKey } from '@/lib/progress';
 import { moodOf, sortedEntries, useJournal } from '@/store/journal';
 import { radius, space, useTheme } from '@/theme';
+import { useDayKey } from '@/lib/use-day';
 
 /**
  * "Tonight's log" on the Quests screen: one tap to talk about the day. Once today has an entry it
@@ -17,7 +17,8 @@ import { radius, space, useTheme } from '@/theme';
 export function JournalCard() {
   const c = useTheme();
   const entries = useJournal((s) => s.entries);
-  const today = sortedEntries(entries).find((e) => e.day === dayKey());
+  const day = useDayKey();
+  const today = sortedEntries(entries).find((e) => e.day === day);
   const evening = new Date().getHours() >= 17;
   const free = useBilling((s) => s.access?.tier === 'free');
 

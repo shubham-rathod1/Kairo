@@ -4,6 +4,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { ApiError, api } from '@/lib/api';
 import { kvStorage } from '@/lib/kv';
+import type { MoneySetup } from '@/lib/ledger';
 import { TemplatePlanEngine } from '@/lib/plan/template-engine';
 import { ProfileSchema, type Plan, type Profile, type Quest, type Stat } from '@/lib/plan/types';
 import { dayKey, levelFromXp, levelUp, weekKey } from '@/lib/progress';
@@ -64,6 +65,8 @@ export type Progress = {
   questEdits: QuestEdits;
   /** Renames, removals and adds for one day or week only, keyed by day/week key. Past periods are dropped. */
   periodEdits: PeriodEdits;
+  /** How "left to spend" is worked out (Wealth > Budget setup). Null: the plan's defaults. */
+  moneySetup?: MoneySetup | null;
 };
 
 type GameState = Progress & {
@@ -105,6 +108,8 @@ type GameState = Progress & {
   setQuestLook: (id: string, look: QuestLook) => void;
   /** Save a dragged order for one section (its quest ids, top first). */
   reorderQuests: (ids: string[]) => void;
+  /** Save how the monthly budget is worked out; null goes back to the plan's defaults. */
+  setMoneySetup: (setup: Omit<MoneySetup, 'at'> | null) => void;
   /** Complete the first open quest matching `match` (used when a log proves the quest was done). Returns it, or null. */
   autoComplete: (match: (q: ActiveQuest) => boolean) => ActiveQuest | null;
   clearLevelUp: () => void;
@@ -115,7 +120,7 @@ type GameState = Progress & {
 };
 
 const emptyStats: Record<Stat, number> = { strength: 0, discipline: 0, vitality: 0, wealth: 0, intellect: 0, charisma: 0 };
-const emptyProgress: Progress = { totalXp: 0, statXp: emptyStats, done: {}, activeDays: [], extraQuests: [], ticks: {}, removed: {}, levelSeen: 1, questEdits: emptyEdits(), periodEdits: {} };
+const emptyProgress: Progress = { totalXp: 0, statXp: emptyStats, done: {}, activeDays: [], extraQuests: [], ticks: {}, removed: {}, levelSeen: 1, questEdits: emptyEdits(), periodEdits: {}, moneySetup: null };
 
 /** Most quests a user can add on top of the plan, so the list stays short. The journal quest does not count. */
 export const MAX_EXTRA_QUESTS = 12;
@@ -300,6 +305,8 @@ export const useGame = create<GameState>()(
         set({ questEdits, progressUpdatedAt: Date.now(), progressDirty: true });
       },
 
+      setMoneySetup: (setup) => set({ moneySetup: setup ? { ...setup, at: Date.now() } : null, progressUpdatedAt: Date.now(), progressDirty: true }),
+
       createQuest: (quest, scope, newId) => {
         const s = get();
         const keys = nowKeys();
@@ -348,6 +355,8 @@ export const useGame = create<GameState>()(
           // A record from an older app has no edits: keep this device's rather than wiping them.
           questEdits: p.questEdits ?? s.questEdits ?? emptyEdits(),
           periodEdits: prunePeriods(p.periodEdits ?? s.periodEdits, nowKeys()),
+          // The newer budget setup wins; a record from an older app has none and keeps this phone's.
+          moneySetup: newerSetup(s.moneySetup, p.moneySetup),
         };
         if (s.progressDirty) {
           // Both phones changed progress since they last agreed: per quest the later tick or untick wins, XP
@@ -401,7 +410,16 @@ export function progressOf(s: Progress): Progress {
     levelSeen: s.levelSeen ?? 1,
     questEdits: s.questEdits ?? emptyEdits(),
     periodEdits: prunePeriods(s.periodEdits, nowKeys()),
+    moneySetup: s.moneySetup ?? null,
   };
+}
+
+/** Of two budget setups, the one changed last. A record from an older app (no field) keeps this phone's. */
+function newerSetup(mine: MoneySetup | null | undefined, theirs: MoneySetup | null | undefined): MoneySetup | null {
+  if (theirs === undefined) return mine ?? null;
+  if (!mine) return theirs;
+  if (!theirs) return mine;
+  return theirs.at > mine.at ? theirs : mine;
 }
 
 /** Consecutive days (ending today or yesterday) with at least one completed quest. */

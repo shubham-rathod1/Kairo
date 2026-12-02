@@ -6,6 +6,7 @@ import { AppText } from '@/components/app-text';
 import { ChatIconButton } from '@/components/chat-button';
 import { Row, StatTile } from '@/components/bits';
 import { Button } from '@/components/button';
+import { Icon } from '@/components/icon';
 import { InfoRow } from '@/components/info-row';
 import { MoneyBasics, MoneyCheck } from '@/components/money-check';
 import { ShowMore } from '@/components/fold';
@@ -33,18 +34,30 @@ export default function WealthScreen() {
   const [shown, setShown] = useState(PAGE);
   if (!plan || !profile || !m) return null;
 
-  const { fmt, month, txns, share, inMonth: thisMonth, spent, extraIncome, budget, left, expenses, saveThisMonth, daysLeft } = m;
+  const { fmt, month, txns, share, inMonth: thisMonth, spent, budget, left, expenses, saveThisMonth, daysLeft, rules, incomeThisMonth } = m;
   const over = left < 0;
   const now = new Date();
   const monthName = now.toLocaleDateString(undefined, { month: 'long' });
   const addTxn = () => router.push('/log-money');
+  const setupBudget = () => router.push('/money-setup');
+  const monthly = rules.saveTarget;
   const fg = c.onPhoto;
 
   return (
     <TabScreen eyebrow={`${monthName} · ${daysLeft} days left`} title="Wealth" accessory={<ChatIconButton />}>
       <TabHint tab="wealth" />
 
-      <PhotoHero source={PHOTOS.plant} height={300} top={<PhotoChip label={over ? 'Over budget' : 'Left to spend'} />}>
+      <PhotoHero
+        source={PHOTOS.plant}
+        height={300}
+        top={
+          <>
+            <PhotoChip label={over ? 'Over budget' : 'Left to spend'} />
+            <Pressable accessibilityRole="button" accessibilityLabel="Budget setup" onPress={setupBudget} hitSlop={10}>
+              <PhotoChip icon={<Icon name="settings" size={14} color={fg} />} label="Set up" />
+            </Pressable>
+          </>
+        }>
         <View style={{ gap: space.md }}>
           <AppText variant="hero" numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 52, lineHeight: 58, color: fg }}>
             {fmt.format(left)}
@@ -75,11 +88,13 @@ export default function WealthScreen() {
       </PhotoHero>
 
       <Row>
-        <StatTile
-          label="Saving"
-          value={fmt.format(share < 1 ? saveThisMonth : plan.money.monthlySaveTarget)}
-          hint={share < 1 ? `This month. Then ${fmt.format(plan.money.monthlySaveTarget)} a month` : `${plan.money.saveTargetPct}% of income, every month`}
-        />
+        <Pressable accessibilityRole="button" accessibilityLabel={`Saving ${fmt.format(monthly)} a month. Budget setup`} onPress={setupBudget} style={{ flex: 1 }}>
+          <StatTile
+            label="Saving"
+            value={fmt.format(share < 1 ? saveThisMonth : monthly)}
+            hint={share < 1 ? `This month. Then ${fmt.format(monthly)} a month` : rules.bills ? `${rules.savePct}% · ${fmt.format(rules.bills)} bills` : `${rules.savePct}% of income · tap to set`}
+          />
+        </Pressable>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Monthly income ${fmt.format(profile.monthlyIncome)}. Edit`}
@@ -89,7 +104,7 @@ export default function WealthScreen() {
         </Pressable>
       </Row>
 
-      <MoneyCheck month={month} currency={profile.currency} income={Math.round(profile.monthlyIncome * share) + extraIncome} saveTarget={saveThisMonth} txns={thisMonth} />
+      <MoneyCheck month={month} currency={profile.currency} income={incomeThisMonth - m.billsThisMonth} saveTarget={saveThisMonth} txns={thisMonth} />
 
       <Section title="Recent">
         <Surface padded={false}>

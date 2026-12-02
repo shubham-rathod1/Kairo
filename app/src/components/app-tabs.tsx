@@ -64,7 +64,7 @@ export default function AppTabs() {
             : { shadowColor: '#15181C', shadowOpacity: dark ? 0.4 : 0.12, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 10 }),
         }}>
         {TABS.map((t) => (
-          <TabTrigger key={t.name} name={t.name} href={t.href} asChild>
+          <TabTrigger key={t.name} name={t.name} href={t.href} resetOnFocus asChild>
             <TabButton label={t.label} icon={t.icon} />
           </TabTrigger>
         ))}
