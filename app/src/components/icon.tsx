@@ -12,6 +12,7 @@ import { XIcon } from 'phosphor-react-native/src/icons/X';
 import { ArrowRightIcon } from 'phosphor-react-native/src/icons/ArrowRight';
 import { FireIcon } from 'phosphor-react-native/src/icons/Fire';
 import { PiggyBankIcon } from 'phosphor-react-native/src/icons/PiggyBank';
+import { BowlFoodIcon } from 'phosphor-react-native/src/icons/BowlFood';
 import { BriefcaseIcon } from 'phosphor-react-native/src/icons/Briefcase';
 import { HeartbeatIcon } from 'phosphor-react-native/src/icons/Heartbeat';
 import { FlowerLotusIcon } from 'phosphor-react-native/src/icons/FlowerLotus';
@@ -101,6 +102,7 @@ const ICONS = {
   forward: ArrowRightIcon,
   flame: FireIcon, // Streak
   savings: PiggyBankIcon,
+  bowl: BowlFoodIcon, // Fuel tab
   work: BriefcaseIcon,
   heart: HeartbeatIcon, // Vitality stat
   mind: FlowerLotusIcon,
@@ -180,8 +182,9 @@ const PLAIN = new Set<IconName>(['check', 'add', 'minus', 'close', 'drag']);
 /** The single weight used everywhere. */
 export const ICON_WEIGHT = 'duotone' as const;
 
-export function Icon({ name, size = 24, color }: { name: IconName; size?: number; color: string }) {
+export function Icon({ name, size = 24, color, weight }: { name: IconName; size?: number; color: string; weight?: 'regular' | 'fill' }) {
   const Glyph = ICONS[name];
+  if (weight) return <Glyph size={size} color={color} weight={weight} />;
   // Plain marks stay clean strokes: duotone draws a faint square behind a tick, plus or minus,
   // which looked like a boxed "+" inside buttons.
   return <Glyph size={size} color={color} weight={PLAIN.has(name) ? 'bold' : ICON_WEIGHT} />;
