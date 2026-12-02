@@ -83,7 +83,7 @@ export const LEGAL: Record<LegalDoc, { title: string; sections: LegalSection[] }
       },
       {
         heading: 'Children',
-        paragraphs: ['Kairo is for people aged 18 and over. We do not knowingly collect data from children.'],
+        paragraphs: ['Kairo is not meant for children under 13, and we do not knowingly collect their data.'],
       },
       {
         heading: 'Changes',
@@ -105,7 +105,7 @@ export const LEGAL: Record<LegalDoc, { title: string; sections: LegalSection[] }
       },
       {
         heading: 'Your account',
-        paragraphs: ['You must be 18 or older. Keep your password private; you are responsible for what happens in your account. You can delete it at any time in the app.'],
+        paragraphs: ['Keep your password private; you are responsible for what happens in your account. You can delete it at any time in the app.'],
       },
       {
         heading: 'Kairo Pro',

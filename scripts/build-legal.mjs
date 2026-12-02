@@ -2,7 +2,7 @@
 // text the app shows (app/src/lib/legal.ts). Upload the folder to any static host (GitHub Pages,
 // Netlify, Cloudflare Pages) and put the links in the Play Console.
 //
-//   node --experimental-strip-types scripts/build-legal.mjs   (Node 22.6+; plain `node` on Node 23.6+)
+//   npm run build:legal      (from the repo root; Node 22.6 or newer)
 //
 // Output: legal-site/index.html, privacy/index.html, terms/index.html, delete-account/index.html
 import { mkdirSync, writeFileSync } from 'node:fs';

@@ -25,7 +25,7 @@ export default function Identity() {
   const [profession, setProfession] = useState(draft.profession ?? '');
 
   const ageNum = Number(age);
-  const ageError = age && (!Number.isInteger(ageNum) || ageNum < 18 || ageNum > 100) ? (ageNum < 18 && Number.isInteger(ageNum) ? 'Kairo is for people aged 18 and over' : 'Enter an age between 18 and 100') : undefined;
+  const ageError = age && (!Number.isInteger(ageNum) || ageNum < 13 || ageNum > 100) ? 'Enter an age between 13 and 100' : undefined;
   const valid = name.trim().length > 0 && !!age && !ageError && profession.trim().length > 0;
 
   return (

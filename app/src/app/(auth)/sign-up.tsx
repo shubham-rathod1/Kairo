@@ -56,7 +56,7 @@ export default function SignUp() {
               Privacy Policy
             </AppText>
           </Link>
-          . You must be 18 or older.
+          .
         </AppText>
         <AppText variant="bodySmall" color="onSurfaceVariant" style={{ textAlign: 'center' }}>
           Already have an account?{' '}
