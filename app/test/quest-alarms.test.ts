@@ -22,7 +22,7 @@ describe('per-quest alarms', () => {
 
   it('fires 5 or 10 minutes early when asked', () => {
     const p = planQuestAlarms({ q0: { on: true, minutes: 21 * 60, lead: 10 } }, quests, notDone, now, 1);
-    assert.equal(clock(p[0]!.date.getHours() * 60 + p[0]!.date.getMinutes()), '20:50');
+    assert.equal(clock(p[0]!.date.getHours() * 60 + p[0]!.date.getMinutes()), '8:50 pm');
     assert.match(p[0]!.title, /^In 10 min/);
   });
 
@@ -37,7 +37,7 @@ describe('per-quest alarms', () => {
   });
 
   it('formats clock times', () => {
-    assert.equal(clock(7 * 60 + 5), '07:05');
-    assert.equal(clock(-10), '23:50');
+    assert.equal(clock(7 * 60 + 5), '7:05 am');
+    assert.equal(clock(-10), '11:50 pm');
   });
 });

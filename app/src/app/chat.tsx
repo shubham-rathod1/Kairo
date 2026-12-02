@@ -1,7 +1,6 @@
 import { router, Stack } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Linking, Pressable, ScrollView, TextInput, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
 import { IconTile } from '@/components/bits';
@@ -11,6 +10,8 @@ import { Icon } from '@/components/icon';
 import { Surface } from '@/components/section';
 import { ApiError } from '@/lib/api';
 import { useBilling } from '@/lib/billing';
+import { useDictation } from '@/lib/use-dictation';
+import { useBottomBarPadding, useKeyboardInset } from '@/lib/use-keyboard';
 import { applyActions, MSG_MAX_CHARS, sendChat, type ChatQuota, type ChatReply } from '@/lib/chat';
 import { historyOf, useChat, type ChatMessage } from '@/store/chat';
 import { useGame } from '@/store/game';
@@ -36,7 +37,6 @@ const undos = new Map<string, () => void>();
  */
 export default function ChatScreen() {
   const c = useTheme();
-  const insets = useSafeAreaInsets();
   const messages = useChat((s) => s.messages);
   const add = useChat((s) => s.add);
   const patch = useChat((s) => s.patch);
@@ -44,19 +44,26 @@ export default function ChatScreen() {
   const profile = useGame((s) => s.profile);
   const m = useMonthMoney();
   const tier = useBilling((s) => s.access?.tier);
-  const [text, setText] = useState('');
+  // The box's words: typed, or said through the mic (on-device speech to text, like the journal).
+  const d = useDictation('');
+  const text = d.text;
+  const setText = d.setText;
+  const kb = useKeyboardInset();
+  const bottom = useBottomBarPadding(space.md, space.sm);
   const [busy, setBusy] = useState(false);
   const [quota, setQuota] = useState<ChatQuota | null>(null);
   const scroll = useRef<ScrollView>(null);
   const firstName = profile?.name?.trim().split(/\s+/)[0];
 
-  const t = text.trim();
+  const shown = d.interim ? `${text}${text ? ' ' : ''}${d.interim}` : text;
+  const t = shown.trim();
   const locked = tier === 'free' || quota?.remaining === 0;
   const canSend = t.length >= 1 && t.length <= MSG_MAX_CHARS && !busy && !locked;
 
   const send = async (raw = t) => {
     const msg = raw.trim();
     if (!msg || busy) return;
+    d.cancel();
     setBusy(true);
     setText('');
     add({ role: 'user', text: msg });
@@ -84,10 +91,15 @@ export default function ChatScreen() {
     }
   };
 
+  // Keep the latest message in view when the keyboard opens or closes.
+  useEffect(() => {
+    requestAnimationFrame(() => scroll.current?.scrollToEnd({ animated: true }));
+  }, [kb]);
+
   const lastAssistant = [...messages].reverse().find((x) => x.role === 'assistant')?.id;
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.background }} behavior={process.env.EXPO_OS === 'ios' ? 'padding' : 'height'} keyboardVerticalOffset={process.env.EXPO_OS === 'ios' ? 90 : 0}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.background }} behavior={process.env.EXPO_OS === 'ios' ? 'padding' : undefined} enabled={process.env.EXPO_OS === 'ios'} keyboardVerticalOffset={90}>
       <Stack.Screen
         options={{
           headerRight: () =>
@@ -136,20 +148,30 @@ export default function ChatScreen() {
         ) : null}
       </ScrollView>
 
-      <View style={{ paddingHorizontal: layout.gutter, paddingTop: space.sm, paddingBottom: Math.max(insets.bottom, space.md), gap: space.sm, backgroundColor: c.background }}>
+      <View style={{ paddingHorizontal: layout.gutter, paddingTop: space.sm, paddingBottom: bottom, gap: space.sm, backgroundColor: c.background }}>
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space.sm }}>
-          <View style={{ flex: 1, minHeight: 56, justifyContent: 'center', backgroundColor: c.surfaceContainer, borderRadius: 28, paddingHorizontal: space.xl, paddingVertical: space.md }}>
+          <View style={{ flex: 1, minHeight: 56, flexDirection: 'row', alignItems: 'flex-end', backgroundColor: c.surfaceContainer, borderRadius: 28, paddingLeft: space.xl, paddingRight: d.available ? space.xs : space.xl, borderWidth: d.listening ? 2 : 0, borderColor: c.error }}>
             <TextInput
-              value={text}
+              value={shown}
               onChangeText={setText}
-              editable={!locked}
+              editable={!locked && !d.listening}
               multiline
               maxLength={MSG_MAX_CHARS}
-              placeholder={locked ? 'No more messages today' : 'Message Kairo'}
-              placeholderTextColor={c.onSurfaceVariant}
+              placeholder={locked ? 'No more messages today' : d.listening ? 'Listening…' : 'Message Kairo'}
+              placeholderTextColor={d.listening ? c.error : c.onSurfaceVariant}
               accessibilityLabel="Message Kairo"
-              style={{ color: c.onSurface, fontSize: 16, lineHeight: 22, maxHeight: 110 }}
+              style={{ flex: 1, color: c.onSurface, fontSize: 16, lineHeight: 22, maxHeight: 110, paddingTop: 17, paddingBottom: 17 }}
             />
+            {d.available && !locked ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={d.listening ? 'Stop listening' : 'Talk instead of typing'}
+                onPress={() => (d.listening ? d.stop() : void d.start('en-IN'))}
+                hitSlop={4}
+                style={({ pressed }) => ({ width: 48, height: 48, marginBottom: 4, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: d.listening ? c.error : pressed ? c.ripple : 'transparent' })}>
+                <Icon name={d.listening ? 'stop' : 'mic'} size={22} color={d.listening ? c.onPrimary : c.onSurfaceVariant} />
+              </Pressable>
+            ) : null}
           </View>
           <Pressable
             accessibilityRole="button"
@@ -161,6 +183,11 @@ export default function ChatScreen() {
             <Icon name="send" size={24} color={c.onPrimary} />
           </Pressable>
         </View>
+        {d.error ? (
+          <AppText variant="bodySmall" color="error" accessibilityLiveRegion="polite">
+            {d.error}
+          </AppText>
+        ) : null}
         <AppText variant="bodySmall" color="onSurfaceVariant">
           {quota ? `${quota.remaining} of ${quota.limit} messages left today · ` : ''}General guidance, not medical or financial advice.
         </AppText>

@@ -46,10 +46,12 @@ export function planQuestAlarms(
   return out.sort((x, y) => x.date.getTime() - y.date.getTime());
 }
 
-/** "07:30" for minutes after midnight. */
+/** "7:30 am" for minutes after midnight. */
 export function clock(minutes: number): string {
   const m = ((minutes % 1440) + 1440) % 1440;
-  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  const h = Math.floor(m / 60);
+  // 12-hour with a.m./p.m., the same as the time picker shows.
+  return `${h % 12 || 12}:${String(m % 60).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`;
 }
 
 /** "15 min" or "1 hr" for an alert's lead time. */

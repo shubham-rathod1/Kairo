@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, ScrollView, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
+import { useBottomBarPadding } from '@/lib/use-keyboard';
 import { space, useTheme } from '@/theme';
 
 type Props = {
@@ -22,9 +22,9 @@ type Props = {
 /** Form layout: headline, fields, inline error, primary action pinned above the keyboard. */
 export function FormScreen({ title, body, children, cta, canSubmit, onSubmit, loading, error, footer }: Props) {
   const c = useTheme();
-  const insets = useSafeAreaInsets();
+  const bottom = useBottomBarPadding(space.lg, space.md);
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.background }} behavior={process.env.EXPO_OS === 'ios' ? 'padding' : 'height'}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.background }} behavior={process.env.EXPO_OS === 'ios' ? 'padding' : undefined} enabled={process.env.EXPO_OS === 'ios'}>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
@@ -43,7 +43,7 @@ export function FormScreen({ title, body, children, cta, canSubmit, onSubmit, lo
         ) : null}
         {footer}
       </ScrollView>
-      <View style={{ paddingHorizontal: space.xl, paddingTop: space.md, paddingBottom: Math.max(insets.bottom, space.lg), backgroundColor: c.background }}>
+      <View style={{ paddingHorizontal: space.xl, paddingTop: space.md, paddingBottom: bottom, backgroundColor: c.background }}>
         <Button label={cta} onPress={onSubmit} disabled={!canSubmit} loading={loading} fullWidth />
       </View>
     </KeyboardAvoidingView>

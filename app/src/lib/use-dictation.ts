@@ -1,6 +1,6 @@
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 import { Alert } from 'react-native';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 export type DictationLang = 'en-IN' | 'hi-IN';
 
@@ -16,6 +16,8 @@ export type Dictation = {
   available: boolean;
   start: (lang: DictationLang) => Promise<void>;
   stop: () => void;
+  /** Stop and drop any words still being heard (after sending, the box stays empty). */
+  cancel: () => void;
 };
 
 const ERRORS: Record<string, string> = {
@@ -36,6 +38,8 @@ export function useDictation(initial = ''): Dictation {
   const [listening, setListening] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const textRef = useRef(initial);
+  // Speech events are app-wide: only the screen that started listening takes them.
+  const mine = useRef(false);
   const [available] = useState(safeAvailable);
 
   const update = useCallback((t: string) => {
@@ -43,12 +47,17 @@ export function useDictation(initial = ''): Dictation {
     setText(t);
   }, []);
 
-  useSpeechRecognitionEvent('start', () => setListening(true));
+  useSpeechRecognitionEvent('start', () => {
+    if (mine.current) setListening(true);
+  });
   useSpeechRecognitionEvent('end', () => {
+    if (!mine.current) return;
+    mine.current = false;
     setListening(false);
     setInterim('');
   });
   useSpeechRecognitionEvent('result', (e) => {
+    if (!mine.current) return;
     const said = e.results[0]?.transcript?.trim() ?? '';
     if (!said) return;
     if (e.isFinal) {
@@ -60,6 +69,8 @@ export function useDictation(initial = ''): Dictation {
     }
   });
   useSpeechRecognitionEvent('error', (e) => {
+    if (!mine.current) return;
+    mine.current = false;
     // "no-speech" and "aborted" are normal ends, not problems.
     if (e.error !== 'no-speech' && e.error !== 'aborted') setError(ERRORS[e.error] ?? "Couldn't hear that. Try again or type instead.");
     setListening(false);
@@ -84,6 +95,7 @@ export function useDictation(initial = ''): Dictation {
       setError(ERRORS['not-allowed']!);
       return;
     }
+    mine.current = true;
     ExpoSpeechRecognitionModule.start({
       lang,
       interimResults: true,
@@ -96,8 +108,31 @@ export function useDictation(initial = ''): Dictation {
   }, []);
 
   const stop = useCallback(() => ExpoSpeechRecognitionModule.stop(), []);
+  const cancel = useCallback(() => {
+    if (!mine.current) return;
+    mine.current = false;
+    setListening(false);
+    setInterim('');
+    try {
+      ExpoSpeechRecognitionModule.abort();
+    } catch {
+      // Already stopped.
+    }
+  }, []);
 
-  return { text, setText: update, interim, listening, error, available, start, stop };
+  // Leaving the screen while listening turns the mic off.
+  useEffect(() => () => {
+    if (mine.current) {
+      mine.current = false;
+      try {
+        ExpoSpeechRecognitionModule.abort();
+      } catch {
+        // Already stopped.
+      }
+    }
+  }, []);
+
+  return { text, setText: update, interim, listening, error, available, start, stop, cancel };
 }
 
 function safeAvailable(): boolean {

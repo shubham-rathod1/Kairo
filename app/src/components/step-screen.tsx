@@ -1,11 +1,11 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState, type ReactNode } from 'react';
 import { KeyboardAvoidingView, ScrollView, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { useStepEditing } from '@/components/step-flow';
+import { useBottomBarPadding } from '@/lib/use-keyboard';
 import { space, useTheme } from '@/theme';
 
 export const STEP_COUNT = 6;
@@ -24,7 +24,7 @@ type Props = {
 /** One onboarding step: progress, question, answers, and a primary action that stays above the keyboard. */
 export function StepScreen({ step, title, body, children, cta = 'Continue', canContinue, onContinue, loading }: Props) {
   const c = useTheme();
-  const insets = useSafeAreaInsets();
+  const bottom = useBottomBarPadding(space.lg, space.md);
   // From Edit my plan: no progress bar, and the button saves.
   const editing = useStepEditing();
   const [busy, setBusy] = useState(false);
@@ -37,7 +37,7 @@ export function StepScreen({ step, title, body, children, cta = 'Continue', canC
     }
   };
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.background }} behavior={process.env.EXPO_OS === 'ios' ? 'padding' : 'height'}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.background }} behavior={process.env.EXPO_OS === 'ios' ? 'padding' : undefined} enabled={process.env.EXPO_OS === 'ios'}>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
@@ -62,7 +62,7 @@ export function StepScreen({ step, title, body, children, cta = 'Continue', canC
         </View>
         <View style={{ gap: space.xl }}>{children}</View>
       </ScrollView>
-      <View style={{ paddingHorizontal: space.xl, paddingTop: space.md, paddingBottom: Math.max(insets.bottom, space.lg), backgroundColor: c.background }}>
+      <View style={{ paddingHorizontal: space.xl, paddingTop: space.md, paddingBottom: bottom, backgroundColor: c.background }}>
         <Button label={editing ? 'Save and update my plan' : cta} onPress={() => void press()} disabled={!canContinue} loading={loading || busy} fullWidth icon={editing ? 'check' : 'forward'} />
       </View>
     </KeyboardAvoidingView>
