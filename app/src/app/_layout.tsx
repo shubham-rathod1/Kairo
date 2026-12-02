@@ -91,8 +91,6 @@ export default function RootLayout() {
       <ThemeProvider value={{ ...nav, colors: { ...nav.colors, background: c.background, card: c.background, primary: c.primary, text: c.onSurface } }}>
         <StatusBar style={light ? 'dark' : 'light'} />
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.background } }}>
-          {/* Legal pages open from Sign up, Settings and Kairo Pro, so they sit outside the guards. */}
-          <Stack.Screen name="legal/[doc]" options={{ ...stackOptions(c), headerShown: true, title: '' }} />
           <Stack.Protected guard={!signedIn}>
             <Stack.Screen name="(auth)" />
           </Stack.Protected>
@@ -120,6 +118,9 @@ export default function RootLayout() {
             <Stack.Screen name="chat" options={{ ...stackOptions(c), headerShown: true, title: 'Kairo' }} />
             <Stack.Screen name="pro" options={{ ...stackOptions(c), headerShown: true, title: 'Kairo Pro', presentation: 'modal' }} />
           </Stack.Protected>
+          {/* Legal pages open from Sign up, Settings and Kairo Pro, so they sit outside the guards. Keep this
+              last: when a guard flips, the router lands on the first screen it may show. */}
+          <Stack.Screen name="legal/[doc]" options={{ ...stackOptions(c), headerShown: true, title: '' }} />
         </Stack>
         <Toast />
       </ThemeProvider>
