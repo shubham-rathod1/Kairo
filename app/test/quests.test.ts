@@ -69,3 +69,18 @@ describe('quest loggers', () => {
     assert.equal(loggerFor({ id: 'journal', title: 'Talk about your day', stat: 'intellect', cadence: 'daily', xp: 10 }), '/journal/new');
   });
 });
+
+describe('split progress', async () => {
+  const { trainedDays, trainingDay } = await import('../src/lib/quests.ts');
+  const p = { training: { daysPerWeek: 3, split: ['Full body A', 'Full body B', 'Full body A'] } } as never;
+  it('counts training days, not sessions, and never resets on Monday', () => {
+    const w = [{ day: '2026-11-27' }, { day: '2026-11-27' }, { day: '2026-11-30' }];
+    assert.equal(trainedDays(w), 2);
+    assert.equal(trainedDays(w, '2026-11-30'), 1);
+  });
+  it('moves one step along the split per training day', () => {
+    // Day 1 done last Friday: Monday is Day 2, even though nothing was logged this week.
+    assert.equal(trainingDay(p, 0, false, 1)?.index, 1);
+    assert.equal(trainingDay(p, 0, false, 3)?.index, 0);
+  });
+});

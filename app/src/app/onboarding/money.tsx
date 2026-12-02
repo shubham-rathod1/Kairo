@@ -20,7 +20,7 @@ export default function Money() {
     <StepScreen
       step={2}
       title="What do you earn?"
-      body="Monthly take-home. It sets your saving target and stays on your device until you sync."
+      body="Monthly take-home. It sets your saving target and is saved privately to your account. Only you can see it."
       canContinue={income.length > 0}
       onContinue={() => {
         setDraft({ monthlyIncome: Number(income), currency });

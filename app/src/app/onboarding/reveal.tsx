@@ -5,12 +5,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
 import { IconTile, Pill, Row, StatTile } from '@/components/bits';
+import { QuestThumb } from '@/components/quest-row';
 import { Button } from '@/components/button';
 import { Glow } from '@/components/screen';
 import { Section, Surface } from '@/components/section';
-import { STAT_META } from '@/lib/progress';
 import { useGame } from '@/store/game';
-import { STAT_COLORS, TIER_COLORS, alpha, space, useTheme } from '@/theme';
+import { TIER_COLORS, alpha, space, useTheme } from '@/theme';
 
 /** One-time moment, so it earns an entrance animation. */
 export default function Reveal() {
@@ -48,9 +48,9 @@ export default function Reveal() {
 
         <Animated.View entering={FadeInUp.delay(250).duration(450)}>
           <Row>
-            <StatTile label="Train" value={`${plan.training.daysPerWeek}x`} hint="days a week" icon="train" color={STAT_COLORS.strength} />
-            <StatTile label="Save" value={`${plan.money.saveTargetPct}%`} hint="of income" icon="savings" color={STAT_COLORS.wealth} />
-            <StatTile label="Protein" value={plan.diet.dailyProteinG ? `${plan.diet.dailyProteinG}` : '—'} hint={plan.diet.dailyProteinG ? 'g a day' : 'set later'} icon="fuel" color={STAT_COLORS.vitality} />
+            <StatTile label="Train" value={`${plan.training.daysPerWeek}x`} hint="days a week" />
+            <StatTile label="Save" value={`${plan.money.saveTargetPct}%`} hint="of income" />
+            <StatTile label="Protein" value={plan.diet.dailyProteinG ? `${plan.diet.dailyProteinG}` : '—'} hint={plan.diet.dailyProteinG ? 'g a day' : 'set later'} />
           </Row>
         </Animated.View>
 
@@ -59,7 +59,7 @@ export default function Reveal() {
             <Surface padded={false}>
               {plan.quests.slice(0, 5).map((q, i) => (
                 <View key={q.title} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.md, borderTopWidth: i ? 1 : 0, borderTopColor: c.hairline }}>
-                  <IconTile icon={STAT_META[q.stat].icon} color={STAT_COLORS[q.stat]} size={36} />
+                  <QuestThumb quest={q} size={36} />
                   <AppText variant="titleSmall" style={{ flex: 1 }}>
                     {q.title}
                   </AppText>

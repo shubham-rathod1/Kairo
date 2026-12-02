@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { Linking, ScrollView, View } from 'react-native';
 
 import { ActionRow } from '@/components/action-row';
 import { Section, Surface } from '@/components/section';
@@ -8,12 +8,14 @@ import { Segmented } from '@/components/segmented';
 import { updateLabel, useAppUpdate } from '@/lib/app-update';
 import { confirm } from '@/lib/confirm';
 import { QUESTS_HREF } from '@/lib/nav';
-import { flushBeforeSignOut } from '@/lib/sync';
+import { flushBeforeSignOut, syncNow } from '@/lib/sync';
+import { LEGAL_CONTACT } from '@/lib/legal';
 import { useAppearance, type AppearancePref } from '@/store/appearance';
 import { useAuth } from '@/store/auth';
 import { useGame } from '@/store/game';
 import { useGuide } from '@/store/guide';
 import { useItems } from '@/store/items';
+import { useJournal } from '@/store/journal';
 import { useLogs } from '@/store/logs';
 import { useReminders } from '@/store/reminders';
 import { space, useTheme } from '@/theme';
@@ -28,7 +30,16 @@ export default function Settings() {
   const itemsDirty = useItems((s) => s.dirty);
   const pending = useLogs((s) => Object.values(s.workouts).concat(Object.values(s.meals) as never, Object.values(s.transactions) as never).filter((r) => r.dirty).length);
   const remindersOn = useReminders((s) => s.enabled);
-  const unsynced = pending + (progressDirty || itemsDirty ? 1 : 0);
+  // Same count as sign-out uses: log rows, progress and quick picks, and journal entries or deletes.
+  const journalPending = useJournal((s) => Object.values(s.entries).filter((e) => e.pending).length + s.deletions.length);
+  const unsynced = pending + journalPending + (progressDirty || itemsDirty ? 1 : 0);
+  const [syncing, setSyncing] = useState(false);
+  const syncAll = () => {
+    setSyncing(true);
+    void syncNow()
+      .then(() => useJournal.getState().refresh())
+      .finally(() => setSyncing(false));
+  };
   const replayGuide = useGuide((s) => s.replay);
   const appearance = useAppearance((s) => s.pref);
   const setAppearance = useAppearance((s) => s.setPref);
@@ -52,10 +63,17 @@ export default function Settings() {
     <ScrollView style={{ flex: 1, backgroundColor: c.background }} contentContainerStyle={{ padding: space.lg, paddingBottom: space.xxxl, gap: space.xl }} contentInsetAdjustmentBehavior="automatic">
       <Section title="Account">
         <Surface padded={false}>
-          <ActionRow icon="mail" title={email ?? 'Signed in'} body={unsynced ? `${unsynced} change${unsynced > 1 ? 's' : ''} waiting to sync` : 'Everything is backed up'} trailingIcon={unsynced ? 'cloudOff' : 'cloud'} tint={unsynced ? c.tertiary : c.success} />
+          <ActionRow
+            icon="mail"
+            title={email ?? 'Signed in'}
+            body={syncing ? 'Syncing…' : unsynced ? `${unsynced} change${unsynced > 1 ? 's' : ''} waiting to sync · tap to sync now` : 'Everything is backed up'}
+            trailingIcon={unsynced ? 'cloudOff' : 'cloud'}
+            tint={unsynced ? c.tertiary : c.success}
+            onPress={unsynced && !syncing ? syncAll : undefined}
+          />
           <ActionRow icon="schedule" title="Reminders" body={remindersOn ? 'On' : 'Off'} onPress={() => router.push('/account/reminders')} divider />
-          <ActionRow icon="edit" title="Edit my plan" body="Change your income, body, diet, habits or dreams" onPress={() => router.push('/plan')} divider />
-          <ActionRow icon="star" title="Quick picks" body="Meals, exercises and money entries saved for one-tap logging" onPress={() => router.push('/my-items')} divider />
+          <ActionRow icon="edit" title="Edit My Plan" body="Change your income, body, diet, habits or dreams" onPress={() => router.push('/plan')} divider />
+          <ActionRow icon="star" title="Quick Picks" body="Meals, exercises and money entries saved for one-tap logging" onPress={() => router.push('/my-items')} divider />
           <ActionRow icon="lock" title="Change password" onPress={() => router.push('/account/password')} divider />
         </Surface>
       </Section>
@@ -93,6 +111,19 @@ export default function Settings() {
             onPress={updateStatus === 'ready' ? () => void restart() : updateStatus === 'unavailable' || updateStatus === 'checking' ? undefined : () => void checkUpdate()}
           />
           <ActionRow icon="spark" title="Version" body={updateLabel()} divider />
+        </Surface>
+      </Section>
+
+      <Section title="Help and legal">
+        <Surface padded={false}>
+          <ActionRow
+            icon="mail"
+            title="Send feedback"
+            body="Report a bug or tell us what to build next"
+            onPress={() => void Linking.openURL(`mailto:${LEGAL_CONTACT.email}?subject=${encodeURIComponent(`Kairo feedback (${updateLabel()})`)}`)}
+          />
+          <ActionRow icon="lock" title="Privacy Policy" onPress={() => router.push('/legal/privacy')} divider />
+          <ActionRow icon="book" title="Terms of Use" onPress={() => router.push('/legal/terms')} divider />
         </Surface>
       </Section>
 

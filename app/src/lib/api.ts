@@ -4,6 +4,8 @@
  *
  * EXPO_PUBLIC_API_URL: Android emulator http://10.0.2.2:4000, phone on Wi-Fi http://<mac-lan-ip>:4000
  */
+import { useOnline } from '@/store/online';
+
 export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? 'http://10.0.2.2:4000').replace(/\/$/, '');
 
 export class ApiError extends Error {
@@ -39,7 +41,7 @@ export function setAccessToken(t: string | null) {
 async function raw(path: string, init: RequestInit & { json?: unknown } = {}, token = accessToken): Promise<Response> {
   const { json, ...rest } = init;
   try {
-    return await fetch(`${API_URL}${path}`, {
+    const res = await fetch(`${API_URL}${path}`, {
       ...rest,
       body: json !== undefined ? JSON.stringify(json) : rest.body,
       headers: {
@@ -48,7 +50,10 @@ async function raw(path: string, init: RequestInit & { json?: unknown } = {}, to
         ...rest.headers,
       },
     });
+    useOnline.getState().set(true);
+    return res;
   } catch {
+    useOnline.getState().set(false);
     throw new ApiError(0, 'network', "Can't reach Kairo. Check your connection and try again.");
   }
 }

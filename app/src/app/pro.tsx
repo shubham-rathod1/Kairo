@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
@@ -8,6 +8,7 @@ import { IconTile, Pill } from '@/components/bits';
 import { Button } from '@/components/button';
 import { Icon, type IconName } from '@/components/icon';
 import { Surface } from '@/components/section';
+import { PLAY_SUBSCRIPTIONS_URL } from '@/lib/play';
 import { loadPlans, storeAvailable, trialDaysLeft, useBilling, type Plan } from '@/lib/billing';
 import { alpha, radius, space, useTheme } from '@/theme';
 
@@ -16,7 +17,6 @@ const PERKS: { icon: IconName; title: string; body: string }[] = [
   { icon: 'spark', title: 'Quest ideas made for you', body: 'Small daily quests from what you actually said' },
   { icon: 'refresh', title: 'Plans that keep up', body: 'Rebuild your training, diet and money plan with AI anytime' },
   { icon: 'wallet', title: 'Personal spending tips', body: 'Kairo reads your month and shows where to save' },
-  { icon: 'brain', title: 'Your mood over time', body: 'See which habits lift your days' },
 ];
 
 /** Kairo Pro: what AI adds, the plans from the store, buy and restore. */
@@ -167,12 +167,19 @@ export default function ProScreen() {
         )}
         {storeAvailable ? (
           <View style={{ alignItems: 'center', gap: space.xs }}>
-            <Button label="Restore purchases" variant="text" size="sm" onPress={onRestore} loading={busy === 'restore'} disabled={busy !== null} />
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' }}>
+              <Button label="Restore purchases" variant="text" size="sm" onPress={onRestore} loading={busy === 'restore'} disabled={busy !== null} />
+              {process.env.EXPO_OS === 'android' ? <Button label="Manage subscription" variant="text" size="sm" onPress={() => void Linking.openURL(PLAY_SUBSCRIPTIONS_URL)} /> : null}
+            </View>
             <AppText variant="bodySmall" color="onSurfaceVariant" style={{ textAlign: 'center' }}>
               Renews automatically. Cancel anytime in {process.env.EXPO_OS === 'ios' ? 'App Store settings' : 'Google Play subscriptions'}.
             </AppText>
           </View>
         ) : null}
+        <View style={{ flexDirection: 'row', justifyContent: 'center' }}>
+          <Button label="Terms" variant="text" size="sm" onPress={() => router.push('/legal/terms')} />
+          <Button label="Privacy" variant="text" size="sm" onPress={() => router.push('/legal/privacy')} />
+        </View>
       </View>
     </View>
   );

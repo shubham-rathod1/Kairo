@@ -9,7 +9,7 @@ import { space } from '@/theme';
 export type QuickPick = { key: string; label: string };
 
 /**
- * One horizontal row of saved quick picks (then built-ins), with Manage at the end.
+ * One horizontal row of saved quick picks (then built-ins), with Edit at the end.
  * Tapping fills the form; tapping the selected pick again logs it (onRepeat).
  */
 export function QuickPicks({ title, picks, selected, onPick, onRepeat, manage, empty }: { title: string; picks: QuickPick[]; selected: string[]; onPick: (key: string) => void; onRepeat?: (key: string) => void; manage: ItemKind; empty?: string }) {
@@ -19,9 +19,9 @@ export function QuickPicks({ title, picks, selected, onPick, onRepeat, manage, e
         <AppText variant="labelSmall" color="onSurfaceVariant">
           {title}
         </AppText>
-        <Pressable accessibilityRole="button" accessibilityLabel="Manage quick picks" hitSlop={10} onPress={() => router.push({ pathname: '/my-items', params: { kind: manage } })}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Edit quick picks" hitSlop={10} onPress={() => router.push({ pathname: '/my-items', params: { kind: manage } })}>
           <AppText variant="labelSmall" color="primary">
-            Manage
+            Edit
           </AppText>
         </Pressable>
       </View>

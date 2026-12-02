@@ -177,7 +177,7 @@ const ICONS = {
 export type IconName = keyof typeof ICONS;
 
 /** Marks drawn as plain bold strokes, never duotone. */
-const PLAIN = new Set<IconName>(['check', 'add', 'minus', 'close', 'drag']);
+const PLAIN = new Set<IconName>(['check', 'add', 'minus', 'close', 'drag', 'chevron', 'expand']);
 
 /** The single weight used everywhere. */
 export const ICON_WEIGHT = 'duotone' as const;

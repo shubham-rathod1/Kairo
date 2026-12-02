@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { TAB_BAR_SPACE } from '@/components/app-tabs';
 import { AppText } from '@/components/app-text';
+import { OfflineBanner } from '@/components/notices';
 import { alpha, layout, space, useIsDark, useTheme } from '@/theme';
 
 /** Soft coloured light at the top of a screen, so each tab has its own mood. */
@@ -62,6 +63,7 @@ export function TabScreen({
           </View>
           {accessory}
         </View>
+        <OfflineBanner />
         {children}
       </ScrollView>
     </View>

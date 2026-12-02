@@ -29,7 +29,7 @@ import {
 } from '@/lib/quest-edits';
 import { dayActive, mergeProgress, planIdMap, pruneRemoved, pruneTicks, remapById, remapDone, remapTicks, tickKey, type Tick } from '@/lib/progress-merge';
 import { useDayKey } from '@/lib/use-day';
-import { isTrainingQuest, questsForToday, trainingDay, type TrainingDay } from '@/lib/quests';
+import { isTrainingQuest, questsForToday, trainedDays, trainingDay, type TrainingDay } from '@/lib/quests';
 import { useLogs, visible } from '@/store/logs';
 import { useQuestAlarms } from '@/store/quest-alarms';
 
@@ -448,13 +448,15 @@ export function useToday(): { quests: ActiveQuest[]; training: TrainingDay | nul
   const workouts = useLogs((s) => s.workouts);
   const today = useDayKey();
   return useMemo(() => {
-    const week = visible(workouts).filter((w) => weekKey(new Date(w.at)) === weekKey());
+    const all = visible(workouts);
+    const week = all.filter((w) => weekKey(new Date(w.at)) === weekKey());
     const workedOutToday = week.some((w) => w.day === today);
     const workoutsBeforeToday = week.filter((w) => w.day !== today).length;
+    const splitBefore = trainedDays(all, today);
     const isDone = (q: ActiveQuest) => (done[periodKey(q)] ?? []).includes(q.id);
     return {
-      quests: applyOrder(questsForToday(applyPeriodEdits(quests, periodEdits, nowKeys()), plan, { workoutsBeforeToday, workedOutToday, isDone }), order),
-      training: plan ? trainingDay(plan, workoutsBeforeToday, workedOutToday) : null,
+      quests: applyOrder(questsForToday(applyPeriodEdits(quests, periodEdits, nowKeys()), plan, { workoutsBeforeToday, workedOutToday, splitBefore, isDone }), order),
+      training: plan ? trainingDay(plan, workoutsBeforeToday, workedOutToday, splitBefore) : null,
       workedOutToday,
     };
   }, [quests, periodEdits, order, plan, done, workouts, today]);

@@ -14,6 +14,7 @@ import { FoldRow, ShowAll } from '@/components/fold';
 import { AddQuestRow, QuestEditRow, QuestRow } from '@/components/quest-row';
 import { SortableList } from '@/components/sortable-list';
 import { ReminderPrompt } from '@/components/reminder-prompt';
+import { TrialNotice } from '@/components/notices';
 import { EmptyState, Section } from '@/components/section';
 import { TabScreen } from '@/components/screen';
 import { StatusCard } from '@/components/status-card';
@@ -229,7 +230,11 @@ export default function QuestsScreen() {
         onScrollY={(y) => {
           offset.current = y;
         }}
-        accessory={<ChatIconButton />}>
+        accessory={
+          <TourSpot id="chat">
+            <ChatIconButton />
+          </TourSpot>
+        }>
         <UpdateBanner />
 
         <TourSpot id="level">
@@ -237,6 +242,8 @@ export default function QuestsScreen() {
         </TourSpot>
 
         <ReminderPrompt />
+
+        <TrialNotice />
 
         {/* After 8 PM the day's report has its own calm slot. */}
         {eveningReport ? <DailyReportCard /> : null}

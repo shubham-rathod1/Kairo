@@ -7,14 +7,15 @@ import Svg, { Path, Rect } from 'react-native-svg';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
-import { TOUR_STEPS, stepAfter, tooltipPlacement, type TourTarget } from '@/lib/tour';
+import { TAB_BAR_GAP, TAB_BAR_HEIGHT } from '@/components/app-tabs';
+import { TOUR_STEPS, shownSteps, stepAfter, tooltipPlacement, type TourTarget } from '@/lib/tour';
 import { radius, space, useTheme } from '@/theme';
 
 type Box = { x: number; y: number; width: number; height: number };
 
-/** Native bottom tabs can't be measured from JS; this is the standard Material bar height. */
-const TAB_BAR_HEIGHT = 80;
 const PAD = 6;
+/** Corner radius of the floating tab bar (app-tabs). */
+const TAB_BAR_RADIUS = 26;
 
 /** Elements the tour can spotlight register here while mounted. */
 const spots = new Map<TourTarget, View>();
@@ -110,8 +111,9 @@ export function GuidedTour({ visible, onDone, scroll }: { visible: boolean; onDo
     (async () => {
       setBox(null);
       if (target === 'tabs') {
-        const h = TAB_BAR_HEIGHT + insets.bottom;
-        if (live) setBox({ x: 0, y: size.h - h, width: size.w, height: h });
+        // Same box as the floating bar in app-tabs: inset by the gutter, lifted off the bottom edge.
+        const bottom = Math.max(insets.bottom, space.xs) + TAB_BAR_GAP;
+        if (live) setBox({ x: space.lg, y: size.h - bottom - TAB_BAR_HEIGHT, width: size.w - space.lg * 2, height: TAB_BAR_HEIGHT });
         return;
       }
       const node = spots.get(target);
@@ -123,7 +125,7 @@ export function GuidedTour({ visible, onDone, scroll }: { visible: boolean; onDo
       }
       let b = await measure(node);
       const roomTop = insets.top + space.lg;
-      const roomBottom = size.h - TAB_BAR_HEIGHT - insets.bottom - 200;
+      const roomBottom = size.h - TAB_BAR_HEIGHT - TAB_BAR_GAP - insets.bottom - 200;
       if (scroll && (b.y < roomTop || b.y + Math.min(b.height, 240) > roomBottom)) {
         scroll.to(Math.max(0, scroll.offset() + b.y - size.h * 0.22));
       }
@@ -153,6 +155,9 @@ export function GuidedTour({ visible, onDone, scroll }: { visible: boolean; onDo
   const s = step === null ? null : TOUR_STEPS[step]!;
   const hole = box ? { x: box.x - PAD, y: box.y - PAD, width: box.width + PAD * 2, height: box.height + PAD * 2 } : null;
   const last = step !== null && stepAfter(step, (t) => spots.has(t)) === null;
+  // Dots count only the steps that will show, so the last one is never "4 of 6".
+  const shown = shownSteps((t) => spots.has(t));
+  const at = step === null ? -1 : shown.indexOf(step);
   const place = hole && size ? tooltipPlacement(hole, size.h) : 'below';
 
   return (
@@ -163,8 +168,8 @@ export function GuidedTour({ visible, onDone, scroll }: { visible: boolean; onDo
             <Svg width={size.w} height={size.h}>
               {hole ? (
                 <>
-                  <Path d={cutout(size.w, size.h, hole, s?.target === 'tabs' ? 0 : radius.lg + PAD)} fill={c.scrim} fillRule="evenodd" />
-                  <Rect x={hole.x} y={hole.y} width={hole.width} height={hole.height} rx={s?.target === 'tabs' ? 0 : radius.lg + PAD} fill="none" stroke={c.primary} strokeWidth={2} />
+                  <Path d={cutout(size.w, size.h, hole, s?.target === 'tabs' ? TAB_BAR_RADIUS + PAD : radius.lg + PAD)} fill={c.scrim} fillRule="evenodd" />
+                  <Rect x={hole.x} y={hole.y} width={hole.width} height={hole.height} rx={s?.target === 'tabs' ? TAB_BAR_RADIUS + PAD : radius.lg + PAD} fill="none" stroke={c.primary} strokeWidth={2} />
                 </>
               ) : (
                 <Rect x={0} y={0} width={size.w} height={size.h} fill={c.scrim} />
@@ -203,8 +208,8 @@ export function GuidedTour({ visible, onDone, scroll }: { visible: boolean; onDo
             </View>
             {s.target === 'tabs' ? <TabPointers count={5} width={size.w} /> : null}
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <View style={{ flexDirection: 'row', gap: 6 }} accessibilityLabel={`Step ${step! + 1} of ${TOUR_STEPS.length}`}>
-                {TOUR_STEPS.map((_, i) => (
+              <View style={{ flexDirection: 'row', gap: 6 }} accessibilityLabel={`Step ${at + 1} of ${shown.length}`}>
+                {shown.map((i) => (
                   <View key={i} style={{ width: i === step ? 16 : 6, height: 6, borderRadius: 3, backgroundColor: i === step ? c.primary : c.outline }} />
                 ))}
               </View>

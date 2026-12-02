@@ -1,16 +1,23 @@
 import { useState } from 'react';
+import { View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Chip, ChipGroup } from '@/components/chip';
-import { useStepNext } from '@/components/step-flow';
+import { useStepEditing, useStepNext } from '@/components/step-flow';
 import { StepScreen } from '@/components/step-screen';
 import { TextField } from '@/components/text-field';
+import { Button } from '@/components/button';
+import { confirm } from '@/lib/confirm';
+import { useAuth } from '@/store/auth';
 import { useGame } from '@/store/game';
 
 const PROFESSIONS = ['Student', 'Engineer', 'Designer', 'Founder', 'Doctor', 'Teacher', 'Sales', 'Creator', 'Freelancer'];
 
 export default function Identity() {
   const next = useStepNext();
+  const editing = useStepEditing();
+  const email = useAuth((s) => s.user?.email);
+  const signOut = useAuth((s) => s.signOut);
   const draft = useGame((s) => s.draft);
   const setDraft = useGame((s) => s.setDraft);
   const [name, setName] = useState(draft.name ?? '');
@@ -42,6 +49,19 @@ export default function Identity() {
           <Chip key={p} label={p} selected={profession === p} onPress={() => setProfession(p)} />
         ))}
       </ChipGroup>
+      {editing ? null : (
+        // A way out for someone who signed up with the wrong email: nothing is saved to the account yet.
+        <View style={{ alignItems: 'center', gap: 2 }}>
+          {email ? (
+            <AppText variant="bodySmall" color="onSurfaceVariant">
+              Signed in as {email}
+            </AppText>
+          ) : null}
+          <View>
+          <Button label="Not you? Sign out" variant="text" size="sm" onPress={() => confirm('Sign out?', 'Your answers so far are not saved. You can sign in with another account.', 'Sign out', () => void signOut())} />
+          </View>
+        </View>
+      )}
     </StepScreen>
   );
 }

@@ -1,15 +1,19 @@
 import { useFonts } from 'expo-font';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider, type ErrorBoundaryProps } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { AppText } from '@/components/app-text';
+import { Button } from '@/components/button';
 import { stackOptions } from '@/components/stack-options';
 import { Toast } from '@/components/toast';
 import { startUpdateChecks } from '@/lib/app-update';
 import { startBilling, useBilling } from '@/lib/billing';
+import { reportError, startCrashReports } from '@/lib/crash';
 import { startReminders } from '@/lib/reminders';
 import { startSync, syncNow } from '@/lib/sync';
 import { useDayClock } from '@/lib/use-day';
@@ -19,11 +23,29 @@ import { useJournal } from '@/store/journal';
 import { useIsDark, useTheme } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
+startCrashReports();
 startSync();
 startReminders();
 startUpdateChecks();
 
 const queryClient = new QueryClient();
+
+/** A screen that failed to draw: report it and offer a retry instead of a blank or red screen. */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  const c = useTheme();
+  useEffect(() => reportError(error, { where: 'screen' }), [error]);
+  return (
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16, padding: 32, backgroundColor: c.background }}>
+      <AppText variant="headline" style={{ textAlign: 'center' }}>
+        Something went wrong
+      </AppText>
+      <AppText color="onSurfaceVariant" style={{ textAlign: 'center' }}>
+        Your progress is safe. We&apos;ve been told about this. Try again, and if it keeps happening, restart Kairo.
+      </AppText>
+      <Button label="Try again" onPress={() => void retry()} />
+    </View>
+  );
+}
 
 export default function RootLayout() {
   const light = !useIsDark();
@@ -96,6 +118,9 @@ export default function RootLayout() {
             <Stack.Screen name="chat" options={{ ...stackOptions(c), headerShown: true, title: 'Kairo' }} />
             <Stack.Screen name="pro" options={{ ...stackOptions(c), headerShown: true, title: 'Kairo Pro', presentation: 'modal' }} />
           </Stack.Protected>
+          {/* Legal pages open from Sign up, Settings and Kairo Pro, so they sit outside the guards. Keep this
+              last: when a guard flips, the router lands on the first screen it may show. */}
+          <Stack.Screen name="legal/[doc]" options={{ ...stackOptions(c), headerShown: true, title: '' }} />
         </Stack>
         <Toast />
       </ThemeProvider>

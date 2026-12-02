@@ -7,6 +7,7 @@ import type { Plan, Profile } from '@/lib/plan/types';
 import { onSignOut, useAuth } from '@/store/auth';
 import { progressOf, useGame, type Progress } from '@/store/game';
 import { stopBilling, useBilling } from '@/lib/billing';
+import { useChat } from '@/store/chat';
 import { useItems, libraryOf } from '@/store/items';
 import { useJournal } from '@/store/journal';
 import { useMoney } from '@/store/money';
@@ -144,6 +145,8 @@ export function startSync() {
     useReport.getState().reset();
     useQuestAlarms.getState().reset();
     useItems.getState().reset();
+    // Today's chat is personal: the next account on this phone must not see it.
+    useChat.getState().clear();
     void stopBilling();
     void kvStorage.removeItem(CURSOR_KEY);
   });
