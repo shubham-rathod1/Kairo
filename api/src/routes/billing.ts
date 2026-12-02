@@ -2,7 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 
 import type { FastifyPluginAsync } from 'fastify';
 
-import { accessFor } from '../billing/access.js';
+import { accessFor, markChecked } from '../billing/access.js';
 import { handleEvent, refreshUser, type WebhookEvent } from '../billing/revenuecat.js';
 import { config } from '../config.js';
 
@@ -38,7 +38,7 @@ export const billingRoutes: FastifyPluginAsync = async (app) => {
    */
   app.post('/billing/sync', { onRequest: app.authenticate, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req) => {
     try {
-      await refreshUser(req.user.sub);
+      if (await refreshUser(req.user.sub)) markChecked(req.user.sub);
     } catch (e) {
       req.log.warn({ err: e instanceof Error ? e.message : e }, 'revenuecat refresh failed');
     }

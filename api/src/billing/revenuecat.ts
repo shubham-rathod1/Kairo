@@ -29,10 +29,21 @@ export async function fetchEntitlement(appUserId: string, fetchImpl: typeof fetc
   };
   const ent = body.subscriber?.entitlements?.[config.REVENUECAT_ENTITLEMENT];
   if (!ent) return { expiresAt: null, active: false, store: null };
-  const store = (ent.product_identifier && body.subscriber?.subscriptions?.[ent.product_identifier]?.store) || null;
+  const store = storeOf(ent.product_identifier, body.subscriber?.subscriptions);
   // expires_date null = lifetime / non-expiring grant.
   const expiresAt = ent.expires_date ? new Date(ent.expires_date) : new Date('9999-12-31T00:00:00Z');
   return { expiresAt, active: expiresAt.getTime() > Date.now(), store };
+}
+
+/**
+ * Which store sold the entitlement's product. Google Play subscriptions show up as
+ * "product:base-plan" in some places and "product" in others, so match either way.
+ */
+export function storeOf(productId: string | undefined, subs: Record<string, { store?: string }> | undefined): string | null {
+  if (!productId || !subs) return null;
+  const base = productId.split(':')[0];
+  const key = [productId, base].find((k) => subs[k]) ?? Object.keys(subs).find((k) => k.split(':')[0] === base);
+  return (key && subs[key]?.store) || null;
 }
 
 export async function saveEntitlement(userId: string, e: Entitlement) {

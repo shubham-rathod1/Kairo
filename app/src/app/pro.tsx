@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
@@ -8,7 +9,7 @@ import { IconTile, Pill } from '@/components/bits';
 import { Button } from '@/components/button';
 import { Icon, type IconName } from '@/components/icon';
 import { Surface } from '@/components/section';
-import { loadPlans, storeAvailable, trialDaysLeft, useBilling, type Plan } from '@/lib/billing';
+import { loadPlans, manageSubscriptionUrl, storeAvailable, trialDaysLeft, useBilling, type Plan } from '@/lib/billing';
 import { alpha, radius, space, useTheme } from '@/theme';
 
 const PERKS: { icon: IconName; title: string; body: string }[] = [
@@ -54,7 +55,7 @@ export default function ProScreen() {
     try {
       const r = await buy(plan);
       if (r === 'ok') router.back();
-      else if (r === 'pending') setNote('Your payment is being processed. Pro turns on as soon as Google Play confirms it.');
+      else if (r === 'pending') setNote('Your payment is being processed. Pro turns on by itself as soon as Google Play confirms it, even if you close the app.');
     } catch (e) {
       setNote(e instanceof Error ? e.message : 'The purchase did not go through. You have not been charged.');
     } finally {
@@ -74,6 +75,15 @@ export default function ProScreen() {
       setBusy(null);
     }
   };
+
+  const onManage = async () => {
+    const url = await manageSubscriptionUrl();
+    await Linking.openURL(url).catch(() => WebBrowser.openBrowserAsync(url));
+  };
+
+  const terms = plan
+    ? `${plan.price} ${plan.period === 'year' ? 'a year' : plan.period === 'month' ? 'a month' : ''}, billed through Google Play. Renews automatically until you cancel. Cancel anytime in Google Play subscriptions, at least a day before renewal.`
+    : 'Renews automatically. Cancel anytime in Google Play subscriptions.';
 
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
@@ -161,15 +171,18 @@ export default function ProScreen() {
 
       <View style={{ paddingHorizontal: space.xl, paddingTop: space.md, paddingBottom: Math.max(insets.bottom, space.lg), gap: space.sm }}>
         {isPro ? (
-          <Button label="Done" onPress={() => router.back()} fullWidth />
+          <>
+            <Button label="Done" onPress={() => router.back()} fullWidth />
+            {access?.store ? <Button label="Manage subscription" variant="text" size="sm" onPress={() => void onManage()} /> : null}
+          </>
         ) : (
           <Button label={plan ? `Get Pro · ${plan.price}` : 'Get Pro'} onPress={onBuy} disabled={!plan || busy !== null} loading={busy === 'buy'} fullWidth />
         )}
-        {storeAvailable ? (
+        {storeAvailable && !isPro ? (
           <View style={{ alignItems: 'center', gap: space.xs }}>
             <Button label="Restore purchases" variant="text" size="sm" onPress={onRestore} loading={busy === 'restore'} disabled={busy !== null} />
             <AppText variant="bodySmall" color="onSurfaceVariant" style={{ textAlign: 'center' }}>
-              Renews automatically. Cancel anytime in {process.env.EXPO_OS === 'ios' ? 'App Store settings' : 'Google Play subscriptions'}.
+              {process.env.EXPO_OS === 'ios' ? terms.replaceAll('Google Play', 'the App Store') : terms}
             </AppText>
           </View>
         ) : null}
