@@ -3,12 +3,11 @@ import { View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Chip, ChipGroup } from '@/components/chip';
-import { useStepNext } from '@/components/step-flow';
+import { useStepEditing, useStepNext } from '@/components/step-flow';
 import { StepScreen } from '@/components/step-screen';
 import { TextField } from '@/components/text-field';
 import { Button } from '@/components/button';
 import { confirm } from '@/lib/confirm';
-import { useStepEditing } from '@/components/step-flow';
 import { useAuth } from '@/store/auth';
 import { useGame } from '@/store/game';
 
@@ -58,7 +57,9 @@ export default function Identity() {
               Signed in as {email}
             </AppText>
           ) : null}
+          <View>
           <Button label="Not you? Sign out" variant="text" size="sm" onPress={() => confirm('Sign out?', 'Your answers so far are not saved. You can sign in with another account.', 'Sign out', () => void signOut())} />
+          </View>
         </View>
       )}
     </StepScreen>
