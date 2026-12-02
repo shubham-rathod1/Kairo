@@ -16,6 +16,7 @@ import { PHOTOS } from '@/lib/photos';
 import { dayLabel } from '@/lib/format';
 import { PAGE } from '@/lib/list-view';
 import { weekKey } from '@/lib/progress';
+import { trainedDays } from '@/lib/quests';
 import { useGame } from '@/store/game';
 import { useLogs, visible } from '@/store/logs';
 import { alpha, STAT_COLORS, layout, radius, space, useTheme } from '@/theme';
@@ -36,7 +37,11 @@ export default function TrainScreen() {
   const thisWeek = week.length;
   const target = plan.training.daysPerWeek;
   const split = plan.training.split;
-  const nextIndex = thisWeek % split.length;
+  // One step along the split per training day, carried across weeks (see trainedDays).
+  const nextIndex = trainedDays(workouts) % split.length;
+  const weekDone = thisWeek >= target;
+  const bodyweight = (w: (typeof workouts)[number]) => w.exercises.every((e) => !e.weightKg);
+  const repsOf = (w: (typeof workouts)[number]) => w.exercises.reduce((n, e) => n + e.sets * e.reps, 0);
   const volumeOf = (w: (typeof workouts)[number]) => w.exercises.reduce((n, e) => n + e.sets * e.reps * e.weightKg, 0);
   const weekVolume = week.reduce((n, w) => n + volumeOf(w), 0);
   const weekSets = week.reduce((n, w) => n + w.exercises.reduce((m, e) => m + e.sets, 0), 0);
@@ -46,16 +51,16 @@ export default function TrainScreen() {
     <TabScreen eyebrow={`${level ?? 'Your'} level · ${target} days a week`} title="Train" accessory={<ChatIconButton />}>
       <TabHint tab="train" />
 
-      <PhotoHero source={PHOTOS.barbell} height={260} top={<PhotoChip label={`Next up · Day ${nextIndex + 1} of ${split.length}`} />}>
+      <PhotoHero source={PHOTOS.barbell} height={260} top={<PhotoChip label={weekDone ? `Week done · ${thisWeek} of ${target}` : `Next up · Day ${nextIndex + 1} of ${split.length}`} />}>
         <View style={{ gap: space.sm }}>
           <AppText variant="displaySmall" numberOfLines={2} style={{ color: c.onPhoto, fontSize: 32, lineHeight: 38 }}>
             {split[nextIndex]}
           </AppText>
           <AppText variant="bodySmall" style={{ color: alpha(c.onPhoto, 0.8) }}>
-            {thisWeek} of {target} sessions this week · +Strength XP
+            {weekDone ? 'Rest up, or log a bonus session for more Strength XP' : `${thisWeek} of ${target} sessions this week · +Strength XP`}
           </AppText>
         </View>
-        <Button label="Start workout" fullWidth onPress={logWorkout} tone={{ bg: c.onPhoto, fg: c.photoInk }} />
+        <Button label={weekDone ? 'Log a bonus session' : 'Start workout'} fullWidth onPress={logWorkout} tone={{ bg: c.onPhoto, fg: c.photoInk }} />
       </PhotoHero>
 
       <Section title="Your split" action={<AppText variant="bodySmall" color="onSurfaceVariant">Day {nextIndex + 1} is next</AppText>}>
@@ -105,7 +110,7 @@ export default function TrainScreen() {
                 tint={RED}
                 title={w.title}
                 body={`${dayLabel(w.day)} · ${w.exercises.length} exercises · ${sets} sets`}
-                value={volume ? `${Math.round(volume).toLocaleString()} kg` : undefined}
+                value={volume ? `${Math.round(volume).toLocaleString()} kg` : bodyweight(w) && repsOf(w) ? `${repsOf(w).toLocaleString()} reps` : undefined}
                 onPress={() => router.push({ pathname: '/log-workout', params: { id: w.id } })}
                 onDelete={() => confirm('Delete this workout?', `${w.title} · ${w.exercises.length} exercises. Your weekly count and volume update straight away.`, 'Delete', () => remove('workouts', w.id))}
                 divider={i > 0}

@@ -30,14 +30,24 @@ export function loggerFor(q: Q): LoggerRoute | null {
 export type TrainingDay = { name: string; index: number; rest: boolean };
 
 /**
- * Today's split day, using the same index rule as the Train screen (workouts this week % split length),
- * counted before today so it stays put once today's session is logged. Rest when the split says so,
- * or when this week's target is already met and nothing was logged today.
+ * How many different days have a workout, optionally only days before `beforeDay`. The split moves on
+ * one step per training day, never resets on Monday, and two logs on one day count once.
  */
-export function trainingDay(plan: Pick<Plan, 'training'>, workoutsBeforeToday: number, workedOutToday: boolean): TrainingDay | null {
+export function trainedDays(workouts: { day: string }[], beforeDay?: string): number {
+  const days = new Set<string>();
+  for (const w of workouts) if (!beforeDay || w.day < beforeDay) days.add(w.day);
+  return days.size;
+}
+
+/**
+ * Today's split day. `splitBefore` is the number of training days before today (trainedDays), so the
+ * day stays put once today's session is logged; the Train screen's "Next up" uses the count with today.
+ * Rest when the split says so, or when this week's target is already met and nothing was logged today.
+ */
+export function trainingDay(plan: Pick<Plan, 'training'>, workoutsBeforeToday: number, workedOutToday: boolean, splitBefore = workoutsBeforeToday): TrainingDay | null {
   const split = plan.training.split;
   if (!split.length) return null;
-  const index = workoutsBeforeToday % split.length;
+  const index = splitBefore % split.length;
   const name = split[index] ?? split[0]!;
   const targetMet = workoutsBeforeToday >= plan.training.daysPerWeek && !workedOutToday;
   return { name, index, rest: /^rest\b/i.test(name.trim()) || targetMet };
@@ -49,9 +59,9 @@ export function trainingDay(plan: Pick<Plan, 'training'>, workoutsBeforeToday: n
  * A daily quest set to repeat on some days only (its day mask) is hidden on the other days.
  * A quest already ticked in its period always stays, so earned XP never vanishes from the list.
  */
-export function questsForToday<T extends Q>(quests: T[], plan: Pick<Plan, 'training' | 'diet'> | null, ctx: { workoutsBeforeToday: number; workedOutToday: boolean; isDone: (q: T) => boolean; today?: Date }): T[] {
+export function questsForToday<T extends Q>(quests: T[], plan: Pick<Plan, 'training' | 'diet'> | null, ctx: { workoutsBeforeToday: number; workedOutToday: boolean; splitBefore?: number; isDone: (q: T) => boolean; today?: Date }): T[] {
   const today = ctx.today ?? new Date();
-  const day = plan ? trainingDay(plan, ctx.workoutsBeforeToday, ctx.workedOutToday) : null;
+  const day = plan ? trainingDay(plan, ctx.workoutsBeforeToday, ctx.workedOutToday, ctx.splitBefore) : null;
   const out: T[] = [];
   for (const q of quests) {
     const done = ctx.isDone(q);

@@ -3,6 +3,7 @@ import { AppState } from 'react-native';
 import { getNotifications } from '@/lib/notifications';
 import { dayKey, levelFromXp, weekKey } from '@/lib/progress';
 import { planQuestAlarms } from '@/lib/quest-alarms';
+import { trainedDays } from '@/lib/quests';
 import { periodAdds } from '@/lib/quest-edits';
 import { useAuth } from '@/store/auth';
 import { periodKey, streak, useGame } from '@/store/game';
@@ -16,7 +17,10 @@ const CHANNEL = 'reminders';
  * fixes a channel's sound when it is first made, so a new sound needs a new channel id. */
 const ALARM_CHANNEL = 'quest-alarms-v1';
 const ALARM_SOUND = 'kairo_alarm.wav';
-const DAYS_AHEAD = 7;
+/** Two weeks ahead: every app open rebuilds the list, so this is how long nudges last if the app stays closed. */
+const DAYS_AHEAD = 14;
+/** Morning reminders on these days ahead read as a gentle comeback. Opening the app pushes them out again. */
+const COMEBACK_DAYS = new Set([3, 7, 13]);
 
 /** Weekdays (0 = Sunday) we treat as training days for a given split length. */
 const TRAINING_DAYS: Record<number, number[]> = {
@@ -58,6 +62,8 @@ export function planReminders(now = new Date()): Planned[] {
   const { level } = levelFromXp(game.totalXp);
   const currentStreak = streak(game.activeDays);
 
+  // Name each training day from the same next-split-day rule as the Train tab, one step per training day.
+  let splitStep = trainedDays(workouts);
   const out: Planned[] = [];
   for (let d = 0; d < DAYS_AHEAD; d++) {
     const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d);
@@ -67,11 +73,16 @@ export function planReminders(now = new Date()): Planned[] {
       if (items[p.id].on && p.date.getTime() > now.getTime() + 30_000) out.push(p);
     };
 
-    push({ id: 'morning', date: at('morning'), title: 'Your daily quests are up', body: `${daily.length} quests, ${xpToday} XP on the table. Level ${level} is waiting.`, url: '/' });
+    if (COMEBACK_DAYS.has(d)) {
+      push({ id: 'morning', date: at('morning'), title: 'Pick up where you left off', body: 'One quest today is enough to start a new streak. Two minutes.', url: '/' });
+    } else {
+      push({ id: 'morning', date: at('morning'), title: 'Your daily quests are up', body: `${daily.length} quests, ${xpToday} XP on the table. Level ${level} is waiting.`, url: '/' });
+    }
 
     if (trainingDays.includes(day.getDay()) && !(isToday && trainedToday)) {
-      const nth = trainingDays.indexOf(day.getDay());
-      push({ id: 'workout', date: at('workout'), title: `Training day: ${split[nth % split.length]}`, body: 'Log it when you are done for +25 Strength XP.', url: '/train' });
+      const name = split[splitStep % split.length];
+      splitStep++;
+      push({ id: 'workout', date: at('workout'), title: name ? `Training day: ${name}` : 'Training day', body: 'Log it when you are done for +25 Strength XP.', url: '/train' });
     }
 
     if (!(isToday && target && proteinToday >= target)) {

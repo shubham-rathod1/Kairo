@@ -14,15 +14,22 @@ describe('guided tour', () => {
       seen.push(TOUR_STEPS[i]!.target);
       i = stepAfter(i, all);
     }
-    assert.deepEqual(seen, ['level', 'today', 'quest', 'journal', 'tabs', 'next']);
+    assert.deepEqual(seen, ['level', 'today', 'quest', 'journal', 'chat', 'tabs']);
   });
 
   it('skips a step whose target is not on screen, but never the tab bar', () => {
     const missing = new Set<TourTarget>(['quest', 'tabs']);
     const has = (t: TourTarget) => !missing.has(t);
     assert.equal(TOUR_STEPS[stepAfter(1, has)!]!.target, 'journal');
-    assert.equal(TOUR_STEPS[stepAfter(3, has)!]!.target, 'tabs');
-    assert.equal(stepAfter(4, () => false), null);
+    assert.equal(TOUR_STEPS[stepAfter(3, has)!]!.target, 'chat');
+    assert.equal(TOUR_STEPS[stepAfter(4, has)!]!.target, 'tabs');
+    assert.equal(stepAfter(5, () => false), null);
+  });
+
+  it('counts only the steps that will show, for the dots', async () => {
+    const { shownSteps } = await import('../src/lib/tour.ts');
+    assert.equal(shownSteps(all).length, TOUR_STEPS.length);
+    assert.deepEqual(shownSteps((t) => t !== 'quest').map((i) => TOUR_STEPS[i]!.target), ['level', 'today', 'journal', 'chat', 'tabs']);
   });
 
   it('puts the tooltip under targets in the top half, above the rest', () => {

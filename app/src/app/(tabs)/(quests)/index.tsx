@@ -229,7 +229,11 @@ export default function QuestsScreen() {
         onScrollY={(y) => {
           offset.current = y;
         }}
-        accessory={<ChatIconButton />}>
+        accessory={
+          <TourSpot id="chat">
+            <ChatIconButton />
+          </TourSpot>
+        }>
         <UpdateBanner />
 
         <TourSpot id="level">
