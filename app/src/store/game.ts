@@ -4,6 +4,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { ApiError, api } from '@/lib/api';
 import { kvStorage } from '@/lib/kv';
+import { legacyBill, type Bill } from '@/lib/bills';
 import type { MoneySetup } from '@/lib/ledger';
 import { TemplatePlanEngine } from '@/lib/plan/template-engine';
 import { ProfileSchema, type Plan, type Profile, type Quest, type Stat } from '@/lib/plan/types';
@@ -110,6 +111,10 @@ type GameState = Progress & {
   reorderQuests: (ids: string[]) => void;
   /** Save how the monthly budget is worked out; null goes back to the plan's defaults. */
   setMoneySetup: (setup: Omit<MoneySetup, 'at'> | null) => void;
+  /** Add a fixed bill, or replace the one with the same id. */
+  saveBill: (bill: Bill) => void;
+  /** Take a fixed bill off. Payments already logged stay in the history. */
+  removeBill: (id: string) => void;
   /** Complete the first open quest matching `match` (used when a log proves the quest was done). Returns it, or null. */
   autoComplete: (match: (q: ActiveQuest) => boolean) => ActiveQuest | null;
   clearLevelUp: () => void;
@@ -306,6 +311,19 @@ export const useGame = create<GameState>()(
       },
 
       setMoneySetup: (setup) => set({ moneySetup: setup ? { ...setup, at: Date.now() } : null, progressUpdatedAt: Date.now(), progressDirty: true }),
+      saveBill: (bill) => {
+        const s = get();
+        const base = setupOrDefault(s.moneySetup, s.plan);
+        const list = billsOf(base, dayKey().slice(0, 7));
+        const billList = list.some((b) => b.id === bill.id) ? list.map((b) => (b.id === bill.id ? bill : b)) : [...list, bill];
+        set({ moneySetup: { ...base, bills: 0, billList, at: Date.now() }, progressUpdatedAt: Date.now(), progressDirty: true });
+      },
+      removeBill: (id) => {
+        const s = get();
+        const base = setupOrDefault(s.moneySetup, s.plan);
+        const billList = billsOf(base, dayKey().slice(0, 7)).filter((b) => b.id !== id);
+        set({ moneySetup: { ...base, bills: 0, billList, at: Date.now() }, progressUpdatedAt: Date.now(), progressDirty: true });
+      },
 
       createQuest: (quest, scope, newId) => {
         const s = get();
@@ -415,6 +433,21 @@ export function progressOf(s: Progress): Progress {
 }
 
 /** Of two budget setups, the one changed last. A record from an older app (no field) keeps this phone's. */
+/**
+ * The user's fixed bills. An older Budget setup's one "fixed bills" total shows as a single bill due
+ * on the 1st until the user edits the list.
+ */
+export function billsOf(setup: Pick<MoneySetup, 'bills' | 'billList'> | null | undefined, month: string): Bill[] {
+  if (!setup) return [];
+  if (setup.billList) return setup.billList;
+  const legacy = legacyBill(setup.bills, month);
+  return legacy ? [legacy] : [];
+}
+
+function setupOrDefault(setup: MoneySetup | null | undefined, plan: Plan | null): Omit<MoneySetup, 'at'> {
+  return setup ?? { saveMode: 'pct', save: plan?.money.saveTargetPct ?? 0, bills: 0, addIncome: true };
+}
+
 function newerSetup(mine: MoneySetup | null | undefined, theirs: MoneySetup | null | undefined): MoneySetup | null {
   if (theirs === undefined) return mine ?? null;
   if (!mine) return theirs;

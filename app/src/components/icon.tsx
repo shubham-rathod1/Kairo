@@ -1,4 +1,9 @@
 import type { Icon as PhosphorIcon } from 'phosphor-react-native';
+import { HouseIcon } from 'phosphor-react-native/src/icons/House';
+import { BankIcon } from 'phosphor-react-native/src/icons/Bank';
+import { ReceiptIcon } from 'phosphor-react-native/src/icons/Receipt';
+import { TelevisionSimpleIcon } from 'phosphor-react-native/src/icons/TelevisionSimple';
+import { BellIcon } from 'phosphor-react-native/src/icons/Bell';
 import { LightningIcon } from 'phosphor-react-native/src/icons/Lightning';
 import { BarbellIcon } from 'phosphor-react-native/src/icons/Barbell';
 import { ForkKnifeIcon } from 'phosphor-react-native/src/icons/ForkKnife';
@@ -174,6 +179,11 @@ const ICONS = {
   cart: ShoppingCartIcon,
   laptop: LaptopIcon,
   smiley: SmileyIcon,
+  home: HouseIcon, // Fixed bills: housing
+  bank: BankIcon, // Fixed bills: loan / EMI
+  receipt: ReceiptIcon, // Fixed bills
+  play: TelevisionSimpleIcon, // Fixed bills: subscriptions
+  bell: BellIcon,
 } as const satisfies Record<string, PhosphorIcon>;
 
 export type IconName = keyof typeof ICONS;

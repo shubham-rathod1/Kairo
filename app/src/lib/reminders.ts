@@ -1,12 +1,14 @@
 import { AppState } from 'react-native';
 
+import { planBillAlerts } from '@/lib/bills';
+import { money } from '@/lib/format';
 import { getNotifications } from '@/lib/notifications';
 import { dayKey, levelFromXp, weekKey } from '@/lib/progress';
 import { planQuestAlarms } from '@/lib/quest-alarms';
 import { trainedDays } from '@/lib/quests';
 import { periodAdds } from '@/lib/quest-edits';
 import { useAuth } from '@/store/auth';
-import { periodKey, streak, useGame } from '@/store/game';
+import { billsOf, periodKey, streak, useGame } from '@/store/game';
 import { useLogs, visible } from '@/store/logs';
 import { useQuestAlarms } from '@/store/quest-alarms';
 import { useReminders, type ReminderId } from '@/store/reminders';
@@ -17,6 +19,9 @@ const CHANNEL = 'reminders';
  * fixes a channel's sound when it is first made, so a new sound needs a new channel id. */
 const ALARM_CHANNEL = 'quest-alarms-v1';
 const ALARM_SOUND = 'kairo_alarm.wav';
+/** Notification category whose alerts carry a "Mark paid" button. */
+export const BILL_CATEGORY = 'bill';
+export const BILL_PAY_ACTION = 'pay';
 /** Two weeks ahead: every app open rebuilds the list, so this is how long nudges last if the app stays closed. */
 const DAYS_AHEAD = 14;
 /** Morning reminders on these days ahead read as a gentle comeback. Opening the app pushes them out again. */
@@ -112,6 +117,7 @@ async function configure() {
   Notifications.setNotificationHandler({
     handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
   });
+  await Notifications.setNotificationCategoryAsync(BILL_CATEGORY, [{ identifier: BILL_PAY_ACTION, buttonTitle: 'Mark paid', options: { opensAppToForeground: true } }]).catch(() => {});
   if (process.env.EXPO_OS === 'android') {
     await Notifications.setNotificationChannelAsync(CHANNEL, {
       name: 'Reminders',
@@ -131,6 +137,19 @@ async function configure() {
       bypassDnd: false,
     });
   }
+}
+
+/** Reminders the user set on fixed bills, skipping bills already paid for that month. */
+export function plannedBillAlerts(now = new Date()) {
+  const game = useGame.getState();
+  const month = dayKey(now).slice(0, 7);
+  const paid = new Set(
+    visible(useLogs.getState().transactions)
+      .filter((t) => t.billId && t.billMonth)
+      .map((t) => `${t.billId}|${t.billMonth}`),
+  );
+  const fmt = money(game.profile?.currency ?? 'INR');
+  return planBillAlerts(billsOf(game.moneySetup, month), (id, m) => paid.has(`${id}|${m}`), now, (n) => fmt.format(n));
 }
 
 /** Alarms the user set on individual quests, for the next week, skipping what is already done. */
@@ -194,6 +213,13 @@ export function rescheduleReminders(): Promise<void> {
           trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: a.date, channelId: ALARM_CHANNEL },
         });
       }
+      // Bill reminders are set per bill, so like quest alarms they do not depend on the Reminders switch.
+      for (const b of plannedBillAlerts()) {
+        await Notifications.scheduleNotificationAsync({
+          content: { title: b.title, body: b.body, data: { url: '/wealth', billId: b.billId, billMonth: b.month }, categoryIdentifier: BILL_CATEGORY },
+          trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: b.date, channelId: CHANNEL },
+        });
+      }
     } catch {
       // Scheduling is best effort; the next change or app open retries.
     } finally {
@@ -223,7 +249,7 @@ export function startReminders() {
   useLogs.subscribe(soon);
   useGame.subscribe((s, prev) => {
     // Ticks, a new plan, and renames or removals (an alarm's title, a quest off for today).
-    if (s.done !== prev.done || s.plan !== prev.plan || s.quests !== prev.quests || s.periodEdits !== prev.periodEdits) soon();
+    if (s.done !== prev.done || s.plan !== prev.plan || s.quests !== prev.quests || s.periodEdits !== prev.periodEdits || s.moneySetup !== prev.moneySetup) soon();
   });
   useAuth.subscribe((s, prev) => {
     if (s.status !== prev.status) soon();

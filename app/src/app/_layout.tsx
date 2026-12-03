@@ -105,6 +105,7 @@ export default function RootLayout() {
             <Stack.Screen name="my-items" options={{ ...stackOptions(c), headerShown: true, title: 'Quick Picks' }} />
             <Stack.Screen name="my-item" options={{ ...stackOptions(c), headerShown: true, title: '', presentation: 'modal' }} />
             <Stack.Screen name="money-setup" options={{ ...stackOptions(c), headerShown: true, title: '', presentation: 'modal' }} />
+            <Stack.Screen name="bill-edit" options={{ ...stackOptions(c), headerShown: true, title: '', presentation: 'modal' }} />
             <Stack.Screen name="reports" options={{ ...stackOptions(c), headerShown: true, title: 'Reports' }} />
             <Stack.Screen name="plan/index" options={{ ...stackOptions(c), headerShown: true, title: 'Edit My Plan' }} />
             <Stack.Screen name="plan/[section]" options={{ ...stackOptions(c), headerShown: true, title: '' }} />

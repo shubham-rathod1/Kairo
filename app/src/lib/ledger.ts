@@ -3,6 +3,8 @@
  * The Wealth screen and the spending check both read from here, so an edit or delete moves both.
  */
 
+import type { Bill } from './bills';
+
 export type TxnLike = { type: 'expense' | 'income'; amount: number; category: string; day: string };
 export type RowMeta = { updatedAt: number; deleted: boolean; dirty: boolean };
 
@@ -44,8 +46,13 @@ export type MoneySetup = {
   /** 'pct': save `save` % of income; 'amount': save a fixed `save` a month. */
   saveMode: 'pct' | 'amount';
   save: number;
-  /** Rent, EMIs, subscriptions: money that leaves every month and is not logged as expenses. */
+  /**
+   * Older versions: one total for rent, EMIs and subscriptions, taken off the budget up front. Now each
+   * bill is in `billList` and comes off when ticked paid; a total here is moved into one bill (see legacyBill).
+   */
   bills: number;
+  /** Fixed monthly bills, ticked off on Wealth > Bills. */
+  billList?: Bill[];
   /** Add income logged this month (a bonus, a refund) to what is left to spend. */
   addIncome: boolean;
   /** When it was last changed (ms), so the newer of two phones wins. */

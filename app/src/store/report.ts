@@ -84,7 +84,7 @@ export function useDayInput(): DayInput | null {
     protein: { grams: todayMeals.reduce((n, x) => n + x.proteinG, 0), target: plan.diet.dailyProteinG },
     calories: todayMeals.reduce((n, x) => n + x.calories, 0),
     water: { glasses, target: WATER_GLASSES },
-    money: { spent: m.txns.filter((t) => t.type === 'expense' && t.day === today).reduce((n, t) => n + t.amount, 0), dailyLimit: m.dailyLimit === null ? null : Math.round(m.dailyLimit) },
+    money: { spent: m.txns.filter((t) => t.type === 'expense' && !t.billId && t.day === today).reduce((n, t) => n + t.amount, 0), dailyLimit: m.dailyLimit === null ? null : Math.round(m.dailyLimit) },
     mood: mood && mood >= 1 && mood <= 5 ? mood : null,
   };
 }

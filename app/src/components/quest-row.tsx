@@ -187,7 +187,7 @@ export function QuestThumb({ quest, size }: { quest: Pick<ActiveQuest, 'stat' | 
 }
 
 /** "+ Add quest" as a dashed row, always at the end of a quest list, so adding never hides behind Edit. */
-export function AddQuestRow({ onPress, label = 'Add quest' }: { onPress: () => void; label?: string }) {
+export function AddQuestRow({ onPress, label = 'Add quest', text = 'Add quest' }: { onPress: () => void; label?: string; text?: string }) {
   const c = useTheme();
   return (
     <Pressable
@@ -197,7 +197,7 @@ export function AddQuestRow({ onPress, label = 'Add quest' }: { onPress: () => v
       style={({ pressed }) => ({ minHeight: 52, borderRadius: radius.lg, borderCurve: 'continuous', borderWidth: 1.5, borderStyle: 'dashed', borderColor: c.outlineVariant, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm, backgroundColor: pressed ? c.surfaceContainerHigh : 'transparent' })}>
       <Icon name="add" size={18} color={c.onSurface} />
       <AppText variant="label" style={{ fontWeight: '600' }}>
-        Add quest
+        {text}
       </AppText>
     </Pressable>
   );

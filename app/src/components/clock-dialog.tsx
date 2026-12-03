@@ -200,7 +200,7 @@ function Dial({ minutes, onPick, onClose }: Props) {
               {...pan.panHandlers}
               accessible
               accessibilityLabel={mode === 'hour' ? 'Clock dial, pick the hour' : 'Clock dial, pick the minutes'}
-              style={{ width: DIAL, height: DIAL, borderRadius: MID, backgroundColor: well, alignSelf: 'center', userSelect: 'none' }}>
+              style={{ width: DIAL, height: DIAL, borderRadius: MID, backgroundColor: well, alignSelf: 'center', ...({ userSelect: 'none' } as object) }}>
               <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, width: DIAL, height: DIAL }}>
                 <View
                   style={{

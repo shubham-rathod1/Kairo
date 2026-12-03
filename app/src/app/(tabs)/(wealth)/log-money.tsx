@@ -10,6 +10,7 @@ import { Icon } from '@/components/icon';
 import { QuickPicks } from '@/components/quick-picks';
 import { Segmented } from '@/components/segmented';
 import { TextField } from '@/components/text-field';
+import { billFor, billPayment, currentBills } from '@/lib/bill-actions';
 import { confirm } from '@/lib/confirm';
 import { leaveLogger } from '@/lib/nav';
 import { money, num } from '@/lib/format';
@@ -35,13 +36,16 @@ export default function LogMoney() {
   const update = useLogs((s) => s.update);
   const remove = useLogs((s) => s.remove);
   // With an id this screen edits that entry; without one it adds a new one.
-  const { id, from } = useLocalSearchParams<{ id?: string; from?: string }>();
+  // billId: paying a bill whose amount changes each month; this screen asks for the real amount.
+  const { id, from, billId } = useLocalSearchParams<{ id?: string; from?: string; billId?: string }>();
+  const [payRow] = useState(() => (billId ? (currentBills().rows.find((r) => r.bill.id === billId && !r.payment) ?? null) : null));
+  const paying = payRow?.bill ?? null;
   const existing = useLogs((s) => (id ? s.transactions[id] : undefined));
   const editing = !!existing && !existing.deleted;
   const [type, setType] = useState<'expense' | 'income'>(existing?.type ?? 'expense');
-  const [amount, setAmount] = useState(existing ? String(existing.amount) : '');
-  const [category, setCategory] = useState(existing?.category ?? 'Food');
-  const [note, setNote] = useState(existing?.note ?? '');
+  const [amount, setAmount] = useState(existing ? String(existing.amount) : paying ? String(paying.amount) : '');
+  const [category, setCategory] = useState(existing?.category ?? paying?.category ?? 'Food');
+  const [note, setNote] = useState(existing?.note ?? paying?.name ?? '');
   const saved = useItems((s) => s.money);
   const saveMoney = useItems((s) => s.saveMoney);
   const [now] = useState(() => Date.now());
@@ -59,7 +63,25 @@ export default function LogMoney() {
     if (editing) {
       update('transactions', existing.id, data);
       toastSaved('Entry updated', null);
+    } else if (paying && payRow) {
+      add('transactions', { ...billPayment(paying, data.amount, currentBills().month), ...(data.note ? { note: data.note } : {}) });
+      toastSaved(`${paying.name} paid`, autoComplete(isExpenseQuest));
     } else {
+      // "Rent" while the Rent bill is unpaid: this is that bill's payment, so it ticks the bill instead of counting twice.
+      const bill = data.type === 'expense' ? billFor(data.note, data.category, data.amount) : null;
+      if (bill) {
+        add('transactions', { ...data, billId: bill.billId, billMonth: bill.billMonth });
+        toastSaved(`${bill.name} marked paid`, autoComplete(isExpenseQuest));
+        if (stay) {
+          setLoggedNow((l) => [...l, bill.name]);
+          setAmount('');
+          setNote('');
+          setPicked(null);
+          return;
+        }
+        leaveLogger(from);
+        return;
+      }
       add('transactions', data);
       // An entry with a note joins Quick Picks, so next time it is one tap.
       saveMoney({ type: data.type, amount: data.amount, category: data.category, note: data.note ?? '' });
@@ -79,7 +101,7 @@ export default function LogMoney() {
   // Categories from older versions or other phones still show, so editing never drops them.
   const categories = CATEGORIES[type].includes(category) ? CATEGORIES[type] : [category, ...CATEGORIES[type]];
 
-  if (id && !editing) {
+  if ((id && !editing) || (billId && !paying)) {
     return (
       <FormScreen title="Entry Not Found" body="It was deleted, maybe on another phone." cta="Close" canSubmit onSubmit={() => router.back()}>
         {null}
@@ -89,9 +111,17 @@ export default function LogMoney() {
 
   return (
     <FormScreen
-      title={editing ? (type === 'expense' ? 'Edit Expense' : 'Edit Income') : type === 'expense' ? 'Where did it go?' : 'Money In'}
-      body={editing ? 'Your budget and spending check use the new numbers as soon as you save.' : undefined}
-      cta={editing ? 'Save changes' : loggedNow.length && !ready ? 'Done' : 'Save'}
+      title={editing ? (type === 'expense' ? 'Edit Expense' : 'Edit Income') : paying ? `Pay ${paying.name}` : type === 'expense' ? 'Where did it go?' : 'Money In'}
+      body={
+        editing
+          ? existing.billId
+            ? 'This is a fixed bill payment. Delete it to mark the bill not paid.'
+            : 'Your budget and spending check use the new numbers as soon as you save.'
+          : paying
+            ? 'This bill changes each month. Enter what you actually paid.'
+            : undefined
+      }
+      cta={editing ? 'Save changes' : paying ? 'Mark paid' : loggedNow.length && !ready ? 'Done' : 'Save'}
       canSubmit={ready || loggedNow.length > 0}
       onSubmit={() => (ready ? logEntry(entry()) : leaveLogger(from))}
       footer={
@@ -107,7 +137,7 @@ export default function LogMoney() {
               })
             }
           />
-        ) : (
+        ) : paying ? null : (
           <Button label="Save and add another" variant="tonal" icon="add" disabled={!ready} onPress={() => logEntry(entry(), true)} />
         )
       }>
@@ -120,6 +150,7 @@ export default function LogMoney() {
           </AppText>
         </View>
       ) : null}
+      {paying ? null : (
       <Segmented
         value={type}
         onChange={(v) => {
@@ -132,7 +163,28 @@ export default function LogMoney() {
           { value: 'income', label: 'Income', icon: 'income' },
         ]}
       />
-      {Object.values(saved).some((m) => m.type === type) && !editing ? (
+      )}
+      {type === 'expense' && !editing && !paying ? (
+        <View style={{ gap: space.sm }}>
+          <AppText variant="labelSmall" color="onSurfaceVariant">
+            Kind
+          </AppText>
+          <Segmented
+            value="daily"
+            onChange={(v) => {
+              if (v === 'fixed') router.replace({ pathname: '/bill-edit', params: { amount: amount.replace(/,/g, ''), name: note.trim() } });
+            }}
+            options={[
+              { value: 'daily', label: 'Daily', icon: 'cart' },
+              { value: 'fixed', label: 'Fixed every month', icon: 'calendar' },
+            ]}
+          />
+          <AppText variant="bodySmall" color="onSurfaceVariant">
+            Daily comes off Left to spend now. Fixed bills (rent, EMI, SIP) are ticked off each month on Wealth.
+          </AppText>
+        </View>
+      ) : null}
+      {Object.values(saved).some((m) => m.type === type) && !editing && !paying ? (
         <QuickPicks
           title="My entries"
           manage="money"

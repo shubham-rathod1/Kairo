@@ -1,4 +1,5 @@
 import { api } from '@/lib/api';
+import { billFor } from '@/lib/bill-actions';
 import { FOODS } from '@/lib/foods';
 import { itemKey } from '@/lib/items';
 import { categoryTotals } from '@/lib/ledger';
@@ -163,9 +164,11 @@ export function applyActions(actions: ChatAction[]): Applied {
         break;
       }
       case 'log_money': {
-        const row = useLogs.getState().add('transactions', { type: a.kind, amount: a.amount, category: a.category, ...(a.note ? { note: a.note } : {}) });
+        // "Paid rent" ticks the Rent bill (same expense, marked as that bill's payment) instead of counting twice.
+        const bill = a.kind === 'expense' ? billFor(a.note ?? undefined, a.category, a.amount) : null;
+        const row = useLogs.getState().add('transactions', { type: a.kind, amount: a.amount, category: a.category, ...(a.note ? { note: a.note } : {}), ...(bill ? { billId: bill.billId, billMonth: bill.billMonth } : {}) });
         addedLogs.push({ kind: 'transactions', id: row.id });
-        labels.push(`Logged ${a.kind === 'income' ? 'income' : 'expense'}: ${a.amount} (${a.category})`);
+        labels.push(bill ? `Marked ${bill.name} paid: ${a.amount}` : `Logged ${a.kind === 'income' ? 'income' : 'expense'}: ${a.amount} (${a.category})`);
         break;
       }
       case 'save_food': {

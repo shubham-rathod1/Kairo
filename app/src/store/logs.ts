@@ -9,7 +9,8 @@ import { dayKey } from '@/lib/progress';
 export type Exercise = { name: string; sets: number; reps: number; weightKg: number };
 export type Workout = { id: string; day: string; at: number; title: string; exercises: Exercise[]; notes?: string };
 export type Meal = { id: string; day: string; at: number; name: string; proteinG: number; calories: number };
-export type Txn = { id: string; day: string; at: number; type: 'expense' | 'income'; amount: number; category: string; note?: string };
+/** `billId` + `billMonth` (YYYY-MM): this expense pays that fixed bill for that month. */
+export type Txn = { id: string; day: string; at: number; type: 'expense' | 'income'; amount: number; category: string; note?: string; billId?: string; billMonth?: string };
 
 type Meta = { updatedAt: number; deleted: boolean; dirty: boolean };
 type Kinds = { workouts: Workout; meals: Meal; transactions: Txn };

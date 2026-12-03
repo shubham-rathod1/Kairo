@@ -11,7 +11,8 @@ import { TextField } from '@/components/text-field';
 import { money, num } from '@/lib/format';
 import { moneyRules, type MoneySetup } from '@/lib/ledger';
 import { decimalInput } from '@/lib/numbers';
-import { useGame } from '@/store/game';
+import { dayKey } from '@/lib/progress';
+import { billsOf, useGame } from '@/store/game';
 import { space, useTheme } from '@/theme';
 
 type Mode = MoneySetup['saveMode'];
@@ -30,7 +31,6 @@ export default function MoneySetupScreen() {
   const start = plan ? moneyRules(setup, income, plan.money) : null;
   const [mode, setMode] = useState<Mode>(setup?.saveMode ?? 'pct');
   const [value, setValue] = useState(setup ? String(setup.save) : String(start?.savePct ?? 0));
-  const [bills, setBills] = useState(start?.bills ? String(start.bills) : '');
   const [addIncome, setAddIncome] = useState(start?.addIncome ?? true);
 
   if (!plan || !profile || !start) {
@@ -42,9 +42,10 @@ export default function MoneySetupScreen() {
   }
 
   const fmt = money(profile.currency);
-  const next = { saveMode: mode, save: num(value), bills: num(bills), addIncome };
+  // Fixed bills now live on Wealth > Bills; an older total here was moved there (see billsOf), so keep the list.
+  const next = { saveMode: mode, save: num(value), bills: 0, billList: billsOf(setup, dayKey().slice(0, 7)), addIncome };
   const rules = moneyRules({ ...next, at: 0 }, income, plan.money);
-  const left = income - rules.saveTarget - rules.bills;
+  const left = income - rules.saveTarget;
   const switchMode = (m: Mode) => {
     if (m === mode) return;
     // Keep the same saving when switching, shown the other way.
@@ -55,16 +56,19 @@ export default function MoneySetupScreen() {
   return (
     <FormScreen
       title="Budget Setup"
-      body="Decide what Left to spend means for you. It updates Wealth, the spending check and your reports."
+      body="Left to spend starts each month at your full salary. Fixed bills come off when you tick them on Wealth > Bills."
       cta="Save"
       canSubmit={(mode === 'amount' || num(value) <= 100) && left >= 0}
-      error={left < 0 ? 'Saving and bills are more than your income. Lower one of them.' : undefined}
+      error={left < 0 ? 'Your saving goal is more than your income. Lower it.' : undefined}
       onSubmit={() => {
         save(next);
         router.back();
       }}>
       <View style={{ gap: space.sm }}>
-        <AppText variant="titleSmall">Save each month</AppText>
+        <AppText variant="titleSmall">Saving goal each month</AppText>
+        <AppText variant="bodySmall" color="onSurfaceVariant">
+          The spending check measures you against this. To set the money aside, add your SIP or savings as a fixed bill.
+        </AppText>
         <Segmented
           value={mode}
           options={[
@@ -83,19 +87,6 @@ export default function MoneySetupScreen() {
         />
       </View>
 
-      <TextField
-        label="Fixed bills a month"
-        value={bills}
-        onChangeText={(v) => setBills(decimalInput(v, { comma: 'thousands' }))}
-        keyboardType="decimal-pad"
-        suffix={profile.currency}
-        maxLength={12}
-        placeholder="Rent, EMIs, subscriptions"
-      />
-      <AppText variant="bodySmall" color="onSurfaceVariant" style={{ marginTop: -space.sm }}>
-        Money that goes out every month anyway. Leave these out of your logged expenses so they are not counted twice.
-      </AppText>
-
       <Surface>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
           <View style={{ flex: 1, gap: space.xxs }}>
@@ -113,10 +104,10 @@ export default function MoneySetupScreen() {
       <Surface>
         <View style={{ gap: space.sm }}>
           <Line label="Monthly income" value={fmt.format(income)} />
-          <Line label={`Saving${rules.savePct ? ` (${rules.savePct}%)` : ''}`} value={`− ${fmt.format(rules.saveTarget)}`} />
-          <Line label="Fixed bills" value={`− ${fmt.format(rules.bills)}`} />
+          <Line label="Left to spend on the 1st" value={fmt.format(income)} strong />
           <View style={{ height: 1, backgroundColor: c.hairline }} />
-          <Line label="Left to spend a month" value={fmt.format(Math.max(0, left))} strong />
+          <Line label={`Saving goal${rules.savePct ? ` (${rules.savePct}%)` : ''}`} value={fmt.format(rules.saveTarget)} />
+          <Line label="To spend after the goal" value={fmt.format(Math.max(0, left))} />
         </View>
       </Surface>
 
