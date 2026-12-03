@@ -2,6 +2,19 @@
 
 How payments work, what to click in Google Play Console and RevenueCat, and how to test with a license tester. Package: `com.nitara.kairo`. Product: one subscription `kairo_pro` with base plans `monthly` (₹149) and `yearly` (₹999). Entitlement: `pro`.
 
+## Go-live order (resume here)
+
+Status on 2026-12-03: code done on branch `play-billing`, nothing set up in Play Console or RevenueCat yet. Paused until the nitaraatech.com website is up. Do these in order; details for each are in sections A to E below.
+
+1. **Play Console**: create app Kairo (App, Free). Settings > Payments profile. On the Mac run `npm run build:play`, upload the `.aab` to Internal testing with Play App Signing. Subscriptions unlock only after this upload. (A1 to A6)
+2. **Subscriptions**: Monetize > Subscriptions > create `kairo_pro`, base plans `monthly` ₹149 and `yearly` ₹999, activate both. No Play free trial (the server already gives 7 days). (A8 to A10)
+3. **Google Cloud**: new project, enable Google Play Android Developer API and Google Play Developer Reporting API, service account `revenuecat`, download the JSON key. Keep it out of git. (B1 to B4)
+4. **Play Console > Users and permissions**: invite the service account email with View app information, View financial data, Manage orders and subscriptions. (B5)
+5. **RevenueCat** (free): project, Android app with package `com.nitara.kairo`, upload the JSON key. Wait for "Valid credentials" (can take 24 to 36 hours). (C1, C2)
+6. **RevenueCat catalog**: import `kairo_pro:monthly` and `kairo_pro:yearly`; entitlement `pro` with both; offering `default` (current) with Monthly and Annual packages. (C3 to C5)
+7. **Keys**: public `goog_...` app key via `eas env:create`; secret `sk_...` (V1) as `REVENUECAT_SECRET_KEY` in `/opt/kairo-api/deploy/.env`, then `npm run deploy:api`. Rebuild with `npm run build:play` and upload. (C6, D)
+8. **License testers**: add your Gmail (A6, A7), install from the Internal testing link, test buy, cancel, restore. (E)
+
 ## How it works
 
 1. Every new account gets 7 days of AI free (server side, `AI_TRIAL_DAYS`). No Google Play free trial, so people aren't given two.
@@ -77,6 +90,6 @@ License testers are never charged.
 
 ## Before production (not needed for internal testing)
 
-- App content: privacy policy URL (the app uses the microphone), Data safety form, account deletion web link (Play requires one for apps with sign-up), target audience, content rating.
+- App content: privacy policy URL, planned on nitaraatech.com (the app uses the microphone), Data safety form, account deletion web link (Play requires one for apps with sign-up), target audience, content rating.
 - Store listing: icon, feature graphic, phone screenshots, short and full description.
 - New personal developer accounts must run a closed test with at least 12 testers for 14 days before production access.
