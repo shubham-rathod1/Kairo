@@ -16,7 +16,7 @@
       },
       "env": {
         "EXPO_PUBLIC_API_URL": "https://173.212.201.56:8443",
-        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": ""
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "80138781954-mh4tajlvrfo0r0o13ipg3o5ihvbeeljc.apps.googleusercontent.com"
       },
       "ios": {
         "simulator": false
@@ -30,7 +30,7 @@
       },
       "env": {
         "EXPO_PUBLIC_API_URL": "https://173.212.201.56:8443",
-        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": ""
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "80138781954-mh4tajlvrfo0r0o13ipg3o5ihvbeeljc.apps.googleusercontent.com"
       },
       "ios": {},
       "channel": "production"
