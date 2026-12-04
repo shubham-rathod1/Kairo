@@ -21,3 +21,23 @@ Tests: API typecheck clean, 151 of 151 tests pass (7 new in `api/test/scalabilit
 - **Bigger VPS:** not needed yet. Watch `docker stats`; consider it if Postgres plus the API go over about 1.5 GB of RAM.
 - **Paged first sync:** a phone signing in for the first time downloads every record in one response. Fine for thousands of rows (compressed). If heavy users reach tens of thousands, add paging (needs a server and app change together).
 - **Postgres tuning** (`shared_buffers` and friends) once the database is over about 1 GB.
+
+## Load test (`api/scripts/load-test.ts`)
+Simulates many people signing up, signing in, then using the app: a sync every few seconds (every third one pushes 5 rows) and opening Status now and then. Each simulated user has its own IP, so sign-in limits behave as with real phones. It refuses to run against anything but a local address.
+
+**Run it on the Mac** (never against the VPS):
+1. `cd api && pnpm db:up` (local Postgres on 5544), then `pnpm build && NODE_ENV=production node --env-file=.env dist/index.js`
+2. In a second terminal: `cd api && pnpm load-test --users 1000 --duration 120 --ramp 60 --think 2000`
+3. Afterwards, remove the test accounts: `docker exec -it kairo-db psql -U kairo -c "delete from users where email like 'load-%@kairo.test'"`
+
+Options: `--users`, `--duration` (s), `--ramp` (s over which they sign up), `--think` (ms between one user's requests), `--rows` (rows a sync), `--url`.
+
+**Results (2026-12-04, API pinned to 1 CPU core, Postgres 16 on the same machine):**
+
+| Test | Throughput | Sync p95 | Errors | Postgres connections |
+|---|---|---|---|---|
+| 200 users, sync every ~1 s | 222 req/s | 58 ms | 0 | 10 |
+| 1000 users signing up over 60 s, sync every ~2 s | 465 req/s | 16 ms | 0 | 10 |
+| 1000 users all signing up in 5 s, sync every ~1 s (overload) | 577 req/s | 1.4 s | 0.08% | 10 |
+
+**What it means:** one CPU core handles about 450 to 550 requests a second. A real phone makes about 2 to 3 requests a minute while the app is open, so that is roughly 10,000 people using Kairo at the same moment, which is well over 100,000 daily users. The weak point is a burst of sign-ups: hashing passwords is deliberately slow (about 40 ms of CPU each), so 1000 sign-ups in 5 seconds pushed waits to several seconds, and a few requests failed fast after waiting 5 s for a database connection, which is the new safety limit doing its job. Extra CPU cores on the VPS help sign-ups directly. AI calls (chat, plans, insights) are limited by the free AI providers' rate limits long before the server.

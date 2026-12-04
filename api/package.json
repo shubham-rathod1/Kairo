@@ -16,7 +16,8 @@
     "db:migrate": "tsx --env-file=.env src/migrate.ts",
     "compare:plans": "tsx --env-file=.env scripts/compare-plans.ts",
     "set-plan": "tsx --env-file=.env scripts/set-plan.ts",
-    "ai-cost": "tsx --env-file=.env scripts/ai-cost.ts"
+    "ai-cost": "tsx --env-file=.env scripts/ai-cost.ts",
+    "load-test": "tsx --env-file=.env scripts/load-test.ts"
   },
   "engines": {
     "node": ">=22"
