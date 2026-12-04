@@ -68,6 +68,14 @@ const Env = z.object({
   AI_DAILY_PLAN_CAP: z.coerce.number().int().nonnegative().default(3),
   /** Days of full AI for every new account before Kairo Pro is needed. */
   AI_TRIAL_DAYS: z.coerce.number().int().nonnegative().default(7),
+  /**
+   * Google sign-in: the OAuth client ids the app's Google ID tokens may be issued for, comma-separated.
+   * The Web client id (the one the app passes as webClientId) is the token's audience. Unset = Google sign-in off.
+   */
+  GOOGLE_CLIENT_IDS: z
+    .string()
+    .optional()
+    .transform((v) => (v ? v.split(',').map((x) => x.trim()).filter(Boolean) : [])),
   /** RevenueCat: the webhook's Authorization header value, and a secret API key (sk_...) to read subscriber status. */
   REVENUECAT_WEBHOOK_AUTH: z
     .string()

@@ -1,11 +1,13 @@
 import { create } from 'zustand';
 
+import { googleIdToken, googleSignOut } from '@/lib/google-auth';
 import { ApiError, api, configureApi, publicApi, refreshSession, setAccessToken } from '@/lib/api';
 import { kvStorage } from '@/lib/kv';
 import { secureStorage } from '@/lib/secure-storage';
 import { mustClearForSignIn } from '@/lib/session-owner';
 
-export type User = { id: string; email: string; plan: string; createdAt: string };
+/** hasPassword is false for accounts made with Google that never set a password. */
+export type User = { id: string; email: string; plan: string; createdAt: string; hasPassword?: boolean };
 type Session = { accessToken: string; refreshToken: string; expiresIn: number };
 type AuthResponse = Session & { user: User };
 
@@ -15,11 +17,14 @@ type AuthState = {
   bootstrap: () => Promise<void>;
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (email: string, password: string) => Promise<void>;
+  /** Google account picker, then sign in or create the account. false when the user backed out. */
+  signInWithGoogle: () => Promise<boolean>;
   requestReset: (email: string) => Promise<void>;
   resetPassword: (email: string, code: string, password: string) => Promise<void>;
-  changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
+  changePassword: (currentPassword: string | undefined, newPassword: string) => Promise<void>;
   signOut: () => Promise<void>;
-  deleteAccount: (password: string) => Promise<void>;
+  /** Password to confirm, or for an account without one the typed word DELETE. */
+  deleteAccount: (confirm: { password: string } | { confirm: string }) => Promise<void>;
 };
 
 /** Listeners that clear per-user data (game, logs, sync cursor) on sign-out. */
@@ -91,22 +96,32 @@ export const useAuth = create<AuthState>()((set, get) => {
 
     signIn: async (email, password) => signedIn(await publicApi<AuthResponse>('/v1/auth/login', { email, password })),
     signUp: async (email, password) => signedIn(await publicApi<AuthResponse>('/v1/auth/register', { email, password })),
+    signInWithGoogle: async () => {
+      const idToken = await googleIdToken();
+      if (!idToken) return false;
+      await signedIn(await publicApi<AuthResponse>('/v1/auth/google', { idToken }));
+      return true;
+    },
     requestReset: async (email) => {
       await publicApi('/v1/auth/password/forgot', { email });
     },
     resetPassword: async (email, code, password) => signedIn(await publicApi<AuthResponse>('/v1/auth/password/reset', { email, code, password })),
     changePassword: async (currentPassword, newPassword) => {
       await saveSession(await api<Session>('/v1/me/password', { method: 'POST', json: { currentPassword, newPassword } }));
+      const user = get().user;
+      if (user && user.hasPassword === false) set({ user: { ...user, hasPassword: true } });
     },
 
     signOut: async () => {
       const refreshToken = await secureStorage.getRefreshToken();
       if (refreshToken) await publicApi('/v1/auth/logout', { refreshToken }).catch(() => {});
+      googleSignOut();
       await localSignOut(true);
     },
 
-    deleteAccount: async (password) => {
-      await api('/v1/me', { method: 'DELETE', json: { password } });
+    deleteAccount: async (confirm) => {
+      await api('/v1/me', { method: 'DELETE', json: confirm });
+      googleSignOut();
       await localSignOut(true);
     },
   };

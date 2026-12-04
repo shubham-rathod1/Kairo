@@ -24,6 +24,7 @@ import { space, useTheme } from '@/theme';
 export default function Settings() {
   const c = useTheme();
   const email = useAuth((s) => s.user?.email);
+  const hasPassword = useAuth((s) => s.user?.hasPassword !== false);
   const signOut = useAuth((s) => s.signOut);
   const [signingOut, setSigningOut] = useState(false);
   const progressDirty = useGame((s) => s.progressDirty);
@@ -74,7 +75,7 @@ export default function Settings() {
           <ActionRow icon="schedule" title="Reminders" body={remindersOn ? 'On' : 'Off'} onPress={() => router.push('/account/reminders')} divider />
           <ActionRow icon="edit" title="Edit My Plan" body="Change your income, body, diet, habits or dreams" onPress={() => router.push('/plan')} divider />
           <ActionRow icon="star" title="Quick Picks" body="Meals, exercises and money entries saved for one-tap logging" onPress={() => router.push('/my-items')} divider />
-          <ActionRow icon="lock" title="Change password" onPress={() => router.push('/account/password')} divider />
+          <ActionRow icon="lock" title={hasPassword ? 'Change password' : 'Set a password'} onPress={() => router.push('/account/password')} divider />
         </Surface>
       </Section>
 

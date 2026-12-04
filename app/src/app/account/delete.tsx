@@ -14,6 +14,8 @@ import { useAuth } from '@/store/auth';
 export default function DeleteAccount() {
   const deleteAccount = useAuth((s) => s.deleteAccount);
   const email = useAuth((s) => s.user?.email);
+  // Accounts made with Google have no password: they confirm by typing DELETE.
+  const hasPassword = useAuth((s) => s.user?.hasPassword !== false);
   const c = useTheme();
   const isPro = useBilling((s) => s.access?.tier === 'pro');
   const [password, setPassword] = useState('');
@@ -25,14 +27,14 @@ export default function DeleteAccount() {
       title="Delete your account?"
       body={`This permanently erases ${email ?? 'your account'}, your plan, every log and all progress. It cannot be undone.`}
       cta="Delete forever"
-      canSubmit={password.length > 0}
+      canSubmit={hasPassword ? password.length > 0 : password.trim().toUpperCase() === 'DELETE'}
       loading={loading}
       error={error}
       onSubmit={async () => {
         setLoading(true);
         setError(undefined);
         try {
-          await deleteAccount(password);
+          await deleteAccount(hasPassword ? { password } : { confirm: password });
         } catch (e) {
           setError(errorMessage(e));
           setLoading(false);
@@ -50,7 +52,11 @@ export default function DeleteAccount() {
           </View>
         </View>
       ) : null}
-      <TextField label="Password to confirm" value={password} onChangeText={setPassword} password autoComplete="current-password" />
+      {hasPassword ? (
+        <TextField label="Password to confirm" value={password} onChangeText={setPassword} password autoComplete="current-password" />
+      ) : (
+        <TextField label="Type DELETE to confirm" value={password} onChangeText={setPassword} autoCapitalize="characters" autoCorrect={false} />
+      )}
     </FormScreen>
   );
 }

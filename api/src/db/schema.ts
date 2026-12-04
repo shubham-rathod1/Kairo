@@ -5,7 +5,10 @@ const ts = (name: string) => timestamp(name, { withTimezone: true });
 export const users = pgTable('users', {
   id: uuid('id').primaryKey().defaultRandom(),
   email: text('email').notNull().unique(),
-  passwordHash: text('password_hash').notNull(),
+  /** Null for accounts that only ever signed in with Google. */
+  passwordHash: text('password_hash'),
+  /** Google account id (the ID token's `sub`) once the user has signed in with Google. */
+  googleSub: text('google_sub').unique(),
   /** 'pro' here is a manual, never-expiring grant (pnpm set-plan). Paid Pro lives in pro_until. */
   plan: text('plan').notNull().default('free'),
   /** End of the paid Pro period, from the store via RevenueCat. Null = never subscribed. */

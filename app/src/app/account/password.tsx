@@ -7,6 +7,8 @@ import { useAuth } from '@/store/auth';
 
 export default function ChangePassword() {
   const changePassword = useAuth((s) => s.changePassword);
+  // Accounts made with Google have no password yet: they set one without a current password.
+  const hasPassword = useAuth((s) => s.user?.hasPassword !== false);
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [loading, setLoading] = useState(false);
@@ -14,17 +16,17 @@ export default function ChangePassword() {
 
   return (
     <FormScreen
-      title="Choose a new password"
-      body="Other devices will be signed out. This one stays signed in."
-      cta="Update password"
-      canSubmit={current.length > 0 && next.length >= 8}
+      title={hasPassword ? 'Choose a new password' : 'Set a password'}
+      body={hasPassword ? 'Other devices will be signed out. This one stays signed in.' : 'You sign in with Google. Add a password to also sign in with your email.'}
+      cta={hasPassword ? 'Update password' : 'Set password'}
+      canSubmit={(!hasPassword || current.length > 0) && next.length >= 8}
       loading={loading}
       error={error}
       onSubmit={async () => {
         setLoading(true);
         setError(undefined);
         try {
-          await changePassword(current, next);
+          await changePassword(hasPassword ? current : undefined, next);
           router.back();
         } catch (e) {
           setError(errorMessage(e));
@@ -32,7 +34,7 @@ export default function ChangePassword() {
           setLoading(false);
         }
       }}>
-      <TextField label="Current password" value={current} onChangeText={setCurrent} password autoComplete="current-password" />
+      {hasPassword ? <TextField label="Current password" value={current} onChangeText={setCurrent} password autoComplete="current-password" /> : null}
       <TextField label="New password" value={next} onChangeText={setNext} password autoComplete="new-password" error={next && next.length < 8 ? 'At least 8 characters' : undefined} />
     </FormScreen>
   );

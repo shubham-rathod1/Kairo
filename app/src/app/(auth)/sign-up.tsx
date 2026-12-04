@@ -4,6 +4,7 @@ import { View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { FormScreen, errorMessage, isEmail } from '@/components/form-screen';
+import { GoogleSignInBlock } from '@/components/google-button';
 import { TextField } from '@/components/text-field';
 import { hydrateFromServer } from '@/lib/sync';
 import { useAuth } from '@/store/auth';
@@ -68,6 +69,7 @@ export default function SignUp() {
         </AppText>
         </View>
       }>
+      <GoogleSignInBlock onError={setError} />
       <TextField label="Email" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" textContentType="emailAddress" />
       <TextField label="Confirm email" value={email2} onChangeText={setEmail2} keyboardType="email-address" autoCapitalize="none" autoComplete="email" textContentType="emailAddress" error={email2Error} />
       <TextField label="Password" value={password} onChangeText={setPassword} password autoComplete="new-password" textContentType="newPassword" error={pwError} />
