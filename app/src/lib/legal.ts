@@ -11,7 +11,7 @@ export const LEGAL_CONTACT = {
   /** Who runs Kairo: your full name, or your company's name. */
   owner: 'the Kairo team',
   /** A mailbox you read. Also goes in the Play listing. */
-  email: 'your-support-email@example.com',
+  email: 'support@nitaraatech.com',
   /** The law that governs the terms. */
   country: 'India',
   /** Last change to these texts. */
