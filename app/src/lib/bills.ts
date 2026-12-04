@@ -181,3 +181,42 @@ export function legacyBill(total: number, month: string): Bill | null {
   if (!(total > 0)) return null;
   return { id: 'b-legacy', name: 'Fixed bills', amount: Math.round(total), category: 'Bills', day: 1, remind: null, remindAt: 9 * 60, from: month };
 }
+
+export type MonthTxn = BillTxn & { day: string };
+
+/**
+ * Wealth's money for one month. Left to spend starts at the full salary every month, the first month
+ * included (salary arrives in full, whatever day the user joined). Every expense comes off it, a ticked
+ * bill too, and income logged this month adds to it when `addIncome` is on. The saving goal is only a
+ * target: it never changes Left to spend.
+ */
+export function wealthMonth<T extends MonthTxn>(txns: T[], bills: Bill[], salary: number, addIncome: boolean, today: string) {
+  const month = today.slice(0, 7);
+  const inMonth = txns.filter((t) => t.day.slice(0, 7) === month);
+  const expenses = inMonth.filter((t) => t.type === 'expense');
+  const spent = expenses.reduce((n, t) => n + t.amount, 0);
+  const extraIncome = inMonth.filter((t) => t.type === 'income').reduce((n, t) => n + t.amount, 0);
+  const budget = Math.max(0, Math.round(salary)) + (addIncome ? extraIncome : 0);
+  const left = budget - spent;
+  // A bill paid in the first days of next month but marked for this one still ticks it.
+  const billView = billMonth(bills, txns.filter((t) => t.day.slice(0, 7) === month || t.billMonth === month), today);
+  const daily = expenses.filter((t) => !t.billId).reduce((n, t) => n + t.amount, 0);
+  const [y, m, d] = today.split('-').map(Number) as [number, number, number];
+  const daysLeft = new Date(y, m, 0).getDate() - d + 1;
+  const free = left - billView.toPay;
+  return {
+    month,
+    inMonth,
+    spent,
+    extraIncome,
+    budget,
+    left,
+    expenses: expenses.length,
+    bills: billView,
+    daily,
+    free,
+    daysLeft,
+    /** Safe to spend per day after the bills still to pay, once the month has 3 expenses to go on. */
+    dailyLimit: expenses.length >= 3 ? Math.max(0, free) / Math.max(1, daysLeft) : null,
+  };
+}

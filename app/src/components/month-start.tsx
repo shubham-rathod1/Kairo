@@ -19,7 +19,7 @@ export function MonthStart() {
   const m = useMonthMoney();
   const seen = useGuide((s) => s.noticesSeen);
   const dismiss = useGuide((s) => s.dismissNotice);
-  if (!m || m.share < 1) return null;
+  if (!m) return null;
   const key = `month-${m.month}`;
   const prev = addMonths(m.month, -1);
   const hadLastMonth = m.txns.some((t) => t.day.slice(0, 7) === prev);
