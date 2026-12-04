@@ -4,6 +4,10 @@ const Env = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().default(4000),
   DATABASE_URL: z.string().url(),
+  /** Postgres connections this API process may hold. Postgres allows 100 in all by default. */
+  PG_POOL_MAX: z.coerce.number().int().positive().default(10),
+  /** Stop a runaway query after this long (ms) so it can't hold a connection. 0 = no limit. Migrations ignore it. */
+  PG_STATEMENT_TIMEOUT_MS: z.coerce.number().int().nonnegative().default(15000),
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
   ACCESS_TOKEN_TTL: z.string().default('15m'),
   REFRESH_TOKEN_DAYS: z.coerce.number().int().positive().default(30),

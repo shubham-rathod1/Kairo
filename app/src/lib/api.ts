@@ -38,10 +38,19 @@ export function setAccessToken(t: string | null) {
   accessToken = t;
 }
 
+/**
+ * A request that hangs on a bad mobile connection would otherwise never settle, and background sync
+ * waits for the one in flight, so it would stop until the app restarts. AI replies can take ~30 s (more when a provider falls back).
+ */
+const REQUEST_TIMEOUT_MS = 60_000;
+
 async function raw(path: string, init: RequestInit & { json?: unknown } = {}, token = accessToken): Promise<Response> {
   const { json, ...rest } = init;
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), REQUEST_TIMEOUT_MS);
   try {
     const res = await fetch(`${API_URL}${path}`, {
+      signal: abort.signal,
       ...rest,
       body: json !== undefined ? JSON.stringify(json) : rest.body,
       headers: {
@@ -55,6 +64,8 @@ async function raw(path: string, init: RequestInit & { json?: unknown } = {}, to
   } catch {
     useOnline.getState().set(false);
     throw new ApiError(0, 'network', "Can't reach Kairo. Check your connection and try again.");
+  } finally {
+    clearTimeout(timer);
   }
 }
 

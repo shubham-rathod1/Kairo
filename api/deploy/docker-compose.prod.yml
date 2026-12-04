@@ -1,8 +1,17 @@
 # Production stack for one small VPS: Caddy (HTTPS) -> API -> Postgres.
 # Run from this folder:  docker compose -f docker-compose.prod.yml --env-file .env up -d --build
 name: kairo
+
+# Container logs are capped (5 x 10 MB per service) so they can never fill the disk this VPS shares with other apps.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
 services:
   db:
+    logging: *logging
     image: postgres:17-alpine
     restart: unless-stopped
     environment:
@@ -19,6 +28,7 @@ services:
     # No ports published: only reachable from the api container.
 
   api:
+    logging: *logging
     build: ..
     restart: unless-stopped
     depends_on:
@@ -36,6 +46,7 @@ services:
 
   # Only on a fresh server with ports 80/443 free:  --profile caddy
   caddy:
+    logging: *logging
     profiles: ["caddy"]
     image: caddy:2-alpine
     restart: unless-stopped
@@ -53,6 +64,7 @@ services:
 
   # IP:port HTTPS with Kairo's own certificate:  --profile ip
   edge:
+    logging: *logging
     profiles: ["ip"]
     image: caddy:2-alpine
     restart: unless-stopped
@@ -68,6 +80,7 @@ services:
   # Real HTTPS on https://<your-hostname> via Cloudflare Tunnel (no open ports, no certs):  --profile tunnel
   # In Cloudflare: Zero Trust > Networks > Tunnels > create, public hostname -> http://api:4000
   tunnel:
+    logging: *logging
     profiles: ["tunnel"]
     image: cloudflare/cloudflared:latest
     restart: unless-stopped

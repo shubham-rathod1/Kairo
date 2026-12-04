@@ -1,7 +1,11 @@
+import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
+import pg from 'pg';
 
-import { db, pool } from './db/client.js';
+import { config } from './config.js';
 
-await migrate(db, { migrationsFolder: './drizzle' });
+// Its own single connection without the API's statement timeout: building an index on a big table may take a while.
+const pool = new pg.Pool({ connectionString: config.DATABASE_URL, max: 1 });
+await migrate(drizzle(pool), { migrationsFolder: './drizzle' });
 await pool.end();
 console.log('migrations applied');

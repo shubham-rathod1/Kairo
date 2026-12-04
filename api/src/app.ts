@@ -3,7 +3,7 @@ import helmet from '@fastify/helmet';
 import jwt from '@fastify/jwt';
 import rateLimit from '@fastify/rate-limit';
 import { sql } from 'drizzle-orm';
-import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
+import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import { ZodError } from 'zod';
 
 import { config, isProd } from './config.js';
@@ -32,6 +32,20 @@ declare module 'fastify' {
   }
 }
 
+/** Rate-limit key: the account for a valid access token, else the client IP. Exported for tests. */
+export function rateKey(app: FastifyInstance, req: FastifyRequest): string {
+  const auth = req.headers.authorization;
+  if (auth?.startsWith('Bearer ')) {
+    try {
+      const { sub } = app.jwt.verify<{ sub: string }>(auth.slice(7));
+      if (sub) return `u:${sub}`;
+    } catch {
+      // Expired or forged token: fall back to the IP.
+    }
+  }
+  return `ip:${req.ip}`;
+}
+
 export async function buildApp() {
   const app = Fastify({
     logger: config.NODE_ENV === 'test' ? false : { level: isProd ? 'info' : 'debug', redact: ['req.headers.authorization', 'body.password', 'body.text', 'body.messages'] },
@@ -41,7 +55,9 @@ export async function buildApp() {
 
   await app.register(helmet);
   await app.register(cors, { origin: config.CORS_ORIGINS === '*' ? true : config.CORS_ORIGINS.split(','), methods: ['GET', 'POST', 'PUT', 'DELETE'] });
-  await app.register(rateLimit, { max: 300, timeWindow: '1 minute' });
+  // Signed-in requests are limited per account, everything else per IP. Mobile carriers put many phones
+  // behind one IP (CGNAT), so a per-IP limit alone would throttle unrelated users together at scale.
+  await app.register(rateLimit, { max: 300, timeWindow: '1 minute', keyGenerator: (req) => rateKey(app, req) });
   await app.register(jwt, { secret: config.JWT_SECRET });
 
   app.decorate('authenticate', async (req: FastifyRequest, reply: FastifyReply) => {
