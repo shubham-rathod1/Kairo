@@ -51,7 +51,7 @@ export default function WealthScreen() {
   const [shown, setShown] = useState(PAGE);
   if (!plan || !profile || !m) return null;
 
-  const { fmt, month, txns, share, inMonth: thisMonth, budget, left, expenses, saveThisMonth, daysLeft, rules, incomeThisMonth, bills, free, daily } = m;
+  const { fmt, month, txns, inMonth: thisMonth, budget, left, expenses, saveThisMonth, daysLeft, rules, incomeThisMonth, bills, free, daily } = m;
   const over = left < 0;
   const monthName = new Date().toLocaleDateString(undefined, { month: 'long' });
   const fg = c.onPhoto;
@@ -97,8 +97,7 @@ export default function WealthScreen() {
             {fmt.format(left)}
           </AppText>
           <AppText variant="bodySmall" style={{ color: fg, opacity: 0.9 }}>
-            of {fmt.format(budget)}
-            {share < 1 ? ' · this first month counts from the day you joined' : ' · back to full on the 1st'}
+            of {fmt.format(budget)} · back to full on the 1st
           </AppText>
         </View>
         <View style={{ height: 6, borderRadius: 3, backgroundColor: alpha(fg, 0.24), overflow: 'hidden' }}>
@@ -185,7 +184,7 @@ export default function WealthScreen() {
         <View style={{ gap: space.xl }}>
           <Row>
             <Pressable accessibilityRole="button" accessibilityLabel={`Saving goal ${fmt.format(rules.saveTarget)} a month. Budget setup`} onPress={setupBudget} style={{ flex: 1 }}>
-              <StatTile label="Saving goal" value={fmt.format(share < 1 ? saveThisMonth : rules.saveTarget)} hint={`${rules.savePct}% · add a SIP bill to set it aside`} />
+              <StatTile label="Saving goal" value={fmt.format(rules.saveTarget)} hint={`${rules.savePct}% · add a SIP bill to set it aside`} />
             </Pressable>
             <Pressable
               accessibilityRole="button"
