@@ -90,6 +90,7 @@ export const EXERCISES: ExerciseDef[] = [
   ex('jog', 'Jog', 'Cardio', 'Other', 'time', ['Easy pace, relaxed shoulders'], ['Brisk walk', 'Bike']),
   ex('bike', 'Bike', 'Cardio', 'Machine', 'time', ['Steady effort, seat at hip height'], ['Brisk walk']),
   ex('jumping-jacks', 'Jumping jacks', 'Cardio', 'Bodyweight', 'reps', ['Land softly', 'Arms all the way up'], ['Step jacks']),
+  ex('mountain-climbers', 'Mountain climbers', 'Cardio', 'Bodyweight', 'reps', ['Hands under shoulders, body in one line', 'Drive one knee to your chest, then switch', 'Hips stay low, count each leg'], ['Plank', 'Jumping jacks']),
   // Mobility
   ex('cat-cow', 'Cat-cow', 'Mobility', 'Bodyweight', 'reps', ['Slow, with your breath', 'Round, then arch your back'], []),
   ex('hip-flexor-stretch', 'Hip flexor stretch', 'Mobility', 'Bodyweight', 'time', ['Half kneel, squeeze the back glute', 'Shift forward gently', 'Each side'], []),
