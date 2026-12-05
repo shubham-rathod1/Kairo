@@ -106,8 +106,12 @@ const Env = z.object({
     .optional()
     .or(z.literal('').transform(() => undefined)),
   /** Optional: send password-reset emails through Resend. Without it, codes are logged (dev only). */
-  RESEND_API_KEY: z.string().optional(),
-  MAIL_FROM: z.string().default('Kairo <no-reply@kairo.app>'),
+  RESEND_API_KEY: z.preprocess((v) => (typeof v === 'string' && v.trim() ? v.trim() : undefined), z.string().optional()),
+  /** Sender for reset emails. Its domain must be verified in Resend. An empty line falls back to the default. */
+  MAIL_FROM: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() ? v.trim() : undefined),
+    z.string().default('Kairo <noreply.kairo@nitaraatech.com>'),
+  ),
 });
 
 export const config = Env.parse(process.env);
