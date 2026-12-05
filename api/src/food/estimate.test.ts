@@ -12,6 +12,13 @@ describe('food table', () => {
     // A plate is a plate: no counting for non-piece foods.
     expect(tableEstimate('2 poha')).toMatchObject({ calories: 270 });
   });
+  it('knows foods from many cuisines, not one country', () => {
+    expect(tableEstimate('2 bagels')).toMatchObject({ proteinG: 20, calories: 560 });
+    expect(tableEstimate('Grilled salmon')).toMatchObject({ proteinG: 34 });
+    expect(tableEstimate('3 tacos')).toMatchObject({ calories: 540 });
+    expect(tableEstimate('Ramen')).toMatchObject({ calories: 500 });
+    expect(tableEstimate('Spaghetti bolognese')).toMatchObject({ proteinG: 25 });
+  });
   it('does not guess from one word in a long name', () => {
     expect(tableEstimate('paneer tikka masala wrap with mint chutney')).toBeNull();
     expect(tableEstimate('grandma special')).toBeNull();

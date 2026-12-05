@@ -48,7 +48,7 @@ describe('food estimate route', () => {
     expect(fake.calls).toBe(0);
   });
   it('asks the model for the rest, within a daily limit', async () => {
-    const r = (await ask('Chicken shawarma bowl')).json();
+    const r = (await ask('Grandma special stew bowl')).json();
     expect(r.estimate).toEqual({ proteinG: 14, calories: 380, portion: '1 bowl', source: 'ai' });
     expect(r.quota).toMatchObject({ used: 1 });
     expect(fake.calls).toBe(1);
@@ -61,13 +61,13 @@ describe('food estimate route', () => {
   it('one flag makes model estimates Pro only; the table stays free', async () => {
     foodAi.proOnly = () => true;
     await db.update(users).set({ createdAt: new Date(Date.now() - 30 * 86_400_000) }).where(eq(users.id, userId));
-    expect((await ask('Chicken shawarma bowl')).json()).toMatchObject({ estimate: null, reason: 'subscription' });
+    expect((await ask('Grandma special stew bowl')).json()).toMatchObject({ estimate: null, reason: 'subscription' });
     expect((await ask('banana')).json().estimate).toMatchObject({ source: 'table' });
     foodAi.proOnly = () => false;
   });
   it('stops at the daily limit', async () => {
     const limit = QUOTAS.food.free.limit;
     for (let i = 0; i < limit; i++) await recordUsage({ userId, job: 'food', model: 'fake', outcome: 'ok', price: { in: 0, out: 0 } });
-    expect((await ask('Mystery thali special')).json()).toMatchObject({ estimate: null, reason: 'quota' });
+    expect((await ask('Mystery feast special')).json()).toMatchObject({ estimate: null, reason: 'quota' });
   });
 });
