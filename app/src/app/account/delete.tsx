@@ -5,11 +5,22 @@ import { Linking, View } from 'react-native';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { FormScreen, errorMessage } from '@/components/form-screen';
+import { Icon, type IconName } from '@/components/icon';
 import { useBilling } from '@/lib/billing';
 import { PLAY_SUBSCRIPTIONS_URL } from '@/lib/play';
 import { radius, space, useTheme } from '@/theme';
 import { TextField } from '@/components/text-field';
 import { useAuth } from '@/store/auth';
+
+/** What goes, in the user's words. Matches the "What is deleted" section of the deletion page (lib/legal.ts). */
+const GONE: { icon: IconName; text: string }[] = [
+  { icon: 'person', text: 'Your account, sign-in and every signed-in device' },
+  { icon: 'flag', text: 'Your answers, plan, dreams and goals' },
+  { icon: 'bolt', text: 'Quests, XP, level and streaks' },
+  { icon: 'train', text: 'Workouts, meals, water and saved items' },
+  { icon: 'wallet', text: 'Money entries, budget and fixed bills' },
+  { icon: 'spark', text: 'Journal and Kairo AI chats' },
+];
 
 export default function DeleteAccount() {
   const deleteAccount = useAuth((s) => s.deleteAccount);
@@ -25,8 +36,9 @@ export default function DeleteAccount() {
   return (
     <FormScreen
       title="Delete your account?"
-      body={`This permanently erases ${email ?? 'your account'}, your plan, every log and all progress. It cannot be undone.`}
-      cta="Delete forever"
+      body={`Everything in ${email ?? 'your account'} is permanently deleted from our servers and this phone. It cannot be undone or recovered.`}
+      cta="Delete everything"
+      destructive
       canSubmit={hasPassword ? password.length > 0 : password.trim().toUpperCase() === 'DELETE'}
       loading={loading}
       error={error}
@@ -34,12 +46,27 @@ export default function DeleteAccount() {
         setLoading(true);
         setError(undefined);
         try {
+          // On success the app signs out and says the account was deleted.
           await deleteAccount(hasPassword ? { password } : { confirm: password });
         } catch (e) {
           setError(errorMessage(e));
           setLoading(false);
         }
       }}>
+      <View style={{ gap: space.md, padding: space.lg, borderRadius: radius.lg, backgroundColor: c.surfaceContainer }}>
+        <AppText variant="titleSmall">This deletes</AppText>
+        {GONE.map((g) => (
+          <View key={g.text} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+            <Icon name={g.icon} size={18} color={c.error} />
+            <AppText variant="bodySmall" style={{ flex: 1 }}>
+              {g.text}
+            </AppText>
+          </View>
+        ))}
+        <AppText variant="bodySmall" color="onSurfaceVariant">
+          We keep no copy. Backups are erased within 30 days.
+        </AppText>
+      </View>
       {process.env.EXPO_OS === 'android' ? (
         // Google Play keeps billing a deleted account's subscription; say so before it is too late.
         <View style={{ gap: space.sm, padding: space.lg, borderRadius: radius.lg, backgroundColor: isPro ? c.errorContainer : c.surfaceContainer }}>

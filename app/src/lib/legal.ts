@@ -135,7 +135,9 @@ export const LEGAL: Record<LegalDoc, { title: string; sections: LegalSection[] }
     sections: [
       {
         heading: 'In the app',
-        paragraphs: ['Open Kairo, go to Status, tap the gear for Settings, then Delete account, and confirm with your password. Your account and all its data are erased at once.'],
+        paragraphs: [
+          'Open Kairo, go to Status, tap the gear for Settings, then Delete account. Confirm with your password, or type DELETE if you signed up with Google. Your account and all its data are erased at once, and the app tells you when it is done.',
+        ],
       },
       {
         heading: 'Without the app',
@@ -144,7 +146,8 @@ export const LEGAL: Record<LegalDoc, { title: string; sections: LegalSection[] }
       {
         heading: 'What is deleted',
         paragraphs: [
-          'Your account, plan answers, quests and progress, workouts, meals, water, money entries, journal and AI usage. Copies in backups are erased when those backups expire, within 30 days.',
+          'Everything. Your account and sign-in (email, password, Google sign-in link and every signed-in device), your plan answers and plan, quests, XP, levels and streaks, workouts, meals, water, money entries and fixed bills, saved foods and exercises, your journal, Kairo AI chats and AI usage records, and your subscription record with our payments provider. We do not keep an anonymous copy.',
+          'The data saved on your phone is wiped at the same time. Copies in our backups are erased when those backups expire, within 30 days, and are never restored into the app.',
           'If you have Kairo Pro, cancel it in Google Play (Play Store > profile > Payments and subscriptions). Deleting your account does not stop Google Play billing.',
         ],
       },

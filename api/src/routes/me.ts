@@ -5,7 +5,8 @@ import { z } from 'zod';
 
 import { accessOf } from '../billing/access.js';
 import { db } from '../db/client.js';
-import { users } from '../db/schema.js';
+import { deleteSubscriber } from '../billing/revenuecat.js';
+import { aiUsage, users } from '../db/schema.js';
 import { issueSession, revokeAllForUser } from '../services/auth.js';
 import { publicUser } from './auth.js';
 
@@ -35,7 +36,9 @@ export const meRoutes: FastifyPluginAsync = async (app) => {
   });
 
   /**
-   * Permanently delete the account and every row that belongs to it (FK cascade).
+   * Permanently delete the account and everything stored for it: profile, plans, synced logs and
+   * progress, journal, sessions, reset codes (FK cascade) and the AI usage rows (kept on user
+   * delete elsewhere, so removed here by hand). RevenueCat's copy is removed too, best effort.
    * Confirmed with the password, or for a Google-only account by typing DELETE.
    */
   app.delete('/me', async (req, reply) => {
@@ -47,7 +50,11 @@ export const meRoutes: FastifyPluginAsync = async (app) => {
     } else if (confirm?.trim().toUpperCase() !== 'DELETE') {
       return reply.code(400).send({ error: 'confirm_delete', message: 'Type DELETE to confirm' });
     }
-    await db.delete(users).where(eq(users.id, user.id));
+    await db.transaction(async (tx) => {
+      await tx.delete(aiUsage).where(eq(aiUsage.userId, user.id));
+      await tx.delete(users).where(eq(users.id, user.id));
+    });
+    await deleteSubscriber(user.id).catch((e: unknown) => req.log.warn({ err: e }, 'revenuecat delete failed'));
     return reply.code(204).send();
   });
 };
