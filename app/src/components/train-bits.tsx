@@ -1,11 +1,13 @@
-import { Image } from 'expo-image';
+import { Image, type ImageSource } from 'expo-image';
+import { useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 
 import { AppText } from '@/components/app-text';
 import { Icon } from '@/components/icon';
 import { PHOTOS } from '@/lib/photos';
 import type { ExerciseDef } from '@/lib/train/catalog';
-import { demoFor } from '@/lib/train/media';
+import { DEMO_ASPECT, demoFor } from '@/lib/train/media';
 import { minutesFor, type DayTemplate, type Level } from '@/lib/train/templates';
 import { findExercise } from '@/lib/train/catalog';
 import { radius, space, useIsDark, useTheme } from '@/theme';
@@ -67,27 +69,23 @@ export function SplitDayCard({ label, name, today, onPress }: { label: string; n
 }
 
 /**
- * How to do a move: its looping demo when one exists (and no text then), else a quiet placeholder and the
- * short tips. Demos come from lib/train/media.
+ * How to do a move: its looping demo when one exists (and no text tips then), else a quiet placeholder and
+ * the short tips. Demos come from lib/train/media and only load when this is shown (rows render it when
+ * opened). With Reduce motion on, the demo rests on its first frame until tapped.
  */
 export function ExerciseDemo({ def, size = 200 }: { def: ExerciseDef; size?: number }) {
   const c = useTheme();
   const demo = demoFor(def.id);
+  const swaps = def.swaps.length ? (
+    <AppText variant="bodySmall" color="onSurfaceVariant">
+      Swap for: {def.swaps.join(', ')}
+    </AppText>
+  ) : null;
   if (demo) {
     return (
-      <View style={{ gap: space.xs }}>
-        <Image
-          source={demo.source}
-          autoplay
-          contentFit="contain"
-          accessibilityLabel={`Looping demo of ${def.name}`}
-          style={{ height: size, borderRadius: radius.md, backgroundColor: c.surfaceContainerHigh }}
-        />
-        {demo.credit ? (
-          <AppText variant="labelSmall" color="onSurfaceVariant">
-            {demo.credit}
-          </AppText>
-        ) : null}
+      <View style={{ gap: space.md }}>
+        <DemoClip source={demo.source} name={def.name} />
+        {swaps}
       </View>
     );
   }
@@ -110,12 +108,37 @@ export function ExerciseDemo({ def, size = 200 }: { def: ExerciseDef; size?: num
           </AppText>
         </View>
       ))}
-      {def.swaps.length ? (
-        <AppText variant="bodySmall" color="onSurfaceVariant">
-          Swap for: {def.swaps.join(', ')}
-        </AppText>
-      ) : null}
+      {swaps}
     </View>
+  );
+}
+
+/** The 16:9 loop. Tap pauses or plays; Reduce motion starts it paused on the first frame. */
+function DemoClip({ source, name }: { source: ImageSource; name: string }) {
+  const c = useTheme();
+  const reduceMotion = useReducedMotion();
+  const ref = useRef<Image>(null);
+  const [playing, setPlaying] = useState(!reduceMotion);
+  const toggle = () => {
+    if (playing) void ref.current?.stopAnimating();
+    else void ref.current?.startAnimating();
+    setPlaying(!playing);
+  };
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Demo of ${name}`}
+      accessibilityHint={playing ? 'Pauses the demo' : 'Plays the demo'}
+      onPress={toggle}
+      style={{ borderRadius: radius.md, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: c.surfaceContainerHigh }}>
+      <Image ref={ref} source={source} autoplay={playing} contentFit="cover" transition={120} style={{ width: '100%', aspectRatio: DEMO_ASPECT }} accessibilityIgnoresInvertColors />
+      {playing ? null : (
+        <View pointerEvents="none" style={{ position: 'absolute', left: space.sm, bottom: space.sm, flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingHorizontal: space.sm, paddingVertical: space.xxs, borderRadius: radius.full, backgroundColor: c.surfaceContainerHighest }}>
+          <Icon name="start" size={12} color={c.onSurface} />
+          <AppText variant="labelSmall">Tap to play</AppText>
+        </View>
+      )}
+    </Pressable>
   );
 }
 

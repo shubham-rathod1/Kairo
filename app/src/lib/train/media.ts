@@ -1,13 +1,37 @@
 import type { ImageSource } from 'expo-image';
 
 /**
- * Exercise demos, by exercise id: a looping animated GIF or WebP, bundled (`require('…/back-squat.gif')`)
- * or an https URL. When an exercise has one, Train shows the demo and no text tips; without one it shows
- * a placeholder card and the short tips.
+ * Exercise demos, by exercise id (ids are in ./catalog). Each is a looping animated WebP bundled with the
+ * app from assets/exercises/<id>.webp, so it works offline and only decodes when a demo is opened.
+ * When an exercise has one, Train shows the loop and no text tips; without one it shows "Demo coming soon"
+ * and the short tips.
  *
- * Empty for now: no open-licensed set of exercise animations was found that Kairo may ship (see
- * assets/exercises/README.md). Add one line per exercise when demos are licensed or made.
+ * Adding a clip is one line: drop <id>.webp in assets/exercises (recipe: docs/exercise-demos.md) and add
+ *   'exercise-id': require('../../../assets/exercises/exercise-id.webp'),
+ * Several ids may share one clip when the move looks the same.
  */
-export const EXERCISE_MEDIA: Record<string, { source: ImageSource; credit?: string }> = {};
+const CLIPS: Record<string, ImageSource> = {
+  'back-squat': require('../../../assets/exercises/back-squat.webp'),
+  'push-up': require('../../../assets/exercises/push-up.webp'),
+  'db-bench-press': require('../../../assets/exercises/db-bench-press.webp'),
+  'barbell-row': require('../../../assets/exercises/barbell-row.webp'),
+  'db-shoulder-press': require('../../../assets/exercises/db-shoulder-press.webp'),
+  'romanian-deadlift': require('../../../assets/exercises/romanian-deadlift.webp'),
+  'db-rdl': require('../../../assets/exercises/romanian-deadlift.webp'),
+  'db-curl': require('../../../assets/exercises/db-curl.webp'),
+  'bicycle-crunch': require('../../../assets/exercises/bicycle-crunch.webp'),
+  deadlift: require('../../../assets/exercises/deadlift.webp'),
+  'lat-pulldown': require('../../../assets/exercises/lat-pulldown.webp'),
+  'walking-lunge': require('../../../assets/exercises/walking-lunge.webp'),
+  plank: require('../../../assets/exercises/plank.webp'),
+  'pull-up': require('../../../assets/exercises/pull-up.webp'),
+  'triceps-pushdown': require('../../../assets/exercises/triceps-pushdown.webp'),
+};
 
-export const demoFor = (exerciseId: string | undefined) => (exerciseId ? EXERCISE_MEDIA[exerciseId] : undefined);
+/** Clips are 640×360 (16:9). */
+export const DEMO_ASPECT = 16 / 9;
+
+export const demoFor = (exerciseId: string | undefined): { source: ImageSource } | undefined => {
+  const source = exerciseId ? CLIPS[exerciseId] : undefined;
+  return source ? { source } : undefined;
+};

@@ -83,6 +83,7 @@ export const EXERCISES: ExerciseDef[] = [
   ex('plank', 'Plank', 'Core', 'Bodyweight', 'time', ['Elbows under shoulders', 'Body in one straight line', 'Squeeze glutes and belly'], ['Dead bug']),
   ex('dead-bug', 'Dead bug', 'Core', 'Bodyweight', 'reps', ['Lower back pressed into the floor', 'Opposite arm and leg reach out', 'Move slowly'], ['Plank']),
   ex('hanging-knee-raise', 'Hanging knee raise', 'Core', 'Bodyweight', 'reps', ['Hang still, no swinging', 'Bring knees to your chest', 'Lower slowly'], ['Lying leg raise']),
+  ex('bicycle-crunch', 'Bicycle crunch', 'Core', 'Bodyweight', 'reps', ['Lower back stays on the floor', 'Elbow toward the opposite knee, other leg long', 'Slow and controlled, count each side'], ['Dead bug', 'Russian twist']),
   ex('russian-twist', 'Russian twist', 'Core', 'Bodyweight', 'reps', ['Lean back a little, chest up', 'Turn from your ribs', 'Count each side'], ['Side plank']),
   // Cardio
   ex('brisk-walk', 'Brisk walk', 'Cardio', 'Other', 'time', ['A pace where you can talk but not sing'], ['Bike', 'Jog']),

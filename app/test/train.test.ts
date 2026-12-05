@@ -1,5 +1,6 @@
 // Run with `pnpm test` (node --test). Train: exercise library, day templates, units, last time and records.
 import assert from 'node:assert/strict';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { describe, it } from 'node:test';
 
 import { EXERCISES, cleanExerciseName, exerciseByName, findExercise, searchExercises } from '../src/lib/train/catalog.ts';
@@ -93,5 +94,28 @@ describe('sets, units and records', () => {
     assert.equal(setLabel(undefined, 'kg'), '—');
     assert.equal(clock(92), '1:32');
     assert.equal(clock(3850), '1:04:10');
+  });
+});
+
+describe('exercise demos', () => {
+  // media.ts uses require() for bundled clips, so read it as text: every line must name a real exercise
+  // and an existing file, and every clip in assets/exercises must be used.
+  const src = readFileSync(new URL('../src/lib/train/media.ts', import.meta.url), 'utf8');
+  const lines = [...src.matchAll(/^\s*'?([a-z0-9-]+)'?: require\('\.\.\/\.\.\/\.\.\/assets\/exercises\/([^']+)'\),$/gm)];
+  const dir = new URL('../assets/exercises/', import.meta.url);
+  it('maps real exercise ids to clips that exist', () => {
+    assert.ok(lines.length >= 14);
+    for (const [, id, file] of lines) {
+      assert.ok(findExercise(id), `no exercise ${id}`);
+      assert.ok(existsSync(new URL(file!, dir)), `missing ${file}`);
+      assert.match(file!, /^[a-z0-9-]+\.webp$/);
+    }
+  });
+  it('ships no unused clip and keeps clips small', () => {
+    const used = new Set(lines.map((l) => l[2]));
+    for (const f of readdirSync(dir).filter((f) => f.endsWith('.webp') || f.endsWith('.gif'))) {
+      assert.ok(used.has(f), `${f} is not in media.ts`);
+      assert.ok(statSync(new URL(f, dir)).size < 350_000, `${f} is over 350 KB`);
+    }
   });
 });
