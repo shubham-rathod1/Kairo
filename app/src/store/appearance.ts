@@ -1,8 +1,8 @@
 import { Appearance, Platform } from 'react-native';
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
 
-import { kvStorage } from '@/lib/kv';
+import { persistStorage } from '@/lib/persist-storage';
 
 export type AppearancePref = 'system' | 'light' | 'dark';
 
@@ -30,7 +30,7 @@ export const useAppearance = create<AppearanceState>()(
     }),
     {
       name: 'kairo-appearance',
-      storage: createJSONStorage(() => kvStorage),
+      storage: persistStorage(),
       version: 2,
       // v1 defaulted to "system". Move those to the new light default once; a real Light/Dark pick stays.
       migrate: (persisted, version) => {

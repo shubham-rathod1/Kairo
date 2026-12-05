@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 
 import { buildApp } from '../src/app.js';
 import { accessOf, needsCheck } from '../src/billing/access.js';
-import { fetchEntitlement, handleEvent, storeOf } from '../src/billing/revenuecat.js';
+import { deleteSubscriber, fetchEntitlement, handleEvent, storeOf } from '../src/billing/revenuecat.js';
 import { config } from '../src/config.js';
 import { db, pool } from '../src/db/client.js';
 import { users } from '../src/db/schema.js';
@@ -83,6 +83,23 @@ describe('RevenueCat REST', () => {
     expect(await handleEvent({ type: 'TEST', app_user_id: userId }, fake)).toBe('updated');
     config.REVENUECAT_SECRET_KEY = undefined;
     expect((await status()).tier).toBe('pro');
+  });
+
+  it('deletes the subscriber on account deletion, and treats an unknown one as done', async () => {
+    const id = randomUUID();
+    expect(await deleteSubscriber(id)).toBe(false); // no key: nothing to do
+    config.REVENUECAT_SECRET_KEY = 'sk_test';
+    const calls: string[] = [];
+    const fake = (status: number) =>
+      (async (url: string, init: RequestInit) => {
+        calls.push(`${init.method} ${url}`);
+        return new Response(null, { status });
+      }) as unknown as typeof fetch;
+    expect(await deleteSubscriber(id, fake(200))).toBe(true);
+    expect(calls[0]).toBe(`DELETE https://api.revenuecat.com/v1/subscribers/${id}`);
+    expect(await deleteSubscriber(id, fake(404))).toBe(true);
+    await expect(deleteSubscriber(id, fake(500))).rejects.toThrow('revenuecat 500');
+    config.REVENUECAT_SECRET_KEY = undefined;
   });
 
   it('finds the store for Google Play base plans', () => {

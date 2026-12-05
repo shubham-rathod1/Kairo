@@ -1,8 +1,8 @@
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
 
 import { api } from '@/lib/api';
-import { kvStorage } from '@/lib/kv';
+import { persistStorage } from '@/lib/persist-storage';
 import { dayKey } from '@/lib/progress';
 import { periodKey, streak, useGame, useToday } from '@/store/game';
 import { useJournal } from '@/store/journal';
@@ -53,7 +53,7 @@ export const useReport = create<ReportState>()(
       },
       reset: () => set({ latest: null }),
     }),
-    { name: 'kairo-report', storage: createJSONStorage(() => kvStorage), version: 1 },
+    { name: 'kairo-report', storage: persistStorage(), version: 1 },
   ),
 );
 

@@ -25,7 +25,11 @@ import { confirm } from '@/lib/confirm';
 import { dayLabel } from '@/lib/format';
 import { PAGE } from '@/lib/list-view';
 import { useGame } from '@/store/game';
-import { useLogs } from '@/store/logs';
+import { isExpenseQuest } from '@/lib/quests';
+import { withQty } from '@/lib/repeat';
+import { dayKey } from '@/lib/progress';
+import { addAnother, useLogs } from '@/store/logs';
+import { toastSaved } from '@/store/toast';
 import { useMonthMoney } from '@/store/month-money';
 import { STAT_COLORS, alpha, radius, space, useTheme } from '@/theme';
 
@@ -164,11 +168,20 @@ export default function WealthScreen() {
                 key={t.id}
                 icon={t.type === 'income' ? 'income' : 'expense'}
                 tint={t.type === 'income' ? c.success : GOLD}
-                title={t.note || t.category}
+                title={withQty(t.note || t.category, t)}
                 body={`${t.category} · ${dayLabel(t.day)}`}
                 value={`${t.type === 'income' ? '+' : '−'}${fmt.format(t.amount)}`}
                 valueColor={t.type === 'income' ? 'success' : 'onSurface'}
                 onPress={() => router.push({ pathname: '/log-money', params: { id: t.id } })}
+                // Plus on today's entries only: "Coffee" again becomes "Coffee ×2" with the amount added.
+                onAdd={
+                  t.day === dayKey()
+                    ? () => {
+                        const n = addAnother('transactions', t.id);
+                        toastSaved(`${t.note || t.category} ×${n} today`, t.type === 'expense' ? useGame.getState().autoComplete(isExpenseQuest) : null);
+                      }
+                    : undefined
+                }
                 onDelete={() =>
                   confirm(`Delete this ${t.type}?`, `${fmt.format(t.amount)} · ${t.note || t.category}. Your budget and spending check update straight away.`, 'Delete', () => remove('transactions', t.id))
                 }

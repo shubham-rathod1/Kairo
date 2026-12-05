@@ -6,6 +6,7 @@ import { categoryTotals } from '@/lib/ledger';
 import { dayKey, levelFromXp, weekKey } from '@/lib/progress';
 import { periodKey, shownQuests, streak, useGame } from '@/store/game';
 import { useItems } from '@/store/items';
+import { qtyOf } from '@/lib/repeat';
 import { useLogs, visible, type Txn } from '@/store/logs';
 import { GLASS_ML, useWater } from '@/store/water';
 
@@ -49,7 +50,8 @@ export function todaySnapshot(spending?: Spending) {
     quests: shownQuests(g)
       .slice(0, 40)
       .map((q) => ({ id: q.id, title: q.title.slice(0, 80), stat: q.stat, cadence: q.cadence, done: (g.done[periodKey(q)] ?? []).includes(q.id), added: !/^q\d+$/.test(q.id) })),
-    meals: { count: meals.length, proteinG: Math.round(meals.reduce((n, m) => n + m.proteinG, 0)), calories: Math.round(meals.reduce((n, m) => n + m.calories, 0)) },
+    // "Coffee ×2" is one row but two servings.
+    meals: { count: meals.reduce((n, m) => n + qtyOf(m), 0), proteinG: Math.round(meals.reduce((n, m) => n + m.proteinG, 0)), calories: Math.round(meals.reduce((n, m) => n + m.calories, 0)) },
     workoutsThisWeek: week.length,
     waterGlasses: useWater.getState().days[day] ?? 0,
     streakDays: streak(g.activeDays),

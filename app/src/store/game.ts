@@ -1,9 +1,9 @@
 import { useMemo } from 'react';
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
 
 import { ApiError, api } from '@/lib/api';
-import { kvStorage } from '@/lib/kv';
+import { persistStorage } from '@/lib/persist-storage';
 import { legacyBill, type Bill } from '@/lib/bills';
 import type { MoneySetup } from '@/lib/ledger';
 import { TemplatePlanEngine } from '@/lib/plan/template-engine';
@@ -402,7 +402,7 @@ export const useGame = create<GameState>()(
     }),
     {
       name: 'kairo-game',
-      storage: createJSONStorage(() => kvStorage),
+      storage: persistStorage(),
       version: 3,
       // Only saves from before version 2 are dropped. A later bump must keep the data: new fields fill in
       // from the defaults above (zustand merges the saved state over them), so a migration only renames.

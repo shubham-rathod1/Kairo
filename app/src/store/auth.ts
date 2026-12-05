@@ -3,8 +3,11 @@ import { create } from 'zustand';
 import { googleIdToken, googleSignOut } from '@/lib/google-auth';
 import { ApiError, api, configureApi, publicApi, refreshSession, setAccessToken } from '@/lib/api';
 import { kvStorage } from '@/lib/kv';
+import { flushStorage } from '@/lib/persist-storage';
 import { secureStorage } from '@/lib/secure-storage';
 import { mustClearForSignIn } from '@/lib/session-owner';
+import { DEFAULT_REMINDERS, useReminders } from '@/store/reminders';
+import { useToast } from '@/store/toast';
 
 /** hasPassword is false for accounts made with Google that never set a password. */
 export type User = { id: string; email: string; plan: string; createdAt: string; hasPassword?: boolean };
@@ -51,6 +54,8 @@ export const useAuth = create<AuthState>()((set, get) => {
     if (clearData) {
       signOutListeners.forEach((fn) => fn());
       kvStorage.removeItem(LAST_USER_KEY);
+      // The cleared stores reach the disk now, not a moment later.
+      flushStorage();
     }
     set({ status: 'signedOut', user: null });
   };
@@ -122,7 +127,12 @@ export const useAuth = create<AuthState>()((set, get) => {
     deleteAccount: async (confirm) => {
       await api('/v1/me', { method: 'DELETE', json: confirm });
       googleSignOut();
+      // Wipe this phone too: logs, progress, plan, journal, chat, items and sync cursor (sign-out
+      // listeners), plus the reminder settings. Scheduled alerts are cancelled once signed out.
       await localSignOut(true);
+      useReminders.setState({ enabled: false, promptDismissed: false, promptDismissedAt: undefined, promptFinal: undefined, items: DEFAULT_REMINDERS });
+      flushStorage();
+      useToast.getState().show('Account deleted. All your data is gone.', undefined, 5000);
     },
   };
 });

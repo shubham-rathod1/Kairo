@@ -1,10 +1,10 @@
 import Constants from 'expo-constants';
 import Purchases, { LOG_LEVEL, type CustomerInfo, type PurchasesPackage } from 'react-native-purchases';
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
 
 import { api } from '@/lib/api';
-import { kvStorage } from '@/lib/kv';
+import { persistStorage } from '@/lib/persist-storage';
 import { playSubscriptionsUrl, purchaseOutcome } from '@/lib/purchase-result';
 
 /**
@@ -145,7 +145,7 @@ export const useBilling = create<Billing>()(
         reset: () => set({ access: null }),
       };
     },
-    { name: 'kairo-billing', storage: createJSONStorage(() => kvStorage), version: 1, partialize: (s) => ({ access: s.access }) },
+    { name: 'kairo-billing', storage: persistStorage(), version: 1, partialize: (s) => ({ access: s.access }) },
   ),
 );
 

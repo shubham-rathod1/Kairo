@@ -208,8 +208,9 @@ export default function QuestEditScreen() {
       body={adding ? undefined : 'Changes keep its XP and streak.'}
       cta={adding ? 'Add quest' : 'Save'}
       canSubmit={norm(title).length > 0 && !full}
+      missing={full ? undefined : 'Give the quest a name'}
       error={error ?? (full ? `You have ${MAX_EXTRA_QUESTS} added quests. Remove one first, or add this one just for today.` : undefined)}
-      onSubmit={() => void submit()}
+      onSubmit={submit}
       footer={quest ? <Button label="Remove quest" variant="danger" icon="delete" onPress={askRemove} /> : undefined}>
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space.md }}>
         <Pressable

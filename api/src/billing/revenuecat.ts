@@ -46,6 +46,19 @@ export function storeOf(productId: string | undefined, subs: Record<string, { st
   return (key && subs[key]?.store) || null;
 }
 
+/** Remove the subscriber (purchase history and attributes) from RevenueCat. A store subscription itself is cancelled in the store. */
+export async function deleteSubscriber(appUserId: string, fetchImpl: typeof fetch = fetch): Promise<boolean> {
+  if (!config.REVENUECAT_SECRET_KEY || !UUID.test(appUserId)) return false;
+  const res = await fetchImpl(`https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(appUserId)}`, {
+    method: 'DELETE',
+    headers: { authorization: `Bearer ${config.REVENUECAT_SECRET_KEY}`, accept: 'application/json' },
+    signal: AbortSignal.timeout(8000),
+  });
+  // 404: RevenueCat never saw this user (never opened the paywall). Nothing to remove.
+  if (!res.ok && res.status !== 404) throw new Error(`revenuecat ${res.status}`);
+  return true;
+}
+
 export async function saveEntitlement(userId: string, e: Entitlement) {
   await db.update(users).set({ proUntil: e.expiresAt, proStore: e.store, updatedAt: new Date() }).where(eq(users.id, userId));
 }

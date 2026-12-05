@@ -1,7 +1,7 @@
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
 
-import { kvStorage } from '@/lib/kv';
+import { persistStorage } from '@/lib/persist-storage';
 import { dayKey } from '@/lib/progress';
 
 /** 8 glasses of 250 ml = the 2 L daily aim on Fuel. */
@@ -41,6 +41,6 @@ export const useWater = create<WaterState>()(
       },
       reset: () => set({ days: {} }),
     }),
-    { name: 'kairo-water', storage: createJSONStorage(() => kvStorage), version: 1 },
+    { name: 'kairo-water', storage: persistStorage(), version: 1 },
   ),
 );

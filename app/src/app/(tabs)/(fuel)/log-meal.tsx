@@ -16,9 +16,11 @@ import { foodChanged, itemKey, orderItems, searchItems } from '@/lib/items';
 import { num } from '@/lib/format';
 import { dayKey } from '@/lib/progress';
 import { isProteinQuest } from '@/lib/quests';
+import { qtyOf, repeatMeal } from '@/lib/repeat';
+import { QtyStepper } from '@/components/qty-stepper';
 import { useGame } from '@/store/game';
 import { useItems } from '@/store/items';
-import { useLogs, visible } from '@/store/logs';
+import { addAnother, useLogs, visible } from '@/store/logs';
 import { toastSaved } from '@/store/toast';
 import { radius, space, useTheme } from '@/theme';
 import { decimalInput } from '@/lib/numbers';
@@ -36,8 +38,11 @@ export default function LogMeal() {
   const existing = useLogs((s) => (id ? s.meals[id] : undefined));
   const editing = !!existing && !existing.deleted;
   const [name, setName] = useState(existing?.name ?? '');
-  const [protein, setProtein] = useState(existing ? String(existing.proteinG) : '');
-  const [calories, setCalories] = useState(existing ? String(existing.calories) : '');
+  // Protein and calories on this form are for one serving; the row stores totals (see lib/repeat).
+  const [protein, setProtein] = useState(existing ? String(Math.round((existing.proteinG / qtyOf(existing)) * 10) / 10) : '');
+  const [calories, setCalories] = useState(existing ? String(Math.round(existing.calories / qtyOf(existing))) : '');
+  // Servings: a second coffee is "Coffee ×2", one row, not two.
+  const [qty, setQty] = useState(existing ? qtyOf(existing) : 1);
   const saved = useItems((s) => s.foods);
   const saveFood = useItems((s) => s.saveFood);
   const [picked, setPicked] = useState<string | null>(null);
@@ -58,28 +63,41 @@ export default function LogMeal() {
   }, [saved, diet, name, picked, now]);
   const savedFood = saved[itemKey(name)];
   const changedSaved = foodChanged(savedFood, Math.round(num(calories)), Math.round(num(protein)));
+  // The same meal already logged today: saving adds these servings to it.
+  const todayMeals = useLogs((s) => s.meals);
+  const sameToday = !editing && name.trim() ? repeatMeal(visible(todayMeals), { name, proteinG: Math.round(num(protein)), calories: Math.round(num(calories)) }, dayKey()) : undefined;
 
-  const logMeal = (data: { name: string; proteinG: number; calories: number }, stay = false) => {
-    if (editing) update('meals', existing.id, data);
-    else add('meals', data);
+  const logMeal = (data: { name: string; proteinG: number; calories: number; qty?: number }, stay = false) => {
+    // The same meal again today (a second coffee) counts on the first row: "Coffee ×2", not two rows.
+    const servings = Math.max(1, data.qty ?? 1);
+    const totals = { name: data.name, proteinG: Math.round(data.proteinG * servings), calories: Math.round(data.calories * servings), ...(servings > 1 || editing ? { qty: servings } : {}) };
+    let times = servings;
+    if (editing) update('meals', existing.id, totals);
+    else {
+      const again = repeatMeal(visible(useLogs.getState().meals), data, dayKey());
+      if (again) times = addAnother('meals', again.id, servings);
+      else add('meals', totals);
+    }
     // New meals join My meals; a known one counts a use and keeps its saved numbers unless the user asked to update them.
     const known = saved[itemKey(data.name)];
-    if (!editing || updateSaved) saveFood(data, { keepValues: !!known && foodChanged(known, data.calories, data.proteinG) && !updateSaved });
+    const one = { name: data.name, proteinG: data.proteinG, calories: data.calories };
+    if (!editing || updateSaved) saveFood(one, { keepValues: !!known && foodChanged(known, one.calories, one.proteinG) && !updateSaved });
     const today = visible(useLogs.getState().meals).filter((m) => m.day === dayKey());
     const cleared = target && today.reduce((n, m) => n + m.proteinG, 0) >= target ? autoComplete(isProteinQuest) : null;
-    toastSaved(editing ? 'Meal updated' : 'Meal saved', cleared);
+    toastSaved(editing ? 'Meal updated' : times > 1 ? `${data.name} ×${times} today` : 'Meal saved', cleared);
     if (stay) {
       setLoggedNow((l) => [...l, data.name]);
       setName('');
       setProtein('');
       setCalories('');
+      setQty(1);
       setPicked(null);
       setUpdateSaved(false);
       return;
     }
     leaveLogger(from);
   };
-  const formData = () => ({ name: name.trim(), proteinG: Math.round(num(protein)), calories: Math.round(num(calories)) });
+  const formData = () => ({ name: name.trim(), proteinG: Math.round(num(protein)), calories: Math.round(num(calories)), qty });
 
   if (id && !editing) {
     return (
@@ -95,6 +113,7 @@ export default function LogMeal() {
       body={editing ? "Today's protein and calories use the new numbers as soon as you save." : 'Tap a meal you had before, or type a new one. New meals are saved for next time.'}
       cta={editing ? 'Save changes' : loggedNow.length && !name.trim() ? 'Done' : 'Save meal'}
       canSubmit={name.trim().length > 0 || loggedNow.length > 0}
+      missing="Pick a meal or type its name"
       footer={
         editing ? (
           <Button
@@ -163,6 +182,12 @@ export default function LogMeal() {
           <TextField label="Calories" value={calories} onChangeText={(v) => setCalories(v.replace(/\D/g, ''))} keyboardType="number-pad" maxLength={5} suffix="kcal" />
         </View>
       </View>
+      <QtyStepper
+        label="Servings"
+        value={qty}
+        onChange={(n) => setQty(Math.max(1, n))}
+        hint={sameToday ? `Already logged today ×${qtyOf(sameToday)}. Saving adds to it.` : qty > 1 ? 'Protein and calories are for one serving.' : undefined}
+      />
       {changedSaved && savedFood ? (
         <View style={{ alignSelf: 'flex-start' }}>
           <Chip label={`Update saved item (was ${savedFood.proteinG} g · ${savedFood.calories} kcal)`} selected={updateSaved} onPress={() => setUpdateSaved((v) => !v)} />

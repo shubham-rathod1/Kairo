@@ -15,10 +15,13 @@ import { confirm } from '@/lib/confirm';
 import { leaveLogger } from '@/lib/nav';
 import { money, num } from '@/lib/format';
 import { lastCategoryFor, orderItems, searchItems, type SavedMoney } from '@/lib/items';
+import { dayKey } from '@/lib/progress';
 import { isExpenseQuest } from '@/lib/quests';
+import { qtyOf, repeatTxn } from '@/lib/repeat';
+import { QtyStepper } from '@/components/qty-stepper';
 import { useGame } from '@/store/game';
 import { useItems } from '@/store/items';
-import { useLogs } from '@/store/logs';
+import { addAnother, useLogs, visible } from '@/store/logs';
 import { toastSaved } from '@/store/toast';
 import { decimalInput } from '@/lib/numbers';
 import { radius, space, useTheme } from '@/theme';
@@ -46,6 +49,14 @@ export default function LogMoney() {
   const [amount, setAmount] = useState(existing ? String(existing.amount) : paying ? String(paying.amount) : '');
   const [category, setCategory] = useState(existing?.category ?? paying?.category ?? 'Food');
   const [note, setNote] = useState(existing?.note ?? paying?.name ?? '');
+  // An entry logged more than once today ("Coffee ×2") shows a count; the amount is the total.
+  const [qty, setQty] = useState(existing ? qtyOf(existing) : 1);
+  const showQty = !!existing && qtyOf(existing) > 1;
+  const changeQty = (n: number) => {
+    const next = Math.max(1, n);
+    setAmount((a) => String(Math.round((num(a) / qty) * next * 100) / 100));
+    setQty(next);
+  };
   const saved = useItems((s) => s.money);
   const saveMoney = useItems((s) => s.saveMoney);
   const [now] = useState(() => Date.now());
@@ -59,7 +70,7 @@ export default function LogMoney() {
     return (picked || !note.trim() ? orderItems(mine, now) : searchItems(mine, note, (m) => `${m.note} ${m.category}`, now)).slice(0, 16);
   }, [saved, type, note, picked, now]);
   const label = (m: SavedMoney) => `${m.note} ${fmt.format(m.amount)} · ${m.category}`;
-  const logEntry = (data: { type: 'expense' | 'income'; amount: number; category: string; note?: string }, stay = false) => {
+  const logEntry = (data: { type: 'expense' | 'income'; amount: number; category: string; note?: string; qty?: number }, stay = false) => {
     if (editing) {
       update('transactions', existing.id, data);
       toastSaved('Entry updated', null);
@@ -82,10 +93,15 @@ export default function LogMoney() {
         leaveLogger(from);
         return;
       }
-      add('transactions', data);
+      // The same entry again today (a second coffee) counts on the first row instead of a new one.
+      const again = repeatTxn(visible(useLogs.getState().transactions), data, dayKey());
+      let times = 1;
+      if (again) times = addAnother('transactions', again.id);
+      else add('transactions', data);
       // An entry with a note joins Quick Picks, so next time it is one tap.
       saveMoney({ type: data.type, amount: data.amount, category: data.category, note: data.note ?? '' });
-      toastSaved(data.type === 'expense' ? 'Expense saved' : 'Income saved', data.type === 'expense' ? autoComplete(isExpenseQuest) : null);
+      const what = times > 1 ? `${data.note || data.category} ×${times} today` : data.type === 'expense' ? 'Expense saved' : 'Income saved';
+      toastSaved(what, data.type === 'expense' ? autoComplete(isExpenseQuest) : null);
     }
     if (stay) {
       setLoggedNow((l) => [...l, data.note || data.category]);
@@ -96,7 +112,7 @@ export default function LogMoney() {
     }
     leaveLogger(from);
   };
-  const entry = () => ({ type, amount: num(amount), category, note: note.trim() || undefined });
+  const entry = () => ({ type, amount: num(amount), category, note: note.trim() || undefined, ...(showQty ? { qty } : {}) });
   const ready = num(amount) > 0 && !!category;
   // Categories from older versions or other phones still show, so editing never drops them.
   const categories = CATEGORIES[type].includes(category) ? CATEGORIES[type] : [category, ...CATEGORIES[type]];
@@ -123,6 +139,7 @@ export default function LogMoney() {
       }
       cta={editing ? 'Save changes' : paying ? 'Mark paid' : loggedNow.length && !ready ? 'Done' : 'Save'}
       canSubmit={ready || loggedNow.length > 0}
+      missing="Enter an amount"
       onSubmit={() => (ready ? logEntry(entry()) : leaveLogger(from))}
       footer={
         editing ? (
@@ -205,6 +222,7 @@ export default function LogMoney() {
         />
       ) : null}
       <TextField label="Amount" value={amount} onChangeText={(v) => setAmount(decimalInput(v, { comma: 'thousands' }))} keyboardType="decimal-pad" suffix={currency} maxLength={12} />
+      {showQty ? <QtyStepper label="Times today" value={qty} onChange={changeQty} hint="The amount above is the total." /> : null}
       <AppText variant="labelSmall" color="onSurfaceVariant">
         Category
       </AppText>

@@ -17,6 +17,7 @@ import { PhotoHero, Section, Surface } from '@/components/section';
 import { PHOTOS } from '@/lib/photos';
 import { PAGE } from '@/lib/list-view';
 import { useGame } from '@/store/game';
+import { withQty } from '@/lib/repeat';
 import { useLogs, visible } from '@/store/logs';
 import { STAT_COLORS, alpha, space, useTheme } from '@/theme';
 import { useDayKey } from '@/lib/use-day';
@@ -99,7 +100,7 @@ export default function FuelScreen() {
           {today.slice(0, shown).map((m, i) => (
             <LogRow
               key={m.id}
-              icon="fuel" tint={GREEN} title={m.name} body={`${m.calories} kcal`} value={`${m.proteinG} g`} onPress={() => router.push({ pathname: '/log-meal', params: { id: m.id } })}
+              icon="fuel" tint={GREEN} title={withQty(m.name, m)} body={`${m.calories} kcal`} value={`${m.proteinG} g`} onPress={() => router.push({ pathname: '/log-meal', params: { id: m.id } })}
               onDelete={() => confirm('Delete this meal?', `${m.name} · ${m.proteinG} g protein. Today's totals update straight away.`, 'Delete', () => remove('meals', m.id))}
               divider={i > 0}
             />

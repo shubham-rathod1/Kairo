@@ -1,8 +1,8 @@
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
 
 import { ITEM_CAPS, emptyLibrary, itemKey, mergeLibrary, moneyKey, upsertItem, type ItemKind, type Library, type SavedExercise, type SavedFood, type SavedMoney } from '@/lib/items';
-import { kvStorage } from '@/lib/kv';
+import { persistStorage } from '@/lib/persist-storage';
 
 /**
  * "My items": what the user logged before, for one-tap quick picks in the loggers. Saved on the phone and
@@ -104,7 +104,7 @@ export const useItems = create<ItemsState>()(
 
       reset: () => set({ ...emptyLibrary(), updatedAt: 0, dirty: false, changed: [], removed: [] }),
     }),
-    { name: 'kairo-items', storage: createJSONStorage(() => kvStorage), version: 1 },
+    { name: 'kairo-items', storage: persistStorage(), version: 1 },
   ),
 );
 

@@ -1,4 +1,5 @@
 import * as Haptics from 'expo-haptics';
+import { useRef } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
@@ -20,14 +21,20 @@ type Props = {
   colors?: readonly [string, string];
   /** Solid fill and label for a filled button in a tab's own accent. */
   tone?: { bg: string; fg: string };
+  /** Looks disabled but still takes the tap, so the screen can say what is missing. */
+  dimmed?: boolean;
 };
+
+/** A second tap this soon after the first is the same intent (a double tap), not a new press. */
+const REPEAT_MS = 600;
 
 /**
  * Pill button. Filled is a solid accent (the screen's colour when `colors` is given);
  * tonal is a soft neutral pill; text is for secondary actions.
  */
-export function Button({ label, onPress, variant = 'filled', icon, disabled, loading, fullWidth, size = 'md', colors, tone }: Props) {
+export function Button({ label, onPress, variant = 'filled', icon, disabled, loading, fullWidth, size = 'md', colors, tone, dimmed }: Props) {
   const c = useTheme();
+  const lastPress = useRef(0);
   const filled = variant === 'filled';
   const fg = filled ? (tone ? tone.fg : colors ? INK : c.onPrimary) : variant === 'danger' ? c.error : variant === 'tonal' ? c.onSurface : c.primary;
   const inactive = disabled || loading;
@@ -39,7 +46,7 @@ export function Button({ label, onPress, variant = 'filled', icon, disabled, loa
         borderRadius: radius.full,
         overflow: 'hidden',
         alignSelf: fullWidth ? 'stretch' : 'flex-start',
-        opacity: disabled ? 0.4 : 1,
+        opacity: disabled || dimmed ? 0.4 : 1,
         backgroundColor: filled ? (tone ? tone.bg : colors ? colors[0] : c.primary) : 'transparent',
       }}>
       <Pressable
@@ -47,6 +54,10 @@ export function Button({ label, onPress, variant = 'filled', icon, disabled, loa
         accessibilityState={{ disabled: inactive }}
         disabled={inactive}
         onPress={() => {
+          // Users tapped Save again when the first tap seemed slow, which saved twice or went back twice.
+          const now = Date.now();
+          if (now - lastPress.current < REPEAT_MS) return;
+          lastPress.current = now;
           Haptics.selectionAsync().catch(() => {});
           onPress();
         }}
@@ -59,7 +70,9 @@ export function Button({ label, onPress, variant = 'filled', icon, disabled, loa
           alignItems: 'center',
           justifyContent: 'center',
           gap: space.sm,
-          opacity: pressed && process.env.EXPO_OS !== 'android' ? 0.85 : 1,
+          // Pressed state on every platform (the ripple alone was easy to miss on a filled button).
+          opacity: pressed ? 0.85 : 1,
+          transform: [{ scale: pressed ? 0.98 : 1 }],
         })}>
         {loading ? (
           <ActivityIndicator color={fg} />

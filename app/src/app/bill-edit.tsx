@@ -66,7 +66,7 @@ export default function BillEdit() {
   const payments = Math.floor(num(left));
   const remindDay = remind == null ? null : remind === 0 ? 'on the due day' : remind === 1 ? 'the day before' : `${remind} days before`;
 
-  const save = async () => {
+  const save = () => {
     const bill: Bill = {
       id: existing?.id ?? newBillId(),
       name: name.trim().slice(0, 40),
@@ -86,8 +86,9 @@ export default function BillEdit() {
     } else {
       toastSaved(editing ? 'Bill updated' : `${bill.name} added to your bills`, null);
     }
-    if (remind != null) await requestReminderPermission();
+    // Leave straight away; the permission prompt (first bill with a reminder only) can follow.
     router.back();
+    if (remind != null) void requestReminderPermission();
   };
 
   return (
@@ -96,6 +97,7 @@ export default function BillEdit() {
       body={editing ? undefined : 'A bill that comes every month. Tick it on Wealth when you pay, and the exact amount comes off Left to spend.'}
       cta={editing ? 'Save changes' : 'Save bill'}
       canSubmit={ready}
+      missing={!name.trim() ? 'Give the bill a name' : 'Enter the amount'}
       onSubmit={save}
       footer={
         editing ? (
