@@ -50,6 +50,17 @@ export const passwordResets = pgTable(
   (t) => [index('password_resets_user_idx').on(t.userId)],
 );
 
+/**
+ * Failed sign-ins per email address, for the account lockout. Keyed by the typed address (not the
+ * user id) so unknown addresses lock the same way and the lockout can't reveal which accounts exist.
+ */
+export const loginThrottle = pgTable('login_throttle', {
+  email: text('email').primaryKey(),
+  failures: integer('failures').notNull().default(0),
+  lastFailureAt: ts('last_failure_at').notNull().defaultNow(),
+  lockedUntil: ts('locked_until'),
+});
+
 /** Intake answers: profession, income, body, diet, habits, dreams. Flexible JSON on purpose. */
 export const profiles = pgTable('profiles', {
   userId: uuid('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),

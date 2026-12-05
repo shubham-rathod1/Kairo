@@ -1,9 +1,10 @@
 import { useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { Button } from '@/components/button';
 import { FormScreen, errorMessage } from '@/components/form-screen';
 import { TextField } from '@/components/text-field';
+import { PASSWORD_HINT, passwordIssue } from '@/lib/password-rules';
 import { hydrateFromServer } from '@/lib/sync';
 import { useAuth } from '@/store/auth';
 
@@ -15,14 +16,23 @@ export default function Reset() {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string>();
+  // The server sends at most one code a minute, so the button waits too, then can be used again.
+  const [wait, setWait] = useState(60);
   const [resent, setResent] = useState(false);
+  const pwIssue = passwordIssue(password, email);
+
+  useEffect(() => {
+    if (wait <= 0) return;
+    const t = setTimeout(() => setWait((w) => w - 1), 1000);
+    return () => clearTimeout(t);
+  }, [wait]);
 
   return (
     <FormScreen
       title="Check your email"
       body={`Enter the code we sent to ${email} and choose a new password. You'll be signed out on other devices.`}
       cta="Set new password"
-      canSubmit={/^\d{6}$/.test(code) && password.length >= 8}
+      canSubmit={/^\d{6}$/.test(code) && !pwIssue}
       loading={loading}
       error={error}
       onSubmit={async () => {
@@ -39,17 +49,18 @@ export default function Reset() {
       }}
       footer={
         <Button
-          label={resent ? 'Code sent again' : 'Send a new code'}
+          label={wait > 0 ? `${resent ? 'New code sent. ' : ''}Send another in ${wait}s` : 'Send a new code'}
           variant="text"
-          disabled={resent}
+          disabled={wait > 0}
           onPress={async () => {
-            await requestReset(email).catch(() => {});
+            setWait(60);
             setResent(true);
+            await requestReset(email).catch(() => {});
           }}
         />
       }>
       <TextField label="6-digit code" value={code} onChangeText={(t) => setCode(t.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" />
-      <TextField label="New password" value={password} onChangeText={setPassword} password autoComplete="new-password" error={password && password.length < 8 ? 'At least 8 characters' : undefined} />
+      <TextField label="New password" value={password} onChangeText={setPassword} password autoComplete="new-password" textContentType="newPassword" error={password ? pwIssue : undefined} hint={PASSWORD_HINT} />
     </FormScreen>
   );
 }

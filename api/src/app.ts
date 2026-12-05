@@ -49,16 +49,50 @@ export function rateKey(app: FastifyInstance, req: FastifyRequest): string {
 
 export async function buildApp() {
   const app = Fastify({
-    logger: config.NODE_ENV === 'test' ? false : { level: isProd ? 'info' : 'debug', redact: ['req.headers.authorization', 'body.password', 'body.text', 'body.messages'] },
+    logger:
+      config.NODE_ENV === 'test'
+        ? false
+        : {
+            level: isProd ? 'info' : 'debug',
+            redact: {
+            // Belt and braces: Fastify doesn't log bodies itself, but nothing secret may ever reach a log line.
+            paths: [
+              'req.headers.authorization',
+              'req.headers.cookie',
+              'body.password',
+              'body.currentPassword',
+              'body.newPassword',
+              'body.code',
+              'body.refreshToken',
+              'body.accessToken',
+              'body.idToken',
+              'body.text',
+              'body.messages',
+            ],
+            censor: '[redacted]',
+          },
+        },
     trustProxy: true,
     bodyLimit: 1024 * 1024,
   });
 
-  await app.register(helmet);
+  // JSON-only API: the strictest defaults fit (no framing, no sniffing, no referrer, HSTS for 1 year).
+  await app.register(helmet, {
+    contentSecurityPolicy: { directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } },
+    referrerPolicy: { policy: 'no-referrer' },
+    hsts: { maxAge: 31_536_000, includeSubDomains: true },
+  });
   await app.register(cors, { origin: config.CORS_ORIGINS === '*' ? true : config.CORS_ORIGINS.split(','), methods: ['GET', 'POST', 'PUT', 'DELETE'] });
   // Signed-in requests are limited per account, everything else per IP. Mobile carriers put many phones
   // behind one IP (CGNAT), so a per-IP limit alone would throttle unrelated users together at scale.
-  await app.register(rateLimit, { max: 300, timeWindow: '1 minute', keyGenerator: (req) => rateKey(app, req) });
+  await app.register(rateLimit, {
+    max: 300,
+    timeWindow: '1 minute',
+    keyGenerator: (req) => rateKey(app, req),
+    // One friendly shape for every limit (the error handler below passes it through).
+    errorResponseBuilder: (_req, ctx) =>
+      Object.assign(new Error(`Too many tries. Please wait ${ctx.after} and try again.`), { statusCode: 429, code: 'rate_limited' }),
+  });
   await app.register(jwt, { secret: config.JWT_SECRET });
 
   app.decorate('authenticate', async (req: FastifyRequest, reply: FastifyReply) => {
@@ -75,6 +109,7 @@ export async function buildApp() {
     }
     const status = err.statusCode ?? 500;
     if (status >= 500) req.log.error(err);
+    if (status === 429) return reply.code(429).send({ error: 'rate_limited', message: err.message });
     return reply.code(status).send({ error: status >= 500 ? 'server_error' : 'bad_request', message: status >= 500 ? 'Something went wrong' : err.message });
   });
 

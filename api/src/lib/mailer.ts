@@ -1,14 +1,15 @@
 import type { FastifyBaseLogger } from 'fastify';
 
 import { config, isProd } from '../config.js';
+import type { Email } from './emails.js';
 
 export interface Mailer {
   /** Never throws: failures are logged with Resend's own reason. Returns whether the email was accepted. */
-  send(to: string, subject: string, text: string): Promise<boolean>;
+  send(to: string, email: Email): Promise<boolean>;
 }
 
 /** Messages captured in tests instead of being sent. */
-export const testOutbox: { to: string; subject: string; text: string }[] = [];
+export const testOutbox: ({ to: string } & Email)[] = [];
 
 /** Safe summary of the mail setup for the startup log. Never includes the key itself. */
 export function mailConfigStatus() {
@@ -29,17 +30,17 @@ function maskEmail(email: string) {
 /** Resend when configured; otherwise logs the message (never in production). */
 export function createMailer(log: FastifyBaseLogger): Mailer {
   if (config.NODE_ENV === 'test') {
-    return { send: async (to, subject, text) => (testOutbox.push({ to, subject, text }), true) };
+    return { send: async (to, email) => (testOutbox.push({ to, ...email }), true) };
   }
   const key = config.RESEND_API_KEY?.trim();
   if (key) {
     return {
-      async send(to, subject, text) {
+      async send(to, { subject, text, html }) {
         try {
           const res = await fetch('https://api.resend.com/emails', {
             method: 'POST',
             headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
-            body: JSON.stringify({ from: config.MAIL_FROM, to, subject, text }),
+            body: JSON.stringify({ from: config.MAIL_FROM, to, subject, text, html, reply_to: config.MAIL_SUPPORT }),
             signal: AbortSignal.timeout(10_000),
           });
           if (res.ok) {
@@ -61,11 +62,12 @@ export function createMailer(log: FastifyBaseLogger): Mailer {
     };
   }
   return {
-    async send(to, subject, text) {
+    async send(to, { subject, text }) {
       if (isProd) {
         log.error({ to: maskEmail(to) }, 'MAIL SEND FAILED: RESEND_API_KEY is not set in production; email not sent');
         return false;
       }
+      // Development only (never production): the text is printed so a local reset code can be read.
       log.info({ to, subject, text }, 'DEV MAIL (not sent)');
       return true;
     },

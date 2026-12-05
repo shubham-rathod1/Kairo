@@ -5,10 +5,11 @@ import { AppText } from '@/components/app-text';
 import { Icon } from '@/components/icon';
 import { alpha, radius, space, type as typeRamp, useTheme } from '@/theme';
 
-type Props = Omit<TextInputProps, 'style'> & { label: string; suffix?: string; error?: string; password?: boolean };
+/** `hint`: quiet help text under the field, replaced by `error` when there is one. */
+type Props = Omit<TextInputProps, 'style'> & { label: string; suffix?: string; error?: string; hint?: string; password?: boolean };
 
 /** Rounded glass field with a persistent small-caps label; the edge lights up on focus. */
-export function TextField({ label, suffix, error, password, onFocus, onBlur, ...rest }: Props) {
+export function TextField({ label, suffix, error, hint, password, onFocus, onBlur, ...rest }: Props) {
   const c = useTheme();
   const [focused, setFocused] = useState(false);
   const [hidden, setHidden] = useState(true);
@@ -65,6 +66,10 @@ export function TextField({ label, suffix, error, password, onFocus, onBlur, ...
       {error ? (
         <AppText variant="bodySmall" color="error" style={{ paddingHorizontal: space.sm }}>
           {error}
+        </AppText>
+      ) : hint ? (
+        <AppText variant="bodySmall" color="onSurfaceVariant" style={{ paddingHorizontal: space.sm }}>
+          {hint}
         </AppText>
       ) : null}
     </View>

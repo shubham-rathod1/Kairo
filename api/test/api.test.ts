@@ -34,7 +34,7 @@ describe('auth', () => {
     expect((await post('/v1/auth/register', { email, password })).statusCode).toBe(409);
     const weak = await post('/v1/auth/register', { email: `w-${email}`, password: 'short' });
     expect(weak.statusCode).toBe(400);
-    expect(weak.json().message).toMatch(/8 characters/);
+    expect(weak.json().message).toMatch(/10 characters/);
   });
 
   it('logs in and rejects a wrong password', async () => {
@@ -67,18 +67,18 @@ describe('auth', () => {
     expect((await post('/v1/auth/password/forgot', { email: 'nobody@kairo.test' })).statusCode).toBe(200);
     await post('/v1/auth/password/forgot', { email });
     const code = /(\d{6})/.exec(testOutbox.at(-1)!.text)![1]!;
-    expect((await post('/v1/auth/password/reset', { email, code: code === '000000' ? '111111' : '000000', password: 'new-password-2' })).statusCode).toBe(400);
-    const ok = await post('/v1/auth/password/reset', { email, code, password: 'new-password-2' });
+    expect((await post('/v1/auth/password/reset', { email, code: code === '000000' ? '111111' : '000000', password: 'river-lamp-orbit-2' })).statusCode).toBe(400);
+    const ok = await post('/v1/auth/password/reset', { email, code, password: 'river-lamp-orbit-2' });
     expect(ok.statusCode).toBe(200);
-    expect((await post('/v1/auth/password/reset', { email, code, password: 'again-again-3' })).statusCode).toBe(400);
-    expect((await post('/v1/auth/login', { email, password: 'new-password-2' })).statusCode).toBe(200);
+    expect((await post('/v1/auth/password/reset', { email, code, password: 'cedar-moon-glass-3' })).statusCode).toBe(400);
+    expect((await post('/v1/auth/login', { email, password: 'river-lamp-orbit-2' })).statusCode).toBe(200);
   });
 });
 
 describe('plans and sync', () => {
   let token: string;
   beforeAll(async () => {
-    token = (await post('/v1/auth/login', { email, password: 'new-password-2' })).json().accessToken;
+    token = (await post('/v1/auth/login', { email, password: 'river-lamp-orbit-2' })).json().accessToken;
   });
 
   it('builds a plan from a profile', async () => {
@@ -167,9 +167,9 @@ describe('plans and sync', () => {
   });
 
   it('deletes the account', async () => {
-    const del = await app.inject({ method: 'DELETE', url: '/v1/me', payload: { password: 'new-password-2' }, headers: { authorization: `Bearer ${token}` } });
+    const del = await app.inject({ method: 'DELETE', url: '/v1/me', payload: { password: 'river-lamp-orbit-2' }, headers: { authorization: `Bearer ${token}` } });
     expect(del.statusCode).toBe(204);
-    expect((await post('/v1/auth/login', { email, password: 'new-password-2' })).statusCode).toBe(401);
+    expect((await post('/v1/auth/login', { email, password: 'river-lamp-orbit-2' })).statusCode).toBe(401);
   });
 });
 
