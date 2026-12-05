@@ -31,6 +31,8 @@ const CLIPS: Record<string, ImageSource> = {
   'lateral-raise': require('../../../assets/exercises/lateral-raise.webp'),
   'hammer-curl': require('../../../assets/exercises/hammer-curl.webp'),
   'mountain-climbers': require('../../../assets/exercises/mountain-climbers.webp'),
+  'calf-raise': require('../../../assets/exercises/calf-raise.webp'),
+  'hip-thrust': require('../../../assets/exercises/hip-thrust.webp'),
 };
 
 /** Clips are 640×360 (16:9). */

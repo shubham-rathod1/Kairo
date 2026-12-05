@@ -11,22 +11,22 @@ demo is opened. With Reduce motion on, a demo rests on its first frame until tap
 
 1. Make the GIF: same model, plain grey studio, 640x360, about 30 frames at 100 ms, loop.
    Keep the source GIF in the project's `exercise-gifs/` folder.
-2. Find the exercise id in `app/src/lib/train/catalog.ts` (for example `hip-thrust`). If the move is not
+2. Find the exercise id in `app/src/lib/train/catalog.ts` (for example `glute-bridge`). If the move is not
    in the library yet, add one `ex(...)` line there first.
 3. Clean and convert (once: `pip3 install pillow numpy opencv-python-headless`):
 
    ```sh
-   python3 scripts/exercise-demos/make-demo.py ~/Downloads/"hip thrust.gif" hip-thrust
+   python3 scripts/exercise-demos/make-demo.py ~/Downloads/"glute bridge.gif" glute-bridge
    ```
 
    This removes the Gemini sparkle in the bottom-right corner (it finds it even when it is a few px
    off, and leaves a foot or bar that overlaps it untouched) and writes
-   `app/assets/exercises/hip-thrust.webp`. Aim for 100-300 KB; if it says over 300 KB, rerun with
+   `app/assets/exercises/glute-bridge.webp`. Aim for 100-300 KB; if it says over 300 KB, rerun with
    `--quality 65`. Add `--check` to save a before/after zoom of the corner.
 4. Add one line to `CLIPS` in `app/src/lib/train/media.ts`:
 
    ```ts
-   'hip-thrust': require('../../../assets/exercises/hip-thrust.webp'),
+   'glute-bridge': require('../../../assets/exercises/glute-bridge.webp'),
    ```
 
    Two ids may share a clip when the move looks the same (`db-rdl` uses `romanian-deadlift.webp`).
@@ -37,11 +37,11 @@ Rules: file name = exercise id + `.webp`, lowercase with hyphens. Only ship clip
 
 ## Size
 
-Batches 1-3 (Dec 2026): 20 exercises, 19 clips, about 2.9 MB. Each OTA update that adds clips downloads only
+Batches 1-4 (Dec 2026): 22 exercises, 21 clips, about 3.1 MB. Each OTA update that adds clips downloads only
 the new files. At about 150 KB a clip, all ~55 built-in exercises would add about 8 MB to the APK.
 
 ## Current clips
 
 back-squat, push-up, db-bench-press, barbell-row, db-shoulder-press, romanian-deadlift (also db-rdl),
 db-curl, bicycle-crunch, deadlift, lat-pulldown, leg-press, walking-lunge, plank, pull-up, triceps-pushdown, chest-fly (cable), lateral-raise, hammer-curl,
-mountain-climbers.
+mountain-climbers, calf-raise, hip-thrust.
