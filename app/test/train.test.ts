@@ -104,7 +104,7 @@ describe('exercise demos', () => {
   const lines = [...src.matchAll(/^\s*'?([a-z0-9-]+)'?: require\('\.\.\/\.\.\/\.\.\/assets\/exercises\/([^']+)'\),$/gm)];
   const dir = new URL('../assets/exercises/', import.meta.url);
   it('maps real exercise ids to clips that exist', () => {
-    assert.ok(lines.length >= 14);
+    assert.ok(lines.length >= 16);
     for (const [, id, file] of lines) {
       assert.ok(findExercise(id), `no exercise ${id}`);
       assert.ok(existsSync(new URL(file!, dir)), `missing ${file}`);

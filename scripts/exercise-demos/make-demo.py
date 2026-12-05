@@ -54,10 +54,10 @@ def find_sparkle(frames):
     return dx, dy, score
 
 
-def clean(frames, dx, dy, smooth):
+def clean(frames, dx, dy, limit):
     """1) reverse the white overlay: pixel = (seen - 255*a) / (1 - a). Exact, also over a shoe or a bar.
-    2) when `smooth`, pixels that come out close to the inpainted background take the inpainted value,
-    which removes the last faint outline; anything that differs a lot (body, equipment) keeps step 1."""
+    2) pixels that come out within `limit` of the inpainted background take the inpainted value, which
+    removes the last faint outline; anything that differs more (body, equipment) keeps step 1."""
     x0, y0 = BOX_X + dx, BOX_Y + dy
     a3 = ALPHA[..., None]
     h, w = frames[0].shape[:2]
@@ -68,10 +68,9 @@ def clean(frames, dx, dy, smooth):
         a = a.copy()
         reg = a[y0:y0 + 40, x0:x0 + 40]
         a[y0:y0 + 40, x0:x0 + 40] = np.clip((reg - 255 * a3) / (1 - a3), 0, 255)
-        if smooth:
-            inp = cv2.inpaint(a.round().astype(np.uint8), mask, 5, cv2.INPAINT_TELEA).astype(np.float32)
-            use = (mask > 0) & (np.abs(a - inp).max(2) < 22)
-            a[use] = inp[use]
+        inp = cv2.inpaint(a.round().astype(np.uint8), mask, 5, cv2.INPAINT_TELEA).astype(np.float32)
+        use = (mask > 0) & (np.abs(a - inp).max(2) < limit)
+        a[use] = inp[use]
         out.append(a.round().astype(np.uint8))
     return out
 
@@ -89,9 +88,9 @@ def main():
     if (w, h) != (640, 360):
         sys.exit(f'Expected 640x360, got {w}x{h}. Resize first (see docs/exercise-demos.md).')
     dx, dy, score = find_sparkle(frames)
-    # A low score means something covers the sparkle (plank's foot): no smoothing so the foot and its
-    # shadow stay exactly as they are.
-    out = clean(frames, dx, dy, smooth=score >= 0.6)
+    # A low score means something covers the sparkle (plank's foot, a machine rail): only even out tiny
+    # leftovers there, so the foot, its shadow and the rail edges stay exactly as they are.
+    out = clean(frames, dx, dy, limit=22 if score >= 0.6 else 10)
 
     os.makedirs(OUT_DIR, exist_ok=True)
     dest = os.path.join(OUT_DIR, f'{args.exercise_id}.webp')

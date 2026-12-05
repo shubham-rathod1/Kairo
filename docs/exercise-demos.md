@@ -37,10 +37,10 @@ Rules: file name = exercise id + `.webp`, lowercase with hyphens. Only ship clip
 
 ## Size
 
-Batch 1+2 (Dec 2026): 15 exercises, 14 clips, about 2.0 MB. Each OTA update that adds clips downloads only
+Batch 1+2 plus leg press (Dec 2026): 16 exercises, 15 clips, about 2.3 MB. Each OTA update that adds clips downloads only
 the new files. At about 150 KB a clip, all ~55 built-in exercises would add about 8 MB to the APK.
 
 ## Current clips
 
 back-squat, push-up, db-bench-press, barbell-row, db-shoulder-press, romanian-deadlift (also db-rdl),
-db-curl, bicycle-crunch, deadlift, lat-pulldown, walking-lunge, plank, pull-up, triceps-pushdown.
+db-curl, bicycle-crunch, deadlift, lat-pulldown, leg-press, walking-lunge, plank, pull-up, triceps-pushdown.

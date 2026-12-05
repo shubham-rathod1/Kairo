@@ -22,6 +22,7 @@ const CLIPS: Record<string, ImageSource> = {
   'bicycle-crunch': require('../../../assets/exercises/bicycle-crunch.webp'),
   deadlift: require('../../../assets/exercises/deadlift.webp'),
   'lat-pulldown': require('../../../assets/exercises/lat-pulldown.webp'),
+  'leg-press': require('../../../assets/exercises/leg-press.webp'),
   'walking-lunge': require('../../../assets/exercises/walking-lunge.webp'),
   plank: require('../../../assets/exercises/plank.webp'),
   'pull-up': require('../../../assets/exercises/pull-up.webp'),
