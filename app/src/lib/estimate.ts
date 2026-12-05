@@ -7,7 +7,17 @@ import { api, ApiError } from '@/lib/api';
  */
 export const ESTIMATE_IS_PRO = false;
 
-export type MealEstimate = { proteinG: number; calories: number; portion: string; source: 'table' | 'ai' };
+/** One food of a meal with several. `guessed`: the name said no amount, so this is Kairo's usual portion. */
+export type EstimateItem = { name: string; portion: string; proteinG: number; calories: number; guessed: boolean };
+export type MealEstimate = { proteinG: number; calories: number; portion: string; source: 'table' | 'ai'; items?: EstimateItem[] };
+
+/** Totals for the items with each item's servings (a guessed portion the user bumped to ×2). */
+export function itemTotals(items: EstimateItem[], times: number[]): { proteinG: number; calories: number } {
+  return items.reduce((t, it, i) => ({ proteinG: t.proteinG + it.proteinG * (times[i] ?? 1), calories: t.calories + it.calories * (times[i] ?? 1) }), { proteinG: 0, calories: 0 });
+}
+
+/** The next amount for a guessed portion: 1, 2, 3, then half. */
+export const nextTimes = (t: number) => (t === 0.5 ? 1 : t >= 3 ? 0.5 : t + 1);
 export type EstimateResult = { ok: true; estimate: MealEstimate } | { ok: false; message: string };
 
 const MESSAGES: Record<string, string> = {

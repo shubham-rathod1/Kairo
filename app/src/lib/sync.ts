@@ -14,6 +14,7 @@ import { useMoney } from '@/store/money';
 import { useQuestAlarms } from '@/store/quest-alarms';
 import { useReport } from '@/store/report';
 import { useWater } from '@/store/water';
+import { trainOf, useTrain, type TrainSetup } from '@/store/train';
 import { payload, useLogs, type LogKind } from '@/store/logs';
 
 const CURSOR_KEY = 'kairo-sync-cursor';
@@ -28,9 +29,11 @@ function applyChanges(changes: Change[]) {
   for (const c of changes) {
     if (c.kind === 'state') {
       if (c.id !== 'game') continue;
-      const { items, ...progress } = c.data as Progress & { items?: Partial<Library> };
+      const { items, train, ...progress } = c.data as Progress & { items?: Partial<Library>; train?: TrainSetup };
       useGame.getState().applyRemoteProgress(progress, c.updatedAt);
       if (items) useItems.getState().applyRemote(items, c.updatedAt);
+      // Train setup (split, own workouts and exercises, kg/lb): the newer one wins. Older apps send none.
+      if (train) useTrain.getState().applyRemote(train);
     } else if (LOG_KINDS.includes(c.kind)) useLogs.getState().applyRemote(c.kind, c.id, c.data, c.updatedAt, c.deleted);
   }
 }
@@ -49,7 +52,7 @@ export function syncNow(): Promise<void> {
     try {
       // Pull first whenever the progress record is about to go up, so it carries what other phones did
       // since we last synced (merged in applyRemoteProgress) instead of overwriting it.
-      if (useItems.getState().dirty || useGame.getState().progressDirty) {
+      if (useItems.getState().dirty || useGame.getState().progressDirty || useTrain.getState().dirty) {
         const since = Number((await kvStorage.getItem(CURSOR_KEY)) ?? 0);
         const pulled = await api<{ cursor: number; changes: Change[] }>('/v1/sync', { method: 'POST', json: { since, changes: [] } });
         applyChanges(pulled.changes);
@@ -58,15 +61,16 @@ export function syncNow(): Promise<void> {
       const logs = useLogs.getState();
       const game = useGame.getState();
       const items = useItems.getState();
+      const train = useTrain.getState();
       const changes: Change[] = [];
       for (const kind of LOG_KINDS) {
         for (const row of Object.values(logs[kind])) {
           if (row.dirty) changes.push({ kind, id: row.id, data: payload(row as never), updatedAt: row.updatedAt, deleted: row.deleted });
         }
       }
-      const stateAt = Math.max(game.progressUpdatedAt, items.updatedAt);
-      if (game.progressDirty || items.dirty) {
-        changes.push({ kind: 'state', id: 'game', data: { ...progressOf(game), items: libraryOf(items) }, updatedAt: stateAt, deleted: false });
+      const stateAt = Math.max(game.progressUpdatedAt, items.updatedAt, train.at);
+      if (game.progressDirty || items.dirty || train.dirty) {
+        changes.push({ kind: 'state', id: 'game', data: { ...progressOf(game), items: libraryOf(items), ...(train.at ? { train: trainOf(train) } : null) }, updatedAt: stateAt, deleted: false });
       }
 
       // The server takes at most 1000 rows a request: a long offline stretch goes up in batches instead of
@@ -82,6 +86,7 @@ export function syncNow(): Promise<void> {
           if (c.kind === 'state') {
             useGame.getState().markProgressClean(game.progressUpdatedAt, stateAt);
             useItems.getState().markClean(items.updatedAt);
+            useTrain.getState().markClean(train.at);
           } else clean.push({ kind: c.kind, id: c.id, updatedAt: c.updatedAt });
         }
         // One store update for the batch, not one per row (each used to re-render and rewrite the log).
@@ -131,6 +136,9 @@ export function startSync() {
   useItems.subscribe((s, prev) => {
     if (s.dirty && s.updatedAt !== prev.updatedAt) soon();
   });
+  useTrain.subscribe((s, prev) => {
+    if (s.dirty && s.at !== prev.at) soon();
+  });
   AppState.addEventListener('change', (state) => {
     if (state === 'active') {
       void syncNow().then(() => useJournal.getState().refresh());
@@ -148,6 +156,7 @@ export function startSync() {
     useReport.getState().reset();
     useQuestAlarms.getState().reset();
     useItems.getState().reset();
+    useTrain.getState().reset();
     // Today's chat is personal: the next account on this phone must not see it.
     useChat.getState().clear();
     void stopBilling();

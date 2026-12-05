@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { checkEstimate, screenName, tableEstimate } from './estimate.js';
+import { checkEstimate, hasAmount, mealParts, screenName, tableEstimate, tableMeal } from './estimate.js';
 
 describe('food table', () => {
   it('answers common foods, counting pieces', () => {
@@ -41,5 +41,37 @@ describe('model estimates', () => {
     expect(screenName('http://x.com')).not.toBeNull();
     expect(screenName('123')).not.toBeNull();
     expect(screenName('Rajma chawal')).toBeNull();
+  });
+});
+
+describe('meals with several foods', () => {
+  it('splits a meal into foods', () => {
+    expect(mealParts('2 eggs, toast and a banana')).toEqual(['2 eggs', 'toast', 'a banana']);
+    expect(mealParts('Oats with milk + coffee')).toEqual(['Oats', 'milk', 'coffee']);
+  });
+  it('knows when an amount was given', () => {
+    expect(hasAmount('2 eggs')).toBe(true);
+    expect(hasAmount('a banana')).toBe(true);
+    expect(hasAmount('150 g chicken')).toBe(true);
+    expect(hasAmount('1 cup rice')).toBe(true);
+    expect(hasAmount('toast')).toBe(false);
+  });
+  it('adds up foods the table knows and marks guessed portions', () => {
+    const e = tableMeal('2 eggs, toast and a banana')!;
+    expect(e.items?.map((i) => [i.name, i.guessed])).toEqual([['2 eggs', false], ['toast', true], ['a banana', false]]);
+    expect(e.proteinG).toBe(12 + 3 + 1);
+    expect(e.calories).toBe(150 + 75 + 105);
+  });
+  it('leaves a meal with an unknown food to the model', () => {
+    expect(tableMeal('2 eggs and zorblax')).toBeNull();
+  });
+  it('keeps model items only when they add up', () => {
+    const base = { known: true, portion: '1 plate', proteinG: 20, calories: 400 };
+    const items = [
+      { name: 'rice', portion: '1 cup', proteinG: 4, calories: 200, amountGiven: true },
+      { name: 'curry', portion: '1 bowl', proteinG: 16, calories: 200, amountGiven: false },
+    ];
+    expect(checkEstimate({ ...base, items })?.items?.map((i) => i.guessed)).toEqual([false, true]);
+    expect(checkEstimate({ ...base, items: [{ ...items[0]!, calories: 900 }, items[1]!] })?.items).toBeUndefined();
   });
 });

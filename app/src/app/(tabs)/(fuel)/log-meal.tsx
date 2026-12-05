@@ -10,7 +10,7 @@ import { Icon } from '@/components/icon';
 import { QuickPicks } from '@/components/quick-picks';
 import { TextField } from '@/components/text-field';
 import { confirm } from '@/lib/confirm';
-import { estimateMeal } from '@/lib/estimate';
+import { estimateMeal, itemTotals, nextTimes, type EstimateItem } from '@/lib/estimate';
 import { leaveLogger } from '@/lib/nav';
 import { foodsFor } from '@/lib/foods';
 import { foodChanged, itemKey, orderItems, searchItems } from '@/lib/items';
@@ -57,6 +57,9 @@ export default function LogMeal() {
     nameRef.current = name;
   }, [name]);
   const [note, setNote] = useState<string | null>(null);
+  // Several foods in one meal: each with Kairo's portion; a guessed one can be changed (×2, ×3, half).
+  const [items, setItems] = useState<EstimateItem[]>([]);
+  const [times, setTimes] = useState<number[]>([]);
   const canEstimate = name.trim().length >= 2 && !estimating;
   const estimate = async () => {
     if (!canEstimate) return;
@@ -69,8 +72,21 @@ export default function LogMeal() {
     if (!r.ok) return setNote(r.message);
     setProtein(String(r.estimate.proteinG));
     setCalories(String(r.estimate.calories));
-    setNote(`Estimate for ${r.estimate.portion}. Change it if yours was different.`);
+    const parts = r.estimate.items ?? [];
+    // Chips only when they say something: several foods, or one whose amount Kairo had to guess.
+    const show = parts.length > 1 || parts.some((p) => p.guessed);
+    setItems(show ? parts : []);
+    setTimes(parts.map(() => 1));
+    setNote(show ? null : `Estimate for ${r.estimate.portion}. Change it if yours was different.`);
   };
+  const bump = (i: number) => {
+    const next = times.map((t, j) => (j === i ? nextTimes(t) : t));
+    setTimes(next);
+    const t = itemTotals(items, next);
+    setProtein(String(Math.round(t.proteinG)));
+    setCalories(String(Math.round(t.calories)));
+  };
+  const guessed = items.filter((it) => it.guessed);
 
   // My foods first (recent and most used), then the built-in portions for this diet. Typing a name searches both.
   const [now] = useState(() => Date.now());
@@ -116,6 +132,7 @@ export default function LogMeal() {
       setPicked(null);
       setUpdateSaved(false);
       setNote(null);
+      setItems([]);
       return;
     }
     leaveLogger(from);
@@ -175,6 +192,7 @@ export default function LogMeal() {
           setPicked(key);
           setUpdateSaved(false);
           setNote(null);
+          setItems([]);
           setName(f.name);
           setProtein(String(f.proteinG));
           setCalories(String(f.calories));
@@ -197,6 +215,7 @@ export default function LogMeal() {
               setName(v);
               setPicked(null);
               setNote(null);
+              setItems([]);
             }}
             placeholder="Search or type a new meal"
             autoCapitalize="sentences"
@@ -221,6 +240,55 @@ export default function LogMeal() {
           {estimating ? <ActivityIndicator color={c.primary} /> : <Icon name="spark" size={22} color={c.primary} />}
         </Pressable>
       </View>
+      {editing || picked ? null : (
+        <View style={{ flexDirection: 'row', gap: space.sm, marginTop: -space.sm }}>
+          <Icon name="info" size={16} color={c.onSurfaceVariant} />
+          <AppText variant="bodySmall" color="onSurfaceVariant" style={{ flex: 1 }}>
+            Add amounts for a better estimate, like 2 eggs, 1 cup rice or 150 g chicken.
+          </AppText>
+        </View>
+      )}
+      {items.length ? (
+        <View style={{ gap: space.sm, padding: space.md, borderRadius: radius.md, backgroundColor: c.surfaceContainer }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
+            <Icon name="spark" size={14} color={c.accentText} />
+            <AppText variant="labelSmall" style={{ color: c.accentText, letterSpacing: 0.6 }}>
+              Estimated by Kairo from usual portions
+            </AppText>
+          </View>
+          {items.map((it, i) => (
+            <View key={`${it.name}-${i}`} style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+              <AppText variant="bodySmall" style={{ flex: 1 }} numberOfLines={1}>
+                {it.name}
+              </AppText>
+              {it.guessed ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Kairo guessed ${it.portion} of ${it.name}. Change amount`}
+                  onPress={() => bump(i)}
+                  hitSlop={6}
+                  style={({ pressed }) => ({ height: 28, paddingHorizontal: space.sm, borderRadius: radius.full, justifyContent: 'center', borderWidth: 1.5, borderStyle: 'dashed', borderColor: c.accentText, opacity: pressed ? 0.7 : 1 })}>
+                  <AppText variant="bodySmall" style={{ color: c.accentText, fontWeight: '600' }}>
+                    {times[i] === 1 ? it.portion : `${times[i] === 0.5 ? '½' : `${times[i]} ×`} ${it.portion.replace(/^1 /, '')}`} · change
+                  </AppText>
+                </Pressable>
+              ) : (
+                <AppText variant="bodySmall" color="onSurfaceVariant">
+                  {it.portion}
+                </AppText>
+              )}
+              <AppText variant="bodySmall" color="onSurfaceVariant" style={{ minWidth: 44, textAlign: 'right' }}>
+                {Math.round(it.proteinG * (times[i] ?? 1))} g
+              </AppText>
+            </View>
+          ))}
+          {guessed.length ? (
+            <AppText variant="bodySmall" color="onSurfaceVariant">
+              You didn&apos;t say how much {guessed.map((g) => g.name).join(' or ')}, so Kairo guessed. Tap the dashed amount to fix it.
+            </AppText>
+          ) : null}
+        </View>
+      ) : null}
       <View style={{ flexDirection: 'row', gap: space.sm }}>
         <View style={{ flex: 1 }}>
           <TextField label="Protein" value={protein} onChangeText={(v) => setProtein(decimalInput(v, { comma: 'decimal', places: 1 }))} keyboardType="decimal-pad" maxLength={4} suffix="g" />

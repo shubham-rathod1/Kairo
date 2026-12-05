@@ -47,6 +47,12 @@ describe('food estimate route', () => {
     expect(r.estimate).toEqual({ proteinG: 4, calories: 120, portion: '2 × idli', source: 'table' });
     expect(fake.calls).toBe(0);
   });
+  it('adds up several known foods and marks the guessed portion', async () => {
+    const r = (await ask('2 eggs, toast and a banana')).json();
+    expect(r.estimate).toMatchObject({ proteinG: 16, calories: 330, source: 'table' });
+    expect(r.estimate.items.map((i: { guessed: boolean }) => i.guessed)).toEqual([false, true, false]);
+    expect(fake.calls).toBe(0);
+  });
   it('asks the model for the rest, within a daily limit', async () => {
     const r = (await ask('Grandma special stew bowl')).json();
     expect(r.estimate).toEqual({ proteinG: 14, calories: 380, portion: '1 bowl', source: 'ai' });

@@ -84,7 +84,12 @@ export default function LogWorkout() {
       canSubmit={title.trim().length > 0 && valid.length > 0}
       missing={!title.trim() ? 'Name the workout, e.g. Push or Legs' : 'Add at least one exercise with its sets'}
       onSubmit={() => {
-        const exercises: Exercise[] = valid.map((r) => ({ name: r.name.trim(), sets: num(r.sets), reps: num(r.reps), weightKg: num(r.kg) }));
+        // An exercise left as it was keeps its set-by-set log from a live workout.
+        const exercises: Exercise[] = valid.map((r) => {
+          const e: Exercise = { name: r.name.trim(), sets: num(r.sets), reps: num(r.reps), weightKg: num(r.kg) };
+          const before = existing?.exercises.find((x) => x.name === e.name && x.sets === e.sets && x.reps === e.reps && x.weightKg === e.weightKg);
+          return before ?? e;
+        });
         if (editing) {
           updateLog('workouts', existing.id, { title: title.trim(), exercises });
           toastSaved('Workout updated', null);

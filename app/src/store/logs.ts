@@ -6,9 +6,12 @@ import { persistStorage } from '@/lib/persist-storage';
 import { deletedRow, editedRow, mergeRemote } from '@/lib/ledger';
 import { dayKey } from '@/lib/progress';
 import { mealAtQty, qtyOf, txnAtQty } from '@/lib/repeat';
+import type { LoggedSet } from '@/lib/train/sets';
 
-export type Exercise = { name: string; sets: number; reps: number; weightKg: number };
-export type Workout = { id: string; day: string; at: number; title: string; exercises: Exercise[]; notes?: string };
+/** sets/reps/weightKg summarise the exercise (work sets, heaviest set); `log` has every set from a live workout. See lib/train/sets. */
+export type Exercise = { name: string; sets: number; reps: number; weightKg: number; exerciseId?: string; log?: LoggedSet[] };
+/** `durationMin`, `templateId`, `routineId`: set by a live workout from Train. */
+export type Workout = { id: string; day: string; at: number; title: string; exercises: Exercise[]; notes?: string; durationMin?: number; templateId?: string; routineId?: string };
 /** proteinG and calories are totals; `qty` is how many servings went into them ("Coffee ×2", missing = 1). See lib/repeat. */
 export type Meal = { id: string; day: string; at: number; name: string; proteinG: number; calories: number; qty?: number };
 /** `billId` + `billMonth` (YYYY-MM): this expense pays that fixed bill for that month. */
@@ -25,6 +28,8 @@ type LogsState = { [K in LogKind]: Table<Kinds[K]> } & {
   /** Change a logged row in place. It keeps its id, day and time, and syncs as the newer version. */
   update: <K extends LogKind>(kind: K, id: string, patch: Partial<Omit<Kinds[K], 'id' | 'day' | 'at'>>) => void;
   remove: (kind: LogKind, id: string) => void;
+  /** Undo a delete: the row comes back as it was and syncs as the newer version. */
+  restore: (kind: LogKind, id: string) => void;
   applyRemote: (kind: LogKind, id: string, data: unknown, updatedAt: number, deleted: boolean) => void;
   markClean: (kind: LogKind, id: string, updatedAt: number) => void;
   /** markClean for a whole sync batch in one store update. */
@@ -57,6 +62,12 @@ export const useLogs = create<LogsState>()(
         const row = get()[kind][id];
         if (!row || row.deleted) return;
         set({ [kind]: { ...get()[kind], [id]: deletedRow(row, Date.now()) } } as Partial<LogsState>);
+      },
+
+      restore: (kind, id) => {
+        const row = get()[kind][id];
+        if (!row || !row.deleted) return;
+        set({ [kind]: { ...get()[kind], [id]: { ...row, deleted: false, updatedAt: Date.now(), dirty: true } } } as Partial<LogsState>);
       },
 
       applyRemote: (kind, id, data, updatedAt, deleted) => {

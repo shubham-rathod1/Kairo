@@ -1,4 +1,4 @@
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -12,11 +12,13 @@ export function Toast() {
   const c = useTheme();
   const insets = useSafeAreaInsets();
   const toast = useToast((s) => s.current);
+  const hide = useToast((s) => s.hide);
   return (
-    <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: insets.bottom + 108, alignItems: 'center' }}>
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: insets.bottom + 108, alignItems: 'center' }}>
       {toast ? (
       <Animated.View
         key={toast.id}
+        pointerEvents={toast.action ? 'auto' : 'none'}
         entering={FadeInDown.duration(220)}
         exiting={FadeOutDown.duration(220)}
         accessibilityLiveRegion="polite"
@@ -25,7 +27,8 @@ export function Toast() {
           flexDirection: 'row',
           alignItems: 'center',
           gap: space.sm,
-          paddingHorizontal: space.lg,
+          paddingLeft: space.lg,
+          paddingRight: toast.action ? space.xs : space.lg,
           height: 44,
           borderRadius: radius.full,
           backgroundColor: c.surfaceContainerHighest,
@@ -42,6 +45,21 @@ export function Toast() {
               +{toast.xp} XP
             </AppText>
           </View>
+        ) : null}
+        {toast.action ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={toast.action.label}
+            hitSlop={6}
+            onPress={() => {
+              toast.action?.onPress();
+              hide(toast.id);
+            }}
+            style={({ pressed }) => ({ height: 36, paddingHorizontal: space.md, marginLeft: space.xs, borderRadius: radius.full, justifyContent: 'center', backgroundColor: pressed ? c.surfaceContainerHigh : 'transparent' })}>
+            <AppText variant="label" style={{ color: c.accentText, fontWeight: '700' }}>
+              {toast.action.label}
+            </AppText>
+          </Pressable>
         ) : null}
       </Animated.View>
       ) : null}

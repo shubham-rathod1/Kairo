@@ -61,6 +61,17 @@ import { GearSixIcon } from 'phosphor-react-native/src/icons/GearSix';
 import { DotsSixVerticalIcon } from 'phosphor-react-native/src/icons/DotsSixVertical';
 import { KeyboardIcon } from 'phosphor-react-native/src/icons/Keyboard';
 import { ClockIcon } from 'phosphor-react-native/src/icons/Clock';
+import { ClockCounterClockwiseIcon } from 'phosphor-react-native/src/icons/ClockCounterClockwise';
+import { TimerIcon } from 'phosphor-react-native/src/icons/Timer';
+import { PlayIcon } from 'phosphor-react-native/src/icons/Play';
+import { BookmarkSimpleIcon } from 'phosphor-react-native/src/icons/BookmarkSimple';
+import { ArrowsLeftRightIcon } from 'phosphor-react-native/src/icons/ArrowsLeftRight';
+import { DotsThreeIcon } from 'phosphor-react-native/src/icons/DotsThree';
+import { MagnifyingGlassIcon } from 'phosphor-react-native/src/icons/MagnifyingGlass';
+import { CaretUpIcon } from 'phosphor-react-native/src/icons/CaretUp';
+import { CaretLeftIcon } from 'phosphor-react-native/src/icons/CaretLeft';
+import { TargetIcon } from 'phosphor-react-native/src/icons/Target';
+import { InfoIcon } from 'phosphor-react-native/src/icons/Info';
 import { ImageIcon } from 'phosphor-react-native/src/icons/Image';
 import { CoffeeIcon } from 'phosphor-react-native/src/icons/Coffee';
 import { LeafIcon } from 'phosphor-react-native/src/icons/Leaf';
@@ -184,12 +195,24 @@ const ICONS = {
   receipt: ReceiptIcon, // Fixed bills
   play: TelevisionSimpleIcon, // Fixed bills: subscriptions
   bell: BellIcon,
+  // Train
+  history: ClockCounterClockwiseIcon,
+  timer: TimerIcon,
+  start: PlayIcon,
+  bookmark: BookmarkSimpleIcon,
+  swap: ArrowsLeftRightIcon,
+  more: DotsThreeIcon,
+  search: MagnifyingGlassIcon,
+  collapse: CaretUpIcon,
+  back: CaretLeftIcon,
+  target: TargetIcon,
+  info: InfoIcon,
 } as const satisfies Record<string, PhosphorIcon>;
 
 export type IconName = keyof typeof ICONS;
 
 /** Marks drawn as plain bold strokes, never duotone. */
-const PLAIN = new Set<IconName>(['check', 'add', 'minus', 'close', 'drag', 'chevron', 'expand']);
+const PLAIN = new Set<IconName>(['check', 'add', 'minus', 'close', 'drag', 'chevron', 'expand', 'collapse', 'back', 'more']);
 
 /** The single weight used everywhere. */
 export const ICON_WEIGHT = 'duotone' as const;

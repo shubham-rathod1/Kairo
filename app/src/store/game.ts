@@ -32,6 +32,7 @@ import { dayActive, mergeProgress, planIdMap, pruneRemoved, pruneTicks, remapByI
 import { useDayKey } from '@/lib/use-day';
 import { isTrainingQuest, questsForToday, trainedDays, trainingDay, type TrainingDay } from '@/lib/quests';
 import { useLogs, visible } from '@/store/logs';
+import { useTrain, withUserTraining } from '@/store/train';
 import { useQuestAlarms } from '@/store/quest-alarms';
 
 /** `base` is the plan's title when the user renamed the quest; `days` and `image` are the user's repeat days and picture. */
@@ -476,10 +477,14 @@ export function useToday(): { quests: ActiveQuest[]; training: TrainingDay | nul
   const quests = useGame((s) => s.quests);
   const periodEdits = useGame((s) => s.periodEdits);
   const order = useGame((s) => s.questEdits?.order);
-  const plan = useGame((s) => s.plan);
+  const basePlan = useGame((s) => s.plan);
   const done = useGame((s) => s.done);
   const workouts = useLogs((s) => s.workouts);
   const today = useDayKey();
+  // The user's own split (Train > Your split) names today's training quest; Kairo's plan is the fallback.
+  const userSplit = useTrain((s) => s.split);
+  const userDays = useTrain((s) => s.daysPerWeek);
+  const plan = useMemo(() => (basePlan ? withUserTraining(basePlan, { split: userSplit, daysPerWeek: userDays }) : null), [basePlan, userSplit, userDays]);
   return useMemo(() => {
     const all = visible(workouts);
     const week = all.filter((w) => weekKey(new Date(w.at)) === weekKey());

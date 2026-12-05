@@ -11,6 +11,7 @@ import { useAuth } from '@/store/auth';
 import { billsOf, periodKey, streak, useGame } from '@/store/game';
 import { useLogs, visible } from '@/store/logs';
 import { useQuestAlarms } from '@/store/quest-alarms';
+import { useTrain, withUserTraining } from '@/store/train';
 import { useReminders, type ReminderId } from '@/store/reminders';
 import { NOTIFICATION_ACCENT } from '@/theme/accents';
 
@@ -61,7 +62,7 @@ export function planReminders(now = new Date()): Planned[] {
     .filter((m) => m.day === today)
     .reduce((n, m) => n + m.proteinG, 0);
   const target = game.plan.diet.dailyProteinG;
-  const split = game.plan.training.split;
+  const split = withUserTraining(game.plan, useTrain.getState()).training.split;
   const trainingDays = TRAINING_DAYS[Math.min(7, split.length)] ?? [1, 3, 5];
   const xpToday = daily.reduce((n, q) => n + q.xp, 0);
   const { level } = levelFromXp(game.totalXp);
@@ -265,6 +266,9 @@ export function startReminders() {
   });
   useAuth.subscribe((s, prev) => {
     if (s.status !== prev.status) soon();
+  });
+  useTrain.subscribe((s, prev) => {
+    if (s.split !== prev.split) soon();
   });
   AppState.addEventListener('change', (state) => {
     if (state === 'active') soon();
