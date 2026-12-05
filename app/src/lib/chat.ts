@@ -1,13 +1,15 @@
 import { api } from '@/lib/api';
-import { billFor } from '@/lib/bill-actions';
+import { groupMeals, groupMoney, timesLabel, wealthForChat } from '@/lib/day-summary';
 import { FOODS } from '@/lib/foods';
-import { itemKey } from '@/lib/items';
+import { itemKey, moneyKey } from '@/lib/items';
+import { logMealEntry, logMoneyEntry } from '@/lib/log-entry';
 import { categoryTotals } from '@/lib/ledger';
 import { dayKey, levelFromXp, weekKey } from '@/lib/progress';
 import { periodKey, shownQuests, streak, useGame } from '@/store/game';
 import { useItems } from '@/store/items';
 import { useLogs, visible, type Txn } from '@/store/logs';
-import { GLASS_ML, useWater } from '@/store/water';
+import { wealthNow } from '@/store/month-money';
+import { GLASS_ML, useWater, WATER_GLASSES } from '@/store/water';
 
 /** Mirror of kairo-api/src/chat/chat.ts. */
 export const MSG_MAX_CHARS = 300;
@@ -21,9 +23,9 @@ export type ChatAction =
   | { type: 'remove_quest'; questId: string; title: string; scope: 'today' | 'always' }
   | { type: 'update_quest'; questId: string; from: string; title: string; scope: 'today' | 'always' }
   | { type: 'log_water'; mode: 'add' | 'remove' | 'set'; glasses: number }
-  | { type: 'log_meal'; name: string; proteinG: number | null; calories: number | null }
+  | { type: 'log_meal'; name: string; proteinG: number | null; calories: number | null; estimated?: boolean }
   | { type: 'log_money'; kind: 'expense' | 'income'; amount: number; category: string; note: string | null }
-  | { type: 'save_food'; name: string; proteinG: number | null; calories: number | null }
+  | { type: 'save_food'; name: string; proteinG: number | null; calories: number | null; estimated?: boolean }
   | { type: 'save_exercise'; name: string; sets: number | null; reps: number | null; weightKg: number | null };
 
 export type ChatReply =
@@ -36,7 +38,11 @@ export type ChatQuota = { limit: number; used: number; remaining: number };
 export type Turn = { role: 'user' | 'assistant'; text: string };
 export type Spending = { month: string; currency: string; income: number; saveTarget: number; txns: Txn[] };
 
-/** What the phone knows about today. Only totals and titles leave the phone, never notes. */
+/**
+ * What the phone knows about today and this month, so Kairo answers from the user's real data: quests,
+ * what was logged today (meals and money grouped with a count, workouts), targets, and Wealth exactly
+ * as the tab shows it. Names and amounts only; nothing leaves that the user did not type into Kairo.
+ */
 export function todaySnapshot(spending?: Spending) {
   const g = useGame.getState();
   const logs = useLogs.getState();
@@ -45,6 +51,8 @@ export function todaySnapshot(spending?: Spending) {
   const meals = visible(logs.meals).filter((m) => m.day === day);
   const week = visible(logs.workouts).filter((w) => weekKey(new Date(w.at)) === weekKey());
   const now = new Date();
+  const wealth = wealthNow();
+  const plan = g.plan;
   return {
     quests: shownQuests(g)
       .slice(0, 40)
@@ -75,6 +83,19 @@ export function todaySnapshot(spending?: Spending) {
           categories: categoryTotals(spending.txns).slice(0, 20),
         }
       : undefined,
+    // Oldest first, so the names keep the spelling the user first used.
+    mealsToday: groupMeals([...meals].reverse()),
+    workoutsToday: visible(logs.workouts)
+      .filter((w) => w.day === day)
+      .slice(0, 6)
+      .map((w) => ({ title: w.title.slice(0, 60) || 'Workout', exercises: w.exercises.slice(0, 12).map((e) => e.name.slice(0, 60)).filter(Boolean) })),
+    moneyToday: groupMoney(
+      visible(logs.transactions)
+        .filter((t) => t.day === day)
+        .reverse(),
+    ),
+    targets: { proteinG: plan?.diet.dailyProteinG ?? null, waterGlasses: WATER_GLASSES, trainingDaysPerWeek: plan?.training.daysPerWeek ?? null },
+    wealth: wealth ? wealthForChat(wealth) : undefined,
   };
 }
 
@@ -109,7 +130,8 @@ export function applyActions(actions: ChatAction[]): Applied {
   const before = Object.fromEntries(GAME_KEYS.map((k) => [k, game[k]]));
   const addedLogs: { kind: 'meals' | 'transactions'; id: string }[] = [];
   const itemsBefore = useItems.getState();
-  const addedItems: { kind: 'foods' | 'exercises'; key: string }[] = [];
+  const addedItems: { kind: 'foods' | 'exercises' | 'money'; key: string }[] = [];
+  let autoTicked = false;
   const labels: string[] = [];
   const waterDay = dayKey();
   const waterBefore = useWater.getState().days[waterDay] ?? 0;
@@ -157,18 +179,42 @@ export function applyActions(actions: ChatAction[]): Applied {
         break;
       }
       case 'log_meal': {
+        // The same path as the Log meal screen: My meals, and the protein quest when the target is reached.
         const n = nutrition(a.name, a.proteinG, a.calories);
-        const row = useLogs.getState().add('meals', { name: a.name, proteinG: n.proteinG, calories: n.calories });
-        addedLogs.push({ kind: 'meals', id: row.id });
-        labels.push(n.guessed ? `Logged “${a.name}” (add protein and calories in Fuel)` : `Logged “${a.name}”: ${n.proteinG} g protein, ${n.calories} kcal`);
+        if (!itemsBefore.foods[itemKey(a.name)] && !addedItems.some((i) => i.kind === 'foods' && i.key === itemKey(a.name))) addedItems.push({ kind: 'foods', key: itemKey(a.name) });
+        const res = logMealEntry({ name: a.name, proteinG: n.proteinG, calories: n.calories });
+        addedLogs.push({ kind: 'meals', id: res.row.id });
+        if (res.cleared) autoTicked = true;
+        const times = timesLabel(res.timesToday);
+        labels.push(
+          n.guessed
+            ? `Logged “${a.name}”${times} (add protein and calories in Fuel)`
+            : `Logged “${a.name}”${times}: ${a.estimated ? '~' : ''}${n.proteinG} g protein, ${a.estimated ? '~' : ''}${n.calories} kcal${a.estimated ? ' (estimate, tap it in Fuel to change)' : ''}`,
+        );
+        if (res.cleared) labels.push(`Ticked “${res.cleared.title}”`);
         break;
       }
       case 'log_money': {
-        // "Paid rent" ticks the Rent bill (same expense, marked as that bill's payment) instead of counting twice.
-        const bill = a.kind === 'expense' ? billFor(a.note ?? undefined, a.category, a.amount) : null;
-        const row = useLogs.getState().add('transactions', { type: a.kind, amount: a.amount, category: a.category, ...(a.note ? { note: a.note } : {}), ...(bill ? { billId: bill.billId, billMonth: bill.billMonth } : {}) });
-        addedLogs.push({ kind: 'transactions', id: row.id });
-        labels.push(bill ? `Marked ${bill.name} paid: ${a.amount}` : `Logged ${a.kind === 'income' ? 'income' : 'expense'}: ${a.amount} (${a.category})`);
+        // The same path as the Log money screen: "Paid rent" ticks the Rent bill instead of counting twice,
+        // a new entry joins Quick Picks, and an expense comes off Left to spend and ticks the expense quest.
+        const note = a.note ?? undefined;
+        const mKey = note ? moneyKey({ type: a.kind, note, category: a.category }) : null;
+        if (mKey && !itemsBefore.money[mKey] && !addedItems.some((i) => i.kind === 'money' && i.key === mKey)) addedItems.push({ kind: 'money', key: mKey });
+        const res = logMoneyEntry({ type: a.kind, amount: a.amount, category: a.category, ...(note ? { note } : {}) });
+        addedLogs.push({ kind: 'transactions', id: res.row.id });
+        if (res.cleared) autoTicked = true;
+        const w = wealthNow();
+        const fmt = w?.fmt;
+        const amount = fmt ? fmt.format(a.amount) : String(a.amount);
+        const left = w && fmt ? (w.left < 0 ? ` · ${fmt.format(-w.left)} over budget` : ` · ${fmt.format(w.left)} left to spend`) : '';
+        labels.push(
+          res.bill
+            ? `Marked ${res.bill} paid: ${amount}${left}`
+            : a.kind === 'income'
+              ? `Logged income: ${amount} (${note ?? a.category})${left}`
+              : `Logged expense: ${amount} (${note ?? a.category})${left}`,
+        );
+        if (res.cleared) labels.push(`Ticked “${res.cleared.title}”`);
         break;
       }
       case 'save_food': {
@@ -190,7 +236,7 @@ export function applyActions(actions: ChatAction[]): Applied {
   }
   if (!labels.length) return { labels: [], undo: null };
   const after = useGame.getState().progressUpdatedAt;
-  const gameChanged = actions.some((a) => a.type.endsWith('quest'));
+  const gameChanged = autoTicked || actions.some((a) => a.type.endsWith('quest'));
 
   const undo = () => {
     // Quests and XP go back only if nothing else touched them since; logs and saved items always can.

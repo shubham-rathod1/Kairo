@@ -121,7 +121,7 @@ export default function ChatScreen() {
           <View style={{ gap: space.lg, paddingTop: space.md }}>
             <AppText variant="headline">{firstName ? `Hi ${firstName}` : 'Hi'}</AppText>
             <AppText color="onSurfaceVariant">
-              Ask me about your training, food, money or habits. I know your plan and goals, and I can add or tick quests, log meals and expenses, and save foods or exercises for you. Every change shows up here with Undo. I don’t chat about anything else.
+              Ask me about your training, food, money or habits. I know your plan and goals, what you logged today and your Wealth numbers, and I can add or tick quests, log meals, water and expenses, and save foods or exercises for you. Every change shows up here with Undo. I don’t chat about anything else.
             </AppText>
             <ChipGroup>
               {STARTERS.map((s) => (
