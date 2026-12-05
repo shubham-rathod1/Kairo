@@ -180,6 +180,8 @@ export async function requestReminderPermission(): Promise<boolean> {
 
 let running: Promise<void> | null = null;
 let again = false;
+/** The alert list last scheduled in full, so an unchanged list is not scheduled again. */
+let lastScheduled: string | null = null;
 
 /** Replace every scheduled reminder with a fresh week built from current progress. */
 export function rescheduleReminders(): Promise<void> {
@@ -193,33 +195,43 @@ export function rescheduleReminders(): Promise<void> {
   running = (async () => {
     try {
       await configure();
-      await Notifications.cancelAllScheduledNotificationsAsync();
       const signedIn = useAuth.getState().status === 'signedIn';
-      if (!signedIn) return;
-      if (!(await Notifications.getPermissionsAsync()).granted) return;
-      // General reminders follow the Reminders switch; a quest alarm is on when the user set it on that quest.
-      if (useReminders.getState().enabled) {
-        for (const p of planReminders()) {
-          await Notifications.scheduleNotificationAsync({
-            content: { title: p.title, body: p.body, data: { url: p.url } },
-            trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: p.date, channelId: CHANNEL },
+      const granted = signedIn && (await Notifications.getPermissionsAsync()).granted;
+      type Job = Parameters<typeof Notifications.scheduleNotificationAsync>[0];
+      const jobs: Job[] = [];
+      if (granted) {
+        // General reminders follow the Reminders switch; a quest alarm is on when the user set it on that quest.
+        if (useReminders.getState().enabled) {
+          for (const p of planReminders()) {
+            jobs.push({
+              content: { title: p.title, body: p.body, data: { url: p.url } },
+              trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: p.date, channelId: CHANNEL },
+            });
+          }
+        }
+        // No exact-alarm permission (Play only allows it for alarm-clock apps): Android may ring these a few minutes late.
+        for (const a of plannedQuestAlarms()) {
+          jobs.push({
+            content: { title: a.title, body: a.body, data: { url: '/' }, sound: ALARM_SOUND, priority: Notifications.AndroidNotificationPriority.MAX, vibrate: [0, 400, 250, 400, 250, 600] },
+            trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: a.date, channelId: ALARM_CHANNEL },
+          });
+        }
+        // Bill reminders are set per bill, so like quest alarms they do not depend on the Reminders switch.
+        for (const b of plannedBillAlerts()) {
+          jobs.push({
+            content: { title: b.title, body: b.body, data: { url: '/wealth', billId: b.billId, billMonth: b.month }, categoryIdentifier: BILL_CATEGORY },
+            trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: b.date, channelId: CHANNEL },
           });
         }
       }
-      // No exact-alarm permission (Play only allows it for alarm-clock apps): Android may ring these a few minutes late.
-      for (const a of plannedQuestAlarms()) {
-        await Notifications.scheduleNotificationAsync({
-          content: { title: a.title, body: a.body, data: { url: '/' }, sound: ALARM_SOUND, priority: Notifications.AndroidNotificationPriority.MAX, vibrate: [0, 400, 250, 400, 250, 600] },
-          trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: a.date, channelId: ALARM_CHANNEL },
-        });
-      }
-      // Bill reminders are set per bill, so like quest alarms they do not depend on the Reminders switch.
-      for (const b of plannedBillAlerts()) {
-        await Notifications.scheduleNotificationAsync({
-          content: { title: b.title, body: b.body, data: { url: '/wealth', billId: b.billId, billMonth: b.month }, categoryIdentifier: BILL_CATEGORY },
-          trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: b.date, channelId: CHANNEL },
-        });
-      }
+      // Most changes (a meal, an expense) leave the alert list as it was. Rescheduling 50-100 alerts
+      // one native call at a time after every save kept the phone busy right when the user moved on.
+      const signature = JSON.stringify(jobs);
+      if (signature === lastScheduled) return;
+      lastScheduled = null;
+      await Notifications.cancelAllScheduledNotificationsAsync();
+      for (const job of jobs) await Notifications.scheduleNotificationAsync(job);
+      lastScheduled = signature;
     } catch {
       // Scheduling is best effort; the next change or app open retries.
     } finally {

@@ -82,6 +82,7 @@ export default function LogWorkout() {
       title={editing ? 'Edit Workout' : 'What did you train?'}
       cta={`${editing ? 'Save changes' : 'Save workout'}${valid.length ? ` · ${valid.length} exercise${valid.length > 1 ? 's' : ''}` : ''}`}
       canSubmit={title.trim().length > 0 && valid.length > 0}
+      missing={!title.trim() ? 'Name the workout, e.g. Push or Legs' : 'Add at least one exercise with its sets'}
       onSubmit={() => {
         const exercises: Exercise[] = valid.map((r) => ({ name: r.name.trim(), sets: num(r.sets), reps: num(r.reps), weightKg: num(r.kg) }));
         if (editing) {

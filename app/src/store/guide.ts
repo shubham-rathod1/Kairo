@@ -1,7 +1,7 @@
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
 
-import { kvStorage } from '@/lib/kv';
+import { persistStorage } from '@/lib/persist-storage';
 import type { HintTab } from '@/lib/tour';
 
 type GuideState = {
@@ -28,6 +28,6 @@ export const useGuide = create<GuideState>()(
       dismissHint: (tab) => set({ hintsSeen: { ...get().hintsSeen, [tab]: true } }),
       replay: () => set({ tourSeen: false, hintsSeen: {} }),
     }),
-    { name: 'kairo-guide', storage: createJSONStorage(() => kvStorage), version: 1 },
+    { name: 'kairo-guide', storage: persistStorage(), version: 1 },
   ),
 );

@@ -1,8 +1,8 @@
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
 
 import type { ChatReply } from '@/lib/chat';
-import { kvStorage } from '@/lib/kv';
+import { persistStorage } from '@/lib/persist-storage';
 import { dayKey } from '@/lib/progress';
 
 export type ChatMessage = {
@@ -39,7 +39,7 @@ export const useChat = create<ChatState>()(
       patch: (id, p) => set({ messages: get().messages.map((m) => (m.id === id ? { ...m, ...p } : m)) }),
       clear: () => set({ day: dayKey(), messages: [] }),
     }),
-    { name: 'kairo-chat', storage: createJSONStorage(() => kvStorage), version: 1 },
+    { name: 'kairo-chat', storage: persistStorage(), version: 1 },
   ),
 );
 

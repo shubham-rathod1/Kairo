@@ -1,7 +1,7 @@
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
 
-import { kvStorage } from '@/lib/kv';
+import { persistStorage } from '@/lib/persist-storage';
 
 export type ReminderId = 'morning' | 'workout' | 'meals' | 'streak' | 'money';
 export type Reminder = { on: boolean; minutes: number };
@@ -39,7 +39,7 @@ export const useReminders = create<RemindersState>()(
       setEnabled: (enabled) => set({ enabled }),
       setItem: (id, patch) => set({ items: { ...get().items, [id]: { ...get().items[id], ...patch } } }),
     }),
-    { name: 'kairo-reminders', storage: createJSONStorage(() => kvStorage), version: 1 },
+    { name: 'kairo-reminders', storage: persistStorage(), version: 1 },
   ),
 );
 

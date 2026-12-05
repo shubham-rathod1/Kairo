@@ -1,5 +1,6 @@
 import { API_URL } from '@/lib/api';
 import { updateLabel } from '@/lib/app-update';
+import { flushStorage } from '@/lib/persist-storage';
 
 type Report = { message: string; stack?: string; fatal?: boolean; where?: string };
 
@@ -35,6 +36,12 @@ export function startCrashReports() {
   const previous = utils.getGlobalHandler();
   utils.setGlobalHandler((e, fatal) => {
     reportError(e, { fatal: !!fatal, where: 'global' });
+    // A fatal error closes the app: keep the user's last changes first.
+    if (fatal) {
+      try {
+        flushStorage();
+      } catch {}
+    }
     previous(e, fatal);
   });
 }

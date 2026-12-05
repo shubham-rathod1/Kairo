@@ -1,16 +1,19 @@
 import * as Crypto from 'expo-crypto';
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
 
-import { kvStorage } from '@/lib/kv';
+import { persistStorage } from '@/lib/persist-storage';
 import { deletedRow, editedRow, mergeRemote } from '@/lib/ledger';
 import { dayKey } from '@/lib/progress';
+import { mealAtQty, qtyOf, txnAtQty } from '@/lib/repeat';
 
 export type Exercise = { name: string; sets: number; reps: number; weightKg: number };
 export type Workout = { id: string; day: string; at: number; title: string; exercises: Exercise[]; notes?: string };
-export type Meal = { id: string; day: string; at: number; name: string; proteinG: number; calories: number };
+/** proteinG and calories are totals; `qty` is how many servings went into them ("Coffee ×2", missing = 1). See lib/repeat. */
+export type Meal = { id: string; day: string; at: number; name: string; proteinG: number; calories: number; qty?: number };
 /** `billId` + `billMonth` (YYYY-MM): this expense pays that fixed bill for that month. */
-export type Txn = { id: string; day: string; at: number; type: 'expense' | 'income'; amount: number; category: string; note?: string; billId?: string; billMonth?: string };
+/** `amount` is the total; `qty` is how many times it was logged that day (missing = 1). */
+export type Txn = { id: string; day: string; at: number; type: 'expense' | 'income'; amount: number; category: string; note?: string; billId?: string; billMonth?: string; qty?: number };
 
 type Meta = { updatedAt: number; deleted: boolean; dirty: boolean };
 type Kinds = { workouts: Workout; meals: Meal; transactions: Txn };
@@ -24,6 +27,8 @@ type LogsState = { [K in LogKind]: Table<Kinds[K]> } & {
   remove: (kind: LogKind, id: string) => void;
   applyRemote: (kind: LogKind, id: string, data: unknown, updatedAt: number, deleted: boolean) => void;
   markClean: (kind: LogKind, id: string, updatedAt: number) => void;
+  /** markClean for a whole sync batch in one store update. */
+  markCleanMany: (rows: { kind: LogKind; id: string; updatedAt: number }[]) => void;
   reset: () => void;
 };
 
@@ -64,11 +69,33 @@ export const useLogs = create<LogsState>()(
         if (row && row.updatedAt === updatedAt) set({ [kind]: { ...get()[kind], [id]: { ...row, dirty: false } } } as Partial<LogsState>);
       },
 
+      markCleanMany: (rows) => {
+        if (!rows.length) return;
+        const next: Partial<Pick<LogsState, LogKind>> = {};
+        for (const { kind, id, updatedAt } of rows) {
+          const table = (next[kind] ?? get()[kind]) as Table<Kinds[LogKind]>;
+          const row = table[id];
+          if (row && row.updatedAt === updatedAt && row.dirty) (next as Record<string, unknown>)[kind] = { ...table, [id]: { ...row, dirty: false } };
+        }
+        if (Object.keys(next).length) set(next as Partial<LogsState>);
+      },
+
       reset: () => set(empty),
     }),
-    { name: 'kairo-logs', storage: createJSONStorage(() => kvStorage), version: 1 },
+    { name: 'kairo-logs', storage: persistStorage(), version: 1 },
   ),
 );
+
+/** `by` more of a meal or money row: "Coffee" becomes "Coffee ×2" with doubled totals. Returns the new count. */
+export function addAnother(kind: 'meals' | 'transactions', id: string, by = 1): number {
+  const s = useLogs.getState();
+  const row = s[kind][id];
+  if (!row || row.deleted) return 0;
+  const next = qtyOf(row) + Math.max(1, Math.round(by));
+  if (kind === 'meals') s.update('meals', id, mealAtQty(row as Meal, next));
+  else s.update('transactions', id, txnAtQty(row as Txn, next));
+  return next;
+}
 
 /** Visible rows, newest first. */
 export function visible<T extends { at: number }>(table: Record<string, T & Meta>): T[] {

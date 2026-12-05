@@ -1,7 +1,7 @@
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
 
-import { kvStorage } from '@/lib/kv';
+import { persistStorage } from '@/lib/persist-storage';
 import type { QuestAlarm } from '@/lib/quest-alarms';
 
 /** Per-quest alarm times. Per device and not synced, like the other reminder settings. */
@@ -26,6 +26,6 @@ export const useQuestAlarms = create<QuestAlarmsState>()(
       replace: (alarms) => set({ alarms }),
       reset: () => set({ alarms: {} }),
     }),
-    { name: 'kairo-quest-alarms', storage: createJSONStorage(() => kvStorage), version: 1 },
+    { name: 'kairo-quest-alarms', storage: persistStorage(), version: 1 },
   ),
 );

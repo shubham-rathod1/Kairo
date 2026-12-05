@@ -1,8 +1,8 @@
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
 
 import { api } from '@/lib/api';
-import { kvStorage } from '@/lib/kv';
+import { persistStorage } from '@/lib/persist-storage';
 import { categoryTotals, spendingBasis } from '@/lib/ledger';
 import type { Txn } from '@/store/logs';
 
@@ -47,6 +47,6 @@ export const useMoney = create<MoneyState>()(
       },
       reset: () => set({ latest: null }),
     }),
-    { name: 'kairo-money', storage: createJSONStorage(() => kvStorage), version: 1 },
+    { name: 'kairo-money', storage: persistStorage(), version: 1 },
   ),
 );

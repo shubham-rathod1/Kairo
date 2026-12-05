@@ -77,12 +77,15 @@ export function syncNow(): Promise<void> {
         i += BATCH;
         const since = Number((await kvStorage.getItem(CURSOR_KEY)) ?? 0);
         const res = await api<{ cursor: number; changes: Change[] }>('/v1/sync', { method: 'POST', json: { since, changes: batch } });
+        const clean: { kind: LogKind; id: string; updatedAt: number }[] = [];
         for (const c of batch) {
           if (c.kind === 'state') {
             useGame.getState().markProgressClean(game.progressUpdatedAt, stateAt);
             useItems.getState().markClean(items.updatedAt);
-          } else useLogs.getState().markClean(c.kind, c.id, c.updatedAt);
+          } else clean.push({ kind: c.kind, id: c.id, updatedAt: c.updatedAt });
         }
+        // One store update for the batch, not one per row (each used to re-render and rewrite the log).
+        useLogs.getState().markCleanMany(clean);
         applyChanges(res.changes);
         await kvStorage.setItem(CURSOR_KEY, String(res.cursor));
       } while (i < changes.length);

@@ -3,6 +3,8 @@ import * as Updates from 'expo-updates';
 import { AppState } from 'react-native';
 import { create } from 'zustand';
 
+import { flushStorage } from '@/lib/persist-storage';
+
 /**
  * Over-the-air updates. app.json checks on launch without waiting (fallbackToCacheTimeout 0), so a new
  * update only applies on the launch after it downloaded. To make one reopen enough, we also check when
@@ -41,7 +43,10 @@ export const useAppUpdate = create<UpdateState>()((set, get) => ({
     }
   },
   restart: async () => {
-    if (enabled) await Updates.reloadAsync();
+    if (!enabled) return;
+    // Saved changes wait a moment before they are written: write them before the app restarts.
+    flushStorage();
+    await Updates.reloadAsync();
   },
 }));
 

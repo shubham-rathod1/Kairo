@@ -1,10 +1,10 @@
 import * as Crypto from 'expo-crypto';
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
 
 import { ApiError, api } from '@/lib/api';
 import { JOURNAL_MAX, mergeJournal } from '@/lib/journal-merge';
-import { kvStorage } from '@/lib/kv';
+import { persistStorage } from '@/lib/persist-storage';
 import { MOOD_COLORS } from '@/theme/accents';
 import type { Stat } from '@/lib/plan/types';
 import { dayKey } from '@/lib/progress';
@@ -154,7 +154,7 @@ export const useJournal = create<JournalState>()(
         reset: () => set({ entries: {}, deletions: [], usage: null }),
       };
     },
-    { name: 'kairo-journal', storage: createJSONStorage(() => kvStorage), version: 1 },
+    { name: 'kairo-journal', storage: persistStorage(), version: 1 },
   ),
 );
 
