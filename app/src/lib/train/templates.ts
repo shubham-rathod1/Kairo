@@ -70,7 +70,7 @@ export const TEMPLATES: DayTemplate[] = [
     guide: guide('Light curls and pushdowns, 15 reps each.', 'Swinging the weight, moving the elbows, rushing the way down.', 'Stretch wrists and forearms. Arms recover fast: 48 hours is plenty.'),
   },
   {
-    id: 'ppl', name: 'Push Pull Legs', tag: 'plan', focus: 'A full week, rotates itself', muscles: ['Push', 'Pull', 'Legs'], photo: 'press',
+    id: 'ppl', name: 'Push Pull Legs', tag: 'plan', focus: 'A full week, rotates itself', muscles: ['Push', 'Pull', 'Legs'], photo: 'press', hidden: true,
     items: [], days: ['push', 'pull', 'legs'],
     guide: guide('Each day starts with 5 minutes of easy cardio and light sets of the first lift.', 'Skipping the leg day, adding weight before the reps are there.', 'Run it twice a week for 6 days, or once for 3 days. Rest at least one day a week.'),
   },
@@ -86,12 +86,12 @@ export const TEMPLATES: DayTemplate[] = [
   },
   // Used by Push Pull Legs and by Kairo's suggested splits.
   {
-    id: 'push', name: 'Push', tag: 'gym', focus: 'Chest, shoulders, triceps', muscles: ['Chest', 'Shoulders', 'Triceps'], photo: 'press', hidden: true,
+    id: 'push', name: 'Push', tag: 'gym', focus: 'Chest, shoulders, triceps', muscles: ['Chest', 'Shoulders', 'Triceps'], photo: 'press',
     items: [i('bench-press', 4, '6–8', 150), i('overhead-press', 3, '8–10', 120), i('incline-db-press', 3, '10', 90), i('lateral-raise', 3, '12–15', 60), i('triceps-pushdown', 3, '12', 60)],
     guide: guide('Arm circles and 2 light sets of bench press.', 'Flared elbows, arching on the overhead press.', 'Doorway chest stretch, 30 seconds each side.'),
   },
   {
-    id: 'pull', name: 'Pull', tag: 'gym', focus: 'Back, rear delts, biceps', muscles: ['Back', 'Rear delts', 'Biceps'], photo: 'gymrack', hidden: true,
+    id: 'pull', name: 'Pull', tag: 'gym', focus: 'Back, rear delts, biceps', muscles: ['Back', 'Rear delts', 'Biceps'], photo: 'gymrack',
     items: [i('deadlift', 3, '5', 180), i('pull-up', 3, '6–10', 120), i('barbell-row', 3, '8–10', 120), i('face-pull', 3, '15', 60), i('db-curl', 3, '10–12', 60)],
     guide: guide('Light rows and 2 warm-up sets of deadlift.', 'Rounding your back on deadlifts, swinging curls.', 'Dead hang for 20 seconds, then a hamstring stretch.'),
   },

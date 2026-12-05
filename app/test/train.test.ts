@@ -29,11 +29,11 @@ describe('exercise library', () => {
 });
 
 describe('day templates', () => {
-  it('lists templates by filter, plans also under Gym, hidden ones never', () => {
-    assert.deepEqual(listTemplates('plan').map((t) => t.id), ['ppl']);
-    assert.ok(listTemplates('gym').some((t) => t.id === 'ppl'));
-    assert.ok(!listTemplates('all').some((t) => t.hidden));
-    assert.equal(listTemplates('all').length, 8);
+  it('lists templates by filter, hidden ones never (the PPL plan is now Push, Pull and Legs days)', () => {
+    assert.deepEqual(listTemplates('plan').map((t) => t.id), []);
+    assert.ok(!listTemplates('all').some((t) => t.id === 'ppl' || t.hidden));
+    for (const id of ['push', 'pull', 'legs']) assert.ok(listTemplates('gym').some((t) => t.id === id), id);
+    assert.equal(listTemplates('all').length, 9);
   });
   it('changes sets by level and estimates minutes', () => {
     const squat = { exerciseId: 'back-squat', sets: 4, reps: '6–8', rest: 150 };

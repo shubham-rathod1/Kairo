@@ -13,12 +13,14 @@ import { confirm } from '@/lib/confirm';
 import { decimalInput } from '@/lib/numbers';
 import { isTrainingQuest } from '@/lib/quests';
 import { bestBefore, clock, isRecord, lastTime, recordGain, recordsIn, setLabel, shownWeight, toKg, type LoggedSet, type LoggedWorkout, type Unit } from '@/lib/train/sets';
+import { newItem, restLabel } from '@/lib/train/items';
+import { demoFor } from '@/lib/train/media';
 import { allWorkouts, resolveExercise } from '@/lib/train/start';
 import { useGame } from '@/store/game';
 import { useItems } from '@/store/items';
-import { finishedExercises, useLiveWorkout, type LiveExercise } from '@/store/live-workout';
+import { changedFrom, finishedExercises, useLiveWorkout, type LiveExercise } from '@/store/live-workout';
 import { useLogs } from '@/store/logs';
-import { toastSaved } from '@/store/toast';
+import { toastSaved, toastUndo } from '@/store/toast';
 import { useTrain } from '@/store/train';
 import { alpha, fonts, layout, radius, space, useTheme } from '@/theme';
 
@@ -33,7 +35,8 @@ export default function WorkoutScreen() {
   const unit = useTrain((s) => s.unit);
   const setUnit = useTrain((s) => s.setUnit);
   const [now, setNow] = useState(() => Date.now());
-  const [demo, setDemo] = useState<string | null>(null);
+  // The open exercise shows its demo when it has one; tapping the button flips that.
+  const [hidden, setHidden] = useState<Record<string, boolean>>({});
   const buzzed = useRef<number | null>(null);
   // History is read once when the screen opens; it does not change while training.
   const history = useMemo<LoggedWorkout[]>(() => allWorkouts(), []);
@@ -86,9 +89,20 @@ export default function WorkoutScreen() {
     if (live.routineId) useTrain.getState().markRoutineDone(live.routineId);
     const records = Object.keys(recordsIn(w as LoggedWorkout, history)).length;
     const cleared = useGame.getState().autoComplete(isTrainingQuest);
+    // Added or removed exercises today: offer once to keep that in the saved workout.
+    const routine = live.routineId ? useTrain.getState().routines.find((r) => r.id === live.routineId) : undefined;
+    const keep = routine && changedFrom(live, routine.items) && live.exercises.length > 0 ? live.exercises : null;
     act.discard();
     router.back();
     toastSaved(records ? `Workout saved · ${records} new record${records === 1 ? '' : 's'}` : 'Workout saved', cleared);
+    if (routine && keep) {
+      confirm(`Update ${routine.name}?`, `You changed its exercises today. Keep this list for next time?`, 'Keep changes', () => {
+        const byId = new Map(routine.items.map((it) => [it.exerciseId, it]));
+        const items = keep.flatMap((e) => (e.exerciseId ? [byId.get(e.exerciseId) ?? { ...newItem(e.exerciseId, e.track === 'time'), sets: Math.max(1, e.sets.filter((x) => !x.warm).length) }] : []));
+        useTrain.getState().patchRoutine(routine.id, { items });
+        toastSaved(`${routine.name} updated`, null);
+      });
+    }
   };
 
   return (
@@ -131,8 +145,8 @@ export default function WorkoutScreen() {
               count={live.exercises.length}
               unit={unit}
               history={history}
-              showDemo={demo === e.key}
-              onDemo={() => setDemo(demo === e.key ? null : e.key)}
+              showDemo={!!demoFor(e.exerciseId) !== !!hidden[e.key]}
+              onDemo={() => setHidden((h) => ({ ...h, [e.key]: !h[e.key] }))}
               onUnit={() => setUnit(unit === 'kg' ? 'lb' : 'kg')}
             />
           ) : (
@@ -223,7 +237,7 @@ function ActiveExercise({ e, index, count, unit, history, showDemo, onDemo, onUn
             <AppText variant="bodySmall" color="onSurfaceVariant">
               {index + 1} of {count}
               {e.target ? ` · Goal ${e.target}` : ''}
-              {e.rest ? ` · rest ${e.rest >= 120 ? `${Math.round(e.rest / 30) / 2} min` : `${e.rest} s`}` : ''}
+              {e.rest ? ` · rest ${restLabel(e.rest)}` : ''}
             </AppText>
           </View>
           <Pressable accessibilityRole="button" accessibilityLabel={showDemo ? 'Hide demo' : 'Show demo'} accessibilityState={{ expanded: showDemo }} hitSlop={6} onPress={onDemo} style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: showDemo ? c.accentSoft : c.surfaceContainerHigh }}>
@@ -252,6 +266,7 @@ function ActiveExercise({ e, index, count, unit, history, showDemo, onDemo, onUn
           ) : null}
           <Head w={64}>{e.track === 'time' ? 'Sec' : 'Reps'}</Head>
           <View style={{ width: 40 }} />
+          {e.sets.length > 1 ? <View style={{ width: 28 }} /> : null}
         </View>
         {e.sets.map((s, i) => {
           const label = s.warm ? 'W' : String(++n);
@@ -263,11 +278,9 @@ function ActiveExercise({ e, index, count, unit, history, showDemo, onDemo, onUn
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.xxs, borderRadius: radius.sm, backgroundColor: s.done ? c.accentSoft : 'transparent' }}>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={s.warm ? `Warm-up set. Make it a work set` : `Set ${label}. Long press for warm-up, or to remove`}
+                  accessibilityLabel={s.warm ? `Warm-up set, not counted. Tap to make it a work set` : `Set ${label}. Long press to make it a warm-up`}
                   onPress={() => (s.warm ? act.updateSet(e.key, i, { warm: false }) : undefined)}
-                  onLongPress={() =>
-                    confirm(`Set ${label}`, 'Mark it as a warm-up (not counted), or remove it.', s.warm ? 'Remove set' : 'Make warm-up', () => (s.warm ? act.removeSet(e.key, i) : act.updateSet(e.key, i, { warm: true })))
-                  }
+                  onLongPress={() => (s.warm ? undefined : confirm(`Set ${label} a warm-up?`, 'Warm-up sets are not counted in totals or records.', 'Make warm-up', () => act.updateSet(e.key, i, { warm: true })))}
                   style={{ width: 32, alignItems: 'center' }}>
                   <AppText variant="label" style={{ color: s.warm ? c.accentText : c.onSurface }}>
                     {label}
@@ -290,6 +303,20 @@ function ActiveExercise({ e, index, count, unit, history, showDemo, onDemo, onUn
                   style={{ width: 40, height: 40, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: s.done ? c.accent : c.surfaceContainerHigh, borderWidth: s.done ? 0 : 1.5, borderColor: c.outlineVariant }}>
                   {s.done ? <Icon name="check" size={18} color={c.onAccent} /> : null}
                 </Pressable>
+                {e.sets.length > 1 ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={s.warm ? 'Remove warm-up set' : `Remove set ${label}`}
+                    hitSlop={{ top: 8, bottom: 8, left: 2, right: 8 }}
+                    onPress={() => {
+                      const removed = e.sets[i]!;
+                      act.removeSet(e.key, i);
+                      toastUndo(s.warm ? 'Warm-up set removed' : `Set ${label} removed`, () => act.insertSet(e.key, i, removed));
+                    }}
+                    style={{ width: 28, height: 40, alignItems: 'center', justifyContent: 'center' }}>
+                    <Icon name="close" size={16} color={c.onSurfaceVariant} />
+                  </Pressable>
+                ) : null}
               </View>
               {record ? (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs, alignSelf: 'flex-start', marginLeft: 40, paddingHorizontal: space.sm, height: 26, borderRadius: radius.full, backgroundColor: c.accentSoft }}>
@@ -304,6 +331,9 @@ function ActiveExercise({ e, index, count, unit, history, showDemo, onDemo, onUn
           );
         })}
         <Button label="Add set" variant="text" icon="add" onPress={() => act.addSet(e.key)} />
+        <AppText variant="bodySmall" color="onSurfaceVariant" style={{ textAlign: 'center' }}>
+          Only ticked sets are saved. Hold a set number to make it a warm-up.
+        </AppText>
       </View>
     </Surface>
   );

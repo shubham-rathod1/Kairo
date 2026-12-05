@@ -13,23 +13,29 @@ import { confirm } from '@/lib/confirm';
 import { leaveLogger } from '@/lib/nav';
 import { num } from '@/lib/format';
 import { itemKey, orderItems, searchItems } from '@/lib/items';
-import { weekKey } from '@/lib/progress';
 import { isTrainingQuest } from '@/lib/quests';
-import { useGame } from '@/store/game';
+import { shownWeight, toKg, type Unit } from '@/lib/train/sets';
+import { useGame, useToday } from '@/store/game';
 import { useItems } from '@/store/items';
 import { useLogs, visible, type Exercise } from '@/store/logs';
 import { toastSaved } from '@/store/toast';
+import { useTrain } from '@/store/train';
 import { space, useTheme } from '@/theme';
 import { decimalInput } from '@/lib/numbers';
 
 const COMMON = ['Squat', 'Bench press', 'Deadlift', 'Overhead press', 'Barbell row', 'Pull-up', 'Push-up', 'Lunge', 'Plank', 'Run'];
 
+/** `kg` holds the weight as typed, in the user's unit (kg or lb). */
 type Row = { name: string; sets: string; reps: string; kg: string };
 const blank = (name = ''): Row => ({ name, sets: '3', reps: '10', kg: '' });
+/** A logged exercise as the form shows it, weight in the user's unit. */
+const rowOf = (e: { name: string; sets: number; reps: number; weightKg: number }, unit: Unit): Row => ({ name: e.name, sets: String(e.sets), reps: String(e.reps), kg: e.weightKg ? shownWeight(e.weightKg, unit) : '' });
+const sameRow = (a: Row, b: Row) => a.name.trim() === b.name.trim() && num(a.sets) === num(b.sets) && num(a.reps) === num(b.reps) && a.kg.trim() === b.kg.trim();
 
 export default function LogWorkout() {
   const c = useTheme();
-  const plan = useGame((s) => s.plan);
+  const unit = useTrain((s) => s.unit);
+  const { training } = useToday();
   const autoComplete = useGame((s) => s.autoComplete);
   const add = useLogs((s) => s.add);
   const updateLog = useLogs((s) => s.update);
@@ -38,12 +44,9 @@ export default function LogWorkout() {
   const { id, from } = useLocalSearchParams<{ id?: string; from?: string }>();
   const existing = useLogs((s) => (id ? s.workouts[id] : undefined));
   const editing = !!existing && !existing.deleted;
-  const doneThisWeek = useLogs((s) => visible(s.workouts).filter((w) => weekKey(new Date(w.at)) === weekKey()).length);
-  const split = plan?.training.split ?? ['Workout'];
-  const [title, setTitle] = useState(existing?.title ?? split[doneThisWeek % split.length] ?? 'Workout');
-  const [rows, setRows] = useState<Row[]>(
-    existing?.exercises.length ? existing.exercises.map((e) => ({ name: e.name, sets: String(e.sets), reps: String(e.reps), kg: e.weightKg ? String(e.weightKg) : '' })) : [blank()],
-  );
+  // A new log is named after today's workout (Train), else "Workout".
+  const [title, setTitle] = useState(existing?.title ?? (training && !training.rest ? training.name : 'Workout'));
+  const [rows, setRows] = useState<Row[]>(existing?.exercises.length ? existing.exercises.map((e) => rowOf(e, unit)) : [blank()]);
 
   const saved = useItems((s) => s.exercises);
   const saveExercise = useItems((s) => s.saveExercise);
@@ -63,7 +66,7 @@ export default function LogWorkout() {
   const last = useMemo(() => (editing ? undefined : visible(workouts).find((w) => itemKey(w.title) === itemKey(title) && w.exercises.length)), [workouts, title, editing]);
   const fromSaved = (name: string): Row => {
     const s = saved[itemKey(name)];
-    return s ? { name: s.name, sets: String(s.sets), reps: String(s.reps), kg: s.weightKg ? String(s.weightKg) : '' } : blank(name);
+    return s ? rowOf(s, unit) : blank(name);
   };
 
   const update = (i: number, patch: Partial<Row>) => setRows((r) => r.map((x, j) => (j === i ? { ...x, ...patch } : x)));
@@ -84,11 +87,11 @@ export default function LogWorkout() {
       canSubmit={title.trim().length > 0 && valid.length > 0}
       missing={!title.trim() ? 'Name the workout, e.g. Push or Legs' : 'Add at least one exercise with its sets'}
       onSubmit={() => {
-        // An exercise left as it was keeps its set-by-set log from a live workout.
+        // An exercise left as it was keeps its set-by-set log from a live workout (compared as shown, so
+        // a kg value seen in lb is not changed by rounding). Weights typed in lb are saved in kg.
         const exercises: Exercise[] = valid.map((r) => {
-          const e: Exercise = { name: r.name.trim(), sets: num(r.sets), reps: num(r.reps), weightKg: num(r.kg) };
-          const before = existing?.exercises.find((x) => x.name === e.name && x.sets === e.sets && x.reps === e.reps && x.weightKg === e.weightKg);
-          return before ?? e;
+          const before = existing?.exercises.find((x) => sameRow(rowOf(x, unit), r));
+          return before ?? { name: r.name.trim(), sets: num(r.sets), reps: num(r.reps), weightKg: toKg(num(r.kg), unit) };
         });
         if (editing) {
           updateLog('workouts', existing.id, { title: title.trim(), exercises });
@@ -124,7 +127,7 @@ export default function LogWorkout() {
           variant="tonal"
           size="sm"
           icon="refresh"
-          onPress={() => setRows(last.exercises.map((e) => ({ name: e.name, sets: String(e.sets), reps: String(e.reps), kg: e.weightKg ? String(e.weightKg) : '' })))}
+          onPress={() => setRows(last.exercises.map((e) => rowOf(e, unit)))}
         />
       ) : null}
       <QuickPicks
@@ -167,7 +170,7 @@ export default function LogWorkout() {
                 <TextField label="Reps" value={r.reps} onChangeText={(v) => update(i, { reps: v.replace(/\D/g, '') })} keyboardType="number-pad" maxLength={3} />
               </View>
               <View style={{ flex: 1.2 }}>
-                <TextField label="Weight" value={r.kg} onChangeText={(v) => update(i, { kg: decimalInput(v, { comma: 'decimal' }) })} keyboardType="decimal-pad" maxLength={6} suffix="kg" />
+                <TextField label="Weight" value={r.kg} onChangeText={(v) => update(i, { kg: decimalInput(v, { comma: 'decimal' }) })} keyboardType="decimal-pad" maxLength={6} suffix={unit} />
               </View>
             </View>
           </View>

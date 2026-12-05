@@ -13,7 +13,7 @@ import { radius, space, useTheme } from '@/theme';
 
 const ROWS: { id: ReminderId; icon: IconName; title: string; body: string }[] = [
   { id: 'morning', icon: 'bolt', title: 'Daily quests', body: 'Every morning: what is on today and the XP at stake' },
-  { id: 'workout', icon: 'train', title: 'Training days', body: 'Only on your split days, skipped once you log a workout' },
+  { id: 'workout', icon: 'train', title: 'Training days', body: 'Only on days your workouts are set for, skipped once you log one' },
   { id: 'meals', icon: 'fuel', title: 'Meal check', body: 'Skipped once you hit your protein target' },
   { id: 'streak', icon: 'flame', title: 'Streak saver', body: 'Only when quests are still open that evening' },
   { id: 'money', icon: 'wallet', title: 'Weekly money review', body: 'Sundays: spending against this month’s budget' },

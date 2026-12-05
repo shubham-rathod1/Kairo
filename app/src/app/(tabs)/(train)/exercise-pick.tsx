@@ -1,30 +1,39 @@
+import { Image } from 'expo-image';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
+import { Button } from '@/components/button';
 import { Chip } from '@/components/chip';
 import { FormScreen } from '@/components/form-screen';
 import { Icon } from '@/components/icon';
 import { Surface } from '@/components/section';
 import { TextField } from '@/components/text-field';
 import { ExerciseDemo } from '@/components/train-bits';
-import { EQUIPMENT, MUSCLES, TRACKS, cleanExerciseName, exerciseKey, searchExercises, type Equipment, type ExerciseDef, type Muscle, type Track } from '@/lib/train/catalog';
+import { EQUIPMENT, MUSCLES, TRACKS, cleanExerciseName, exerciseKey, findExercise, searchExercises, type Equipment, type ExerciseDef, type Muscle, type Track } from '@/lib/train/catalog';
+import { addPicked, newItem } from '@/lib/train/items';
+import { demoFor } from '@/lib/train/media';
 import { addToLive } from '@/lib/train/start';
-import { useRoutineDraft } from '@/store/routine-draft';
 import { toastSaved } from '@/store/toast';
 import { useTrain } from '@/store/train';
 import { layout, radius, space, useTheme } from '@/theme';
 
 type To = 'live' | 'routine' | 'library';
 
-/** Add exercise: search the library and your own first; if it is not there, create it. */
+/**
+ * Add exercise: search the library and your own first; if it is not there, create it. For a workout
+ * (to=routine, id) tap several and add them at once; during a live workout one tap adds it.
+ */
 export default function ExercisePick() {
   const c = useTheme();
-  const { to = 'library' } = useLocalSearchParams<{ to?: To }>();
+  const insets = useSafeAreaInsets();
+  const { to = 'library', id } = useLocalSearchParams<{ to?: To; id?: string }>();
   const custom = useTrain((s) => s.custom);
   const addCustom = useTrain((s) => s.addCustom);
-  const addToDraft = useRoutineDraft((s) => s.add);
+  const routine = useTrain((s) => (id ? s.routines.find((r) => r.id === id) : undefined));
+  const [picked, setPicked] = useState<string[]>([]);
   const [query, setQuery] = useState('');
   const [muscle, setMuscle] = useState<Muscle | null>(null);
   const [open, setOpen] = useState<string | null>(null);
@@ -44,10 +53,21 @@ export default function ExercisePick() {
       toastSaved(`${def.name} added`, null);
       router.back();
     } else if (to === 'routine') {
-      addToDraft(def.id, def.track === 'time');
-      router.back();
+      setPicked((p) => (p.includes(def.id) ? p.filter((x) => x !== def.id) : [...p, def.id]));
     } else setOpen(open === def.id ? null : def.id);
   };
+  /** Adds the picked exercises to the workout (skipping ones it has) and goes back. */
+  const addToRoutine = (ids: string[]) => {
+    const r = id ? useTrain.getState().routines.find((x) => x.id === id) : undefined;
+    if (!r) return router.back();
+    const mine = useTrain.getState().custom;
+    const items = addPicked(r.items, ids, (eid) => newItem(eid, findExercise(eid, mine)?.track === 'time'));
+    const added = items.length - r.items.length;
+    useTrain.getState().patchRoutine(r.id, { items });
+    toastSaved(added ? `${added} exercise${added === 1 ? '' : 's'} added to ${r.name}` : 'Already in this workout', null);
+    router.back();
+  };
+  const inRoutine = new Set(routine?.items.map((i) => i.exerciseId) ?? []);
 
   if (creating) {
     const clean = cleanExerciseName(name);
@@ -64,7 +84,8 @@ export default function ExercisePick() {
             toastSaved(`${def.name} saved`, null);
             setCreating(false);
             setQuery(def.name);
-          } else use(def);
+          } else if (to === 'routine') addToRoutine([...picked, def.id]);
+          else use(def);
         }}>
         <Stack.Screen options={{ title: '' }} />
         <TextField label="Name" value={name} onChangeText={setName} autoCapitalize="sentences" maxLength={40} />
@@ -82,71 +103,97 @@ export default function ExercisePick() {
   }
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: c.background }} contentContainerStyle={{ padding: layout.gutter, paddingBottom: space.xxxl, gap: space.lg }} keyboardShouldPersistTaps="handled" contentInsetAdjustmentBehavior="automatic">
-      <Stack.Screen options={{ title: to === 'library' ? 'Exercises' : 'Add Exercise' }} />
-      <TextField label="Search exercises" value={query} onChangeText={setQuery} placeholder="Name, muscle or equipment" autoCapitalize="none" autoFocus={to !== 'library'} />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }} style={{ marginHorizontal: -layout.gutter }} keyboardShouldPersistTaps="handled">
-        <View style={{ width: layout.gutter - space.sm }} />
-        <Chip label="All" selected={!muscle} onPress={() => setMuscle(null)} />
-        {MUSCLES.map((m) => (
-          <Chip key={m} label={m} selected={muscle === m} onPress={() => setMuscle(muscle === m ? null : m)} />
-        ))}
-        <View style={{ width: layout.gutter - space.sm }} />
-      </ScrollView>
-
-      {query.trim().length >= 2 && !exact ? (
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => {
-            setName(cleanExerciseName(query));
-            if (muscle) setMus(muscle);
-            setCreating(true);
-          }}
-          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg, borderRadius: radius.xl, borderWidth: 1.5, borderStyle: 'dashed', borderColor: c.outline, opacity: pressed ? 0.8 : 1 })}>
-          <Icon name="add" size={20} color={c.onSurface} />
-          <View style={{ flex: 1, gap: space.xxs }}>
-            <AppText variant="titleSmall">Create “{cleanExerciseName(query)}”</AppText>
-            <AppText variant="bodySmall" color="onSurfaceVariant">
-              Not in the list? Add it as your own
-            </AppText>
-          </View>
-        </Pressable>
-      ) : null}
-
-      <AppText variant="labelSmall" color="onSurfaceVariant">
-        {query.trim() ? (matches.length ? 'CLOSE MATCHES' : 'NO MATCHES') : 'ALL EXERCISES'}
-      </AppText>
-      {matches.length ? (
-        <Surface padded={false}>
-          {matches.map((m, i) => (
-            <View key={m.id} style={{ borderTopWidth: i ? 1 : 0, borderTopColor: c.hairline }}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={to === 'library' ? `${m.name}, show how` : `Add ${m.name}`}
-                onPress={() => use(m)}
-                android_ripple={{ color: c.ripple }}
-                style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingLeft: space.lg, paddingRight: space.md, minHeight: 60 }}>
-                <View style={{ flex: 1, gap: space.xxs, paddingVertical: space.md }}>
-                  <AppText variant="titleSmall">{m.name}</AppText>
-                  <AppText variant="bodySmall" color="onSurfaceVariant">
-                    {m.muscle} · {m.equipment}
-                    {m.custom ? ' · yours' : ''}
-                  </AppText>
-                </View>
-                <View style={{ width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surfaceContainerHighest }}>
-                  <Icon name={to === 'library' ? (open === m.id ? 'collapse' : 'expand') : 'add'} size={16} color={c.onSurface} />
-                </View>
-              </Pressable>
-              {open === m.id ? (
-                <View style={{ paddingHorizontal: space.lg, paddingBottom: space.lg }}>
-                  <ExerciseDemo def={m} />
-                </View>
-              ) : null}
-            </View>
+    <View style={{ flex: 1, backgroundColor: c.background }}>
+      <ScrollView style={{ flex: 1, backgroundColor: c.background }} contentContainerStyle={{ padding: layout.gutter, paddingBottom: space.xxxl, gap: space.lg }} keyboardShouldPersistTaps="handled" contentInsetAdjustmentBehavior="automatic">
+        <Stack.Screen options={{ title: to === 'library' ? 'Exercises' : to === 'routine' && routine ? `Add to ${routine.name}` : 'Add Exercise' }} />
+        <TextField label="Search exercises" value={query} onChangeText={setQuery} placeholder="Name, muscle or equipment" autoCapitalize="none" autoFocus={to !== 'library'} />
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }} style={{ marginHorizontal: -layout.gutter }} keyboardShouldPersistTaps="handled">
+          <View style={{ width: layout.gutter - space.sm }} />
+          <Chip label="All" selected={!muscle} onPress={() => setMuscle(null)} />
+          {MUSCLES.map((m) => (
+            <Chip key={m} label={m} selected={muscle === m} onPress={() => setMuscle(muscle === m ? null : m)} />
           ))}
-        </Surface>
+          <View style={{ width: layout.gutter - space.sm }} />
+        </ScrollView>
+
+        {query.trim().length >= 2 && !exact ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              setName(cleanExerciseName(query));
+              if (muscle) setMus(muscle);
+              setCreating(true);
+            }}
+            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg, borderRadius: radius.xl, borderWidth: 1.5, borderStyle: 'dashed', borderColor: c.outline, opacity: pressed ? 0.8 : 1 })}>
+            <Icon name="add" size={20} color={c.onSurface} />
+            <View style={{ flex: 1, gap: space.xxs }}>
+              <AppText variant="titleSmall">Create “{cleanExerciseName(query)}”</AppText>
+              <AppText variant="bodySmall" color="onSurfaceVariant">
+                Not in the list? Add it as your own
+              </AppText>
+            </View>
+          </Pressable>
+        ) : null}
+
+        <AppText variant="labelSmall" color="onSurfaceVariant">
+          {query.trim() ? (matches.length ? 'CLOSE MATCHES' : 'NO MATCHES') : 'ALL EXERCISES'}
+        </AppText>
+        {matches.length ? (
+          <Surface padded={false}>
+            {matches.map((m, i) => {
+              const demo = demoFor(m.id);
+              const have = to === 'routine' && inRoutine.has(m.id);
+              const on = picked.includes(m.id);
+              return (
+                <View key={m.id} style={{ borderTopWidth: i ? 1 : 0, borderTopColor: c.hairline }}>
+                  <Pressable
+                    accessibilityRole={to === 'routine' ? 'checkbox' : 'button'}
+                    accessibilityState={to === 'routine' ? { checked: on || have, disabled: have } : undefined}
+                    accessibilityLabel={to === 'library' ? `${m.name}, show how` : to === 'routine' ? `${m.name}${have ? ', already in this workout' : ''}` : `Add ${m.name}`}
+                    disabled={have}
+                    onPress={() => use(m)}
+                    android_ripple={{ color: c.ripple }}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.md, minHeight: 64, backgroundColor: on ? c.accentSoft : 'transparent', opacity: have ? 0.5 : 1 }}>
+                    {demo ? (
+                      <Image source={demo.source} autoplay={false} contentFit="cover" style={{ width: 72, height: 40, borderRadius: 10, backgroundColor: c.surfaceContainerHigh }} accessibilityIgnoresInvertColors />
+                    ) : (
+                      <View style={{ width: 72, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surfaceContainerHigh }}>
+                        <Icon name="train" size={16} color={c.onSurfaceVariant} />
+                      </View>
+                    )}
+                    <View style={{ flex: 1, gap: space.xxs, paddingVertical: space.md }}>
+                      <AppText variant="titleSmall">{m.name}</AppText>
+                      <AppText variant="bodySmall" color="onSurfaceVariant">
+                        {have ? 'In this workout' : `${m.muscle} · ${m.equipment}${m.custom ? ' · yours' : ''}`}
+                      </AppText>
+                    </View>
+                    {to === 'routine' ? (
+                      <View style={{ width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: on || have ? c.accent : 'transparent', borderWidth: on || have ? 0 : 2, borderColor: c.outline }}>
+                        {on || have ? <Icon name="check" size={14} color={c.onAccent} /> : null}
+                      </View>
+                    ) : (
+                      <View style={{ width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surfaceContainerHighest }}>
+                        <Icon name={to === 'library' ? (open === m.id ? 'collapse' : 'expand') : 'add'} size={16} color={c.onSurface} />
+                      </View>
+                    )}
+                  </Pressable>
+                  {open === m.id ? (
+                    <View style={{ paddingHorizontal: space.lg, paddingBottom: space.lg }}>
+                      <ExerciseDemo def={m} />
+                    </View>
+                  ) : null}
+                </View>
+              );
+            })}
+          </Surface>
+        ) : null}
+      </ScrollView>
+      {to === 'routine' ? (
+        <View style={{ paddingHorizontal: layout.gutter, paddingTop: space.md, paddingBottom: insets.bottom + space.md, backgroundColor: c.background, borderTopWidth: 1, borderTopColor: c.hairline }}>
+          <Button label={picked.length ? `Add ${picked.length} exercise${picked.length === 1 ? '' : 's'}` : 'Tick the exercises to add'} fullWidth disabled={!picked.length} onPress={() => addToRoutine(picked)} />
+        </View>
       ) : null}
-    </ScrollView>
+    </View>
   );
 }
 

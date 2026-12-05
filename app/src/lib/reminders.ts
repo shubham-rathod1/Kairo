@@ -5,13 +5,14 @@ import { money } from '@/lib/format';
 import { getNotifications } from '@/lib/notifications';
 import { dayKey, levelFromXp, weekKey } from '@/lib/progress';
 import { planQuestAlarms } from '@/lib/quest-alarms';
-import { trainedDays } from '@/lib/quests';
+import { levelOf } from '@/lib/train/templates';
+import { workoutOn } from '@/lib/train/week';
 import { periodAdds } from '@/lib/quest-edits';
 import { useAuth } from '@/store/auth';
 import { billsOf, periodKey, streak, useGame } from '@/store/game';
 import { useLogs, visible } from '@/store/logs';
 import { useQuestAlarms } from '@/store/quest-alarms';
-import { useTrain, withUserTraining } from '@/store/train';
+import { useTrain, weekRoutines } from '@/store/train';
 import { useReminders, type ReminderId } from '@/store/reminders';
 import { NOTIFICATION_ACCENT } from '@/theme/accents';
 
@@ -27,17 +28,6 @@ export const BILL_PAY_ACTION = 'pay';
 const DAYS_AHEAD = 14;
 /** Morning reminders on these days ahead read as a gentle comeback. Opening the app pushes them out again. */
 const COMEBACK_DAYS = new Set([3, 7, 13]);
-
-/** Weekdays (0 = Sunday) we treat as training days for a given split length. */
-const TRAINING_DAYS: Record<number, number[]> = {
-  1: [3],
-  2: [2, 5],
-  3: [1, 3, 5],
-  4: [1, 2, 4, 5],
-  5: [1, 2, 3, 4, 5],
-  6: [1, 2, 3, 4, 5, 6],
-  7: [0, 1, 2, 3, 4, 5, 6],
-};
 
 type Planned = { id: ReminderId; date: Date; title: string; body: string; url: string };
 
@@ -62,14 +52,13 @@ export function planReminders(now = new Date()): Planned[] {
     .filter((m) => m.day === today)
     .reduce((n, m) => n + m.proteinG, 0);
   const target = game.plan.diet.dailyProteinG;
-  const split = withUserTraining(game.plan, useTrain.getState()).training.split;
-  const trainingDays = TRAINING_DAYS[Math.min(7, split.length)] ?? [1, 3, 5];
+  const train = useTrain.getState();
+  const week = weekRoutines(train, game.plan, train.level ?? levelOf(game.profile?.trainingLevel));
   const xpToday = daily.reduce((n, q) => n + q.xp, 0);
   const { level } = levelFromXp(game.totalXp);
   const currentStreak = streak(game.activeDays);
 
-  // Name each training day from the same next-split-day rule as the Train tab, one step per training day.
-  let splitStep = trainedDays(workouts);
+  // Training days are the weekdays the user gave their workouts (Train), named after that workout.
   const out: Planned[] = [];
   for (let d = 0; d < DAYS_AHEAD; d++) {
     const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d);
@@ -85,9 +74,9 @@ export function planReminders(now = new Date()): Planned[] {
       push({ id: 'morning', date: at('morning'), title: 'Your daily quests are up', body: `${daily.length} quests, ${xpToday} XP on the table. Level ${level} is waiting.`, url: '/' });
     }
 
-    if (trainingDays.includes(day.getDay()) && !(isToday && trainedToday)) {
-      const name = split[splitStep % split.length];
-      splitStep++;
+    const planned = workoutOn(week, day);
+    if (planned && !(isToday && trainedToday)) {
+      const name = planned.name;
       push({ id: 'workout', date: at('workout'), title: name ? `Training day: ${name}` : 'Training day', body: 'Log it when you are done for +25 Strength XP.', url: '/train' });
     }
 
@@ -268,7 +257,7 @@ export function startReminders() {
     if (s.status !== prev.status) soon();
   });
   useTrain.subscribe((s, prev) => {
-    if (s.split !== prev.split) soon();
+    if (s.split !== prev.split || s.routines !== prev.routines) soon();
   });
   AppState.addEventListener('change', (state) => {
     if (state === 'active') soon();

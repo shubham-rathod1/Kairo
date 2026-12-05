@@ -30,6 +30,17 @@ export function loggerFor(q: Q): LoggerRoute | null {
 export type TrainingDay = { name: string; index: number; rest: boolean };
 
 /**
+ * Today from the user's week: the workout that has today's weekday, or a rest day when none does. Null
+ * when no workout has days yet (the plan's split is used then). A training quest already ticked always shows.
+ */
+export function weekTrainingDay(workouts: { name: string; days?: number }[], today: Date): TrainingDay | null {
+  if (!workouts.some((w) => w.days)) return null;
+  const index = (today.getDay() + 6) % 7;
+  const w = workouts.find((x) => !!x.days && (x.days & (1 << index)) !== 0);
+  return w ? { name: w.name, index, rest: false } : { name: 'Rest', index, rest: true };
+}
+
+/**
  * How many different days have a workout, optionally only days before `beforeDay`. The split moves on
  * one step per training day, never resets on Monday, and two logs on one day count once.
  */
@@ -59,9 +70,14 @@ export function trainingDay(plan: Pick<Plan, 'training'>, workoutsBeforeToday: n
  * A daily quest set to repeat on some days only (its day mask) is hidden on the other days.
  * A quest already ticked in its period always stays, so earned XP never vanishes from the list.
  */
-export function questsForToday<T extends Q>(quests: T[], plan: Pick<Plan, 'training' | 'diet'> | null, ctx: { workoutsBeforeToday: number; workedOutToday: boolean; splitBefore?: number; isDone: (q: T) => boolean; today?: Date }): T[] {
+export function questsForToday<T extends Q>(
+  quests: T[],
+  plan: Pick<Plan, 'training' | 'diet'> | null,
+  ctx: { workoutsBeforeToday: number; workedOutToday: boolean; splitBefore?: number; isDone: (q: T) => boolean; today?: Date; day?: TrainingDay | null },
+): T[] {
   const today = ctx.today ?? new Date();
-  const day = plan ? trainingDay(plan, ctx.workoutsBeforeToday, ctx.workedOutToday, ctx.splitBefore) : null;
+  // `day`: today's workout from the user's week (Train), which wins over the plan's older split.
+  const day = ctx.day !== undefined ? ctx.day : plan ? trainingDay(plan, ctx.workoutsBeforeToday, ctx.workedOutToday, ctx.splitBefore) : null;
   const out: T[] = [];
   for (const q of quests) {
     const done = ctx.isDone(q);

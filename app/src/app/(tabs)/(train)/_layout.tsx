@@ -13,9 +13,7 @@ export default function Layout() {
       <Stack.Screen name="train" options={{ title: 'Train', headerShown: false }} />
       <Stack.Screen name="log-workout" options={{ title: 'Log Workout', presentation: 'modal' }} />
       <Stack.Screen name="workout" options={{ headerShown: false, presentation: 'fullScreenModal', gestureEnabled: false }} />
-      <Stack.Screen name="template" options={{ headerShown: false }} />
-      <Stack.Screen name="split" options={{ title: '' }} />
-      <Stack.Screen name="routine" options={{ title: '', presentation: 'modal' }} />
+      <Stack.Screen name="routine" options={{ headerShown: false }} />
       <Stack.Screen name="exercise-pick" options={{ title: 'Add Exercise', presentation: 'modal' }} />
       <Stack.Screen name="history" options={{ title: 'History' }} />
     </Stack>

@@ -30,9 +30,10 @@ import {
 } from '@/lib/quest-edits';
 import { dayActive, mergeProgress, planIdMap, pruneRemoved, pruneTicks, remapById, remapDone, remapTicks, tickKey, type Tick } from '@/lib/progress-merge';
 import { useDayKey } from '@/lib/use-day';
-import { isTrainingQuest, questsForToday, trainedDays, trainingDay, type TrainingDay } from '@/lib/quests';
+import { isTrainingQuest, questsForToday, weekTrainingDay, type TrainingDay } from '@/lib/quests';
+import { levelOf } from '@/lib/train/templates';
 import { useLogs, visible } from '@/store/logs';
-import { useTrain, withUserTraining } from '@/store/train';
+import { useTrain, weekRoutines } from '@/store/train';
 import { useQuestAlarms } from '@/store/quest-alarms';
 
 /** `base` is the plan's title when the user renamed the quest; `days` and `image` are the user's repeat days and picture. */
@@ -481,23 +482,28 @@ export function useToday(): { quests: ActiveQuest[]; training: TrainingDay | nul
   const done = useGame((s) => s.done);
   const workouts = useLogs((s) => s.workouts);
   const today = useDayKey();
-  // The user's own split (Train > Your split) names today's training quest; Kairo's plan is the fallback.
+  // The user's week (Train: each workout has its weekdays) names today's training quest.
+  const routines = useTrain((s) => s.routines);
   const userSplit = useTrain((s) => s.split);
   const userDays = useTrain((s) => s.daysPerWeek);
-  const plan = useMemo(() => (basePlan ? withUserTraining(basePlan, { split: userSplit, daysPerWeek: userDays }) : null), [basePlan, userSplit, userDays]);
+  const seeded = useTrain((s) => s.seeded);
+  const userLevel = useTrain((s) => s.level);
+  const trainingLevel = useGame((s) => s.profile?.trainingLevel);
+  const plan = basePlan;
+  const week = useMemo(() => weekRoutines({ routines, split: userSplit, daysPerWeek: userDays, seeded }, basePlan, userLevel ?? levelOf(trainingLevel)), [routines, userSplit, userDays, seeded, basePlan, userLevel, trainingLevel]);
   return useMemo(() => {
     const all = visible(workouts);
-    const week = all.filter((w) => weekKey(new Date(w.at)) === weekKey());
-    const workedOutToday = week.some((w) => w.day === today);
-    const workoutsBeforeToday = week.filter((w) => w.day !== today).length;
-    const splitBefore = trainedDays(all, today);
+    const workedOutToday = all.some((w) => w.day === today);
+    // Days trained this week before today (two logs on one day count once).
+    const workoutsBeforeToday = new Set(all.filter((w) => w.day !== today && weekKey(new Date(`${w.day}T12:00:00`)) === weekKey()).map((w) => w.day)).size;
     const isDone = (q: ActiveQuest) => (done[periodKey(q)] ?? []).includes(q.id);
+    const training = weekTrainingDay(week, new Date());
     return {
-      quests: applyOrder(questsForToday(applyPeriodEdits(quests, periodEdits, nowKeys()), plan, { workoutsBeforeToday, workedOutToday, splitBefore, isDone }), order),
-      training: plan ? trainingDay(plan, workoutsBeforeToday, workedOutToday, splitBefore) : null,
+      quests: applyOrder(questsForToday(applyPeriodEdits(quests, periodEdits, nowKeys()), plan, { workoutsBeforeToday, workedOutToday, isDone, day: training }), order),
+      training,
       workedOutToday,
     };
-  }, [quests, periodEdits, order, plan, done, workouts, today]);
+  }, [quests, periodEdits, order, plan, done, workouts, today, week]);
 }
 
 /** The quest list with today's and this week's one-off edits applied (before the split-day rules). */

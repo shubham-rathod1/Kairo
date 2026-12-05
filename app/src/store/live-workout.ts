@@ -25,6 +25,8 @@ type LiveState = {
   updateSet: (key: string, i: number, patch: Partial<LiveSet>) => void;
   addSet: (key: string) => void;
   removeSet: (key: string, i: number) => void;
+  /** Put a removed set back where it was (Undo). */
+  insertSet: (key: string, i: number, set: LiveSet) => void;
   /** Tick or untick a set. Ticking starts the rest timer. */
   toggleSet: (key: string, i: number) => void;
   addRest: (secs: number) => void;
@@ -56,6 +58,15 @@ const toLive = (seed: Seed): LiveExercise => ({
   rest: seed.item?.rest ?? DEFAULT_REST,
   sets: seedSets(seed),
 });
+
+/**
+ * Did the exercises change from the saved workout this session started from (added, removed or
+ * reordered)? Then Finish offers to keep the change.
+ */
+export function changedFrom(w: Pick<LiveWorkout, 'exercises'>, items: { exerciseId: string }[]): boolean {
+  const now = w.exercises.map((e) => e.exerciseId ?? '');
+  return now.length !== items.length || now.some((id, i) => id !== items[i]!.exerciseId);
+}
 
 /** The workout as it will be saved: done sets with reps only, exercises with at least one. */
 export function finishedExercises(w: LiveWorkout): LoggedExercise[] {
@@ -102,6 +113,7 @@ export const useLiveWorkout = create<LiveState>()(
             return { ...e, sets: [...e.sets, { kg: prev?.kg ?? 0, reps: prev?.reps ?? 10, done: false }].slice(0, 15) };
           }),
         removeSet: (key, i) => mapEx(key, (e) => (e.sets.length > 1 ? { ...e, sets: e.sets.filter((_, j) => j !== i) } : e)),
+        insertSet: (key, i, s) => mapEx(key, (e) => ({ ...e, sets: [...e.sets.slice(0, i), s, ...e.sets.slice(i)].slice(0, 15) })),
         toggleSet: (key, i) => {
           const w = get().live;
           const e = w?.exercises.find((x) => x.key === key);
