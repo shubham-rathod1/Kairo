@@ -12,7 +12,8 @@ import { InfoRow } from '@/components/info-row';
 import { MoneyBasics, MoneyCheck } from '@/components/money-check';
 import { MonthStart } from '@/components/month-start';
 import { ShowMore } from '@/components/fold';
-import { EmptyRow, LogRow } from '@/components/log-row';
+import { CountRow } from '@/components/count-row';
+import { EmptyRow } from '@/components/log-row';
 import { AddQuestRow } from '@/components/quest-row';
 import { TabScreen } from '@/components/screen';
 import { Segmented } from '@/components/segmented';
@@ -25,11 +26,10 @@ import { confirm } from '@/lib/confirm';
 import { dayLabel } from '@/lib/format';
 import { PAGE } from '@/lib/list-view';
 import { useGame } from '@/store/game';
-import { isExpenseQuest } from '@/lib/quests';
-import { withQty } from '@/lib/repeat';
-import { dayKey } from '@/lib/progress';
-import { addAnother, useLogs } from '@/store/logs';
-import { toastSaved } from '@/store/toast';
+import { countLess, countMore } from '@/lib/log-entry';
+import { qtyOf } from '@/lib/repeat';
+import { useLogs } from '@/store/logs';
+import { toastSaved, toastUndo } from '@/store/toast';
 import { useMonthMoney } from '@/store/month-money';
 import { STAT_COLORS, alpha, radius, space, useTheme } from '@/theme';
 
@@ -50,6 +50,7 @@ export default function WealthScreen() {
   const plan = useGame((s) => s.plan);
   const profile = useGame((s) => s.profile);
   const remove = useLogs((s) => s.remove);
+  const restore = useLogs((s) => s.restore);
   const m = useMonthMoney();
   const [tab, setTab] = useState<Tab>('bills');
   const [shown, setShown] = useState(PAGE);
@@ -162,34 +163,39 @@ export default function WealthScreen() {
             {expenses >= 3 ? ` · safe per day ${fmt.format(Math.max(0, free) / Math.max(1, daysLeft))}` : ''}
           </AppText>
           <Surface padded={false}>
-            {dailyTxns.length === 0 ? <EmptyRow icon="wallet" text="Log every expense for a week and you'll see exactly where your money goes. Tap an entry later to fix or delete it." /> : null}
+            {dailyTxns.length === 0 ? <EmptyRow icon="wallet" text="Log every expense for a week and you'll see exactly where your money goes. Tap an entry to fix it, swipe left to delete it." /> : null}
             {dailyTxns.slice(0, shown).map((t, i) => (
-              <LogRow
+              <CountRow
                 key={t.id}
                 icon={t.type === 'income' ? 'income' : 'expense'}
+                unit="time"
                 tint={t.type === 'income' ? c.success : GOLD}
-                title={withQty(t.note || t.category, t)}
+                title={t.note || t.category}
                 body={`${t.category} · ${dayLabel(t.day)}`}
                 value={`${t.type === 'income' ? '+' : '−'}${fmt.format(t.amount)}`}
                 valueColor={t.type === 'income' ? 'success' : 'onSurface'}
-                onPress={() => router.push({ pathname: '/log-money', params: { id: t.id } })}
-                // Plus on today's entries only: "Coffee" again becomes "Coffee ×2" with the amount added.
-                onAdd={
-                  t.day === dayKey()
-                    ? () => {
-                        const n = addAnother('transactions', t.id);
-                        toastSaved(`${t.note || t.category} ×${n} today`, t.type === 'expense' ? useGame.getState().autoComplete(isExpenseQuest) : null);
-                      }
-                    : undefined
-                }
-                onDelete={() =>
-                  confirm(`Delete this ${t.type}?`, `${fmt.format(t.amount)} · ${t.note || t.category}. Your budget and spending check update straight away.`, 'Delete', () => remove('transactions', t.id))
-                }
+                qty={qtyOf(t)}
                 divider={i > 0}
+                onPress={() => router.push({ pathname: '/log-money', params: { id: t.id } })}
+                // The same counter as Fuel's meals: "Coffee" again is ×2 with the amount added.
+                onAdd={() => {
+                  const r = countMore('transactions', t.id);
+                  if (r.cleared) toastSaved(`${t.note || t.category} ×${r.qty}`, r.cleared);
+                }}
+                onLess={() => countLess('transactions', t.id)}
+                onDelete={() => {
+                  remove('transactions', t.id);
+                  toastUndo(`${t.note || t.category} deleted`, () => restore('transactions', t.id));
+                }}
               />
             ))}
           </Surface>
           <ShowMore total={dailyTxns.length} shown={Math.min(shown, dailyTxns.length)} onMore={() => setShown((n) => n + PAGE)} />
+          {dailyTxns.length ? (
+            <AppText variant="bodySmall" color="onSurfaceVariant">
+              Swipe left on an entry to delete it. At 1, the minus becomes a bin.
+            </AppText>
+          ) : null}
         </View>
       ) : null}
 

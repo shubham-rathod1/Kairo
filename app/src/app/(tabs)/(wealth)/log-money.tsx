@@ -10,18 +10,18 @@ import { Icon } from '@/components/icon';
 import { QuickPicks } from '@/components/quick-picks';
 import { Segmented } from '@/components/segmented';
 import { TextField } from '@/components/text-field';
-import { billFor, billPayment, currentBills } from '@/lib/bill-actions';
+import { billPayment, currentBills } from '@/lib/bill-actions';
+import { editMoneyEntry, logMoneyEntry } from '@/lib/log-entry';
 import { confirm } from '@/lib/confirm';
 import { leaveLogger } from '@/lib/nav';
 import { money, num } from '@/lib/format';
 import { lastCategoryFor, orderItems, searchItems, type SavedMoney } from '@/lib/items';
-import { dayKey } from '@/lib/progress';
 import { isExpenseQuest } from '@/lib/quests';
-import { qtyOf, repeatTxn } from '@/lib/repeat';
+import { qtyOf } from '@/lib/repeat';
 import { QtyStepper } from '@/components/qty-stepper';
 import { useGame } from '@/store/game';
 import { useItems } from '@/store/items';
-import { addAnother, useLogs, visible } from '@/store/logs';
+import { useLogs } from '@/store/logs';
 import { toastSaved } from '@/store/toast';
 import { decimalInput } from '@/lib/numbers';
 import { radius, space, useTheme } from '@/theme';
@@ -36,7 +36,6 @@ export default function LogMoney() {
   const currency = useGame((s) => s.profile?.currency ?? 'INR');
   const autoComplete = useGame((s) => s.autoComplete);
   const add = useLogs((s) => s.add);
-  const update = useLogs((s) => s.update);
   const remove = useLogs((s) => s.remove);
   // With an id this screen edits that entry; without one it adds a new one.
   // billId: paying a bill whose amount changes each month; this screen asks for the real amount.
@@ -58,7 +57,6 @@ export default function LogMoney() {
     setQty(next);
   };
   const saved = useItems((s) => s.money);
-  const saveMoney = useItems((s) => s.saveMoney);
   const [now] = useState(() => Date.now());
   const [picked, setPicked] = useState<string | null>(null);
   // Entries logged on this visit with "Save and add another".
@@ -71,40 +69,24 @@ export default function LogMoney() {
   }, [saved, type, note, picked, now]);
   const label = (m: SavedMoney) => `${m.note} ${fmt.format(m.amount)} · ${m.category}`;
   const logEntry = (data: { type: 'expense' | 'income'; amount: number; category: string; note?: string; qty?: number }, stay = false) => {
+    let what = data.note || data.category;
     if (editing) {
-      update('transactions', existing.id, data);
+      // Changed to match another entry that day, it joins that row instead of leaving two.
+      editMoneyEntry(existing.id, data);
       toastSaved('Entry updated', null);
     } else if (paying && payRow) {
       add('transactions', { ...billPayment(paying, data.amount, currentBills().month), ...(data.note ? { note: data.note } : {}) });
       toastSaved(`${paying.name} paid`, autoComplete(isExpenseQuest));
     } else {
-      // "Rent" while the Rent bill is unpaid: this is that bill's payment, so it ticks the bill instead of counting twice.
-      const bill = data.type === 'expense' ? billFor(data.note, data.category, data.amount) : null;
-      if (bill) {
-        add('transactions', { ...data, billId: bill.billId, billMonth: bill.billMonth });
-        toastSaved(`${bill.name} marked paid`, autoComplete(isExpenseQuest));
-        if (stay) {
-          setLoggedNow((l) => [...l, bill.name]);
-          setAmount('');
-          setNote('');
-          setPicked(null);
-          return;
-        }
-        leaveLogger(from);
-        return;
-      }
-      // The same entry again today (a second coffee) counts on the first row instead of a new one.
-      const again = repeatTxn(visible(useLogs.getState().transactions), data, dayKey());
-      let times = 1;
-      if (again) times = addAnother('transactions', again.id);
-      else add('transactions', data);
-      // An entry with a note joins Quick Picks, so next time it is one tap.
-      saveMoney({ type: data.type, amount: data.amount, category: data.category, note: data.note ?? '' });
-      const what = times > 1 ? `${data.note || data.category} ×${times} today` : data.type === 'expense' ? 'Expense saved' : 'Income saved';
-      toastSaved(what, data.type === 'expense' ? autoComplete(isExpenseQuest) : null);
+      // One path for every log (lib/log-entry): "Rent" while the Rent bill is unpaid pays that bill, and the
+      // same entry again today counts on the first row ("Coffee ×2") instead of a new one.
+      const res = logMoneyEntry({ type: data.type, amount: data.amount, category: data.category, ...(data.note ? { note: data.note } : {}) });
+      if (res.bill) what = res.bill;
+      const times = qtyOf(res.row);
+      toastSaved(res.bill ? `${res.bill} marked paid` : times > 1 ? `${what} ×${times} today` : data.type === 'expense' ? 'Expense saved' : 'Income saved', res.cleared);
     }
     if (stay) {
-      setLoggedNow((l) => [...l, data.note || data.category]);
+      setLoggedNow((l) => [...l, what]);
       setAmount('');
       setNote('');
       setPicked(null);

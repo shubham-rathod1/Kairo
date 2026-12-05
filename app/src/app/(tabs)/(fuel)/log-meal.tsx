@@ -16,12 +16,12 @@ import { foodsFor } from '@/lib/foods';
 import { foodChanged, itemKey, orderItems, searchItems } from '@/lib/items';
 import { num } from '@/lib/format';
 import { dayKey } from '@/lib/progress';
-import { isProteinQuest } from '@/lib/quests';
+import { editMealEntry, logMealEntry, proteinCheck } from '@/lib/log-entry';
 import { qtyOf, repeatMeal } from '@/lib/repeat';
 import { QtyStepper } from '@/components/qty-stepper';
-import { useGame } from '@/store/game';
+import { useGame, type ActiveQuest } from '@/store/game';
 import { useItems } from '@/store/items';
-import { addAnother, useLogs, visible } from '@/store/logs';
+import { useLogs, visible } from '@/store/logs';
 import { toastSaved } from '@/store/toast';
 import { radius, space, useTheme } from '@/theme';
 import { decimalInput } from '@/lib/numbers';
@@ -29,10 +29,6 @@ import { decimalInput } from '@/lib/numbers';
 export default function LogMeal() {
   const c = useTheme();
   const diet = useGame((s) => s.profile?.diet ?? 'any');
-  const target = useGame((s) => s.plan?.diet.dailyProteinG ?? null);
-  const autoComplete = useGame((s) => s.autoComplete);
-  const add = useLogs((s) => s.add);
-  const update = useLogs((s) => s.update);
   const remove = useLogs((s) => s.remove);
   // With an id this screen edits that meal; without one it logs a new one.
   const { id, from } = useLocalSearchParams<{ id?: string; from?: string }>();
@@ -103,25 +99,24 @@ export default function LogMeal() {
   const changedSaved = foodChanged(savedFood, Math.round(num(calories)), Math.round(num(protein)));
   // The same meal already logged today: saving adds these servings to it.
   const todayMeals = useLogs((s) => s.meals);
-  const sameToday = !editing && name.trim() ? repeatMeal(visible(todayMeals), { name, proteinG: Math.round(num(protein)), calories: Math.round(num(calories)) }, dayKey()) : undefined;
+  const sameToday = !editing && name.trim() ? repeatMeal(visible(todayMeals), { name }, dayKey()) : undefined;
 
   const logMeal = (data: { name: string; proteinG: number; calories: number; qty?: number }, stay = false) => {
-    // The same meal again today (a second coffee) counts on the first row: "Coffee ×2", not two rows.
+    // One path for every log (lib/log-entry): the same meal again today counts on the first row, "Coffee ×2".
     const servings = Math.max(1, data.qty ?? 1);
-    const totals = { name: data.name, proteinG: Math.round(data.proteinG * servings), calories: Math.round(data.calories * servings), ...(servings > 1 || editing ? { qty: servings } : {}) };
-    let times = servings;
-    if (editing) update('meals', existing.id, totals);
-    else {
-      const again = repeatMeal(visible(useLogs.getState().meals), data, dayKey());
-      if (again) times = addAnother('meals', again.id, servings);
-      else add('meals', totals);
-    }
-    // New meals join My meals; a known one counts a use and keeps its saved numbers unless the user asked to update them.
-    const known = saved[itemKey(data.name)];
     const one = { name: data.name, proteinG: data.proteinG, calories: data.calories };
-    if (!editing || updateSaved) saveFood(one, { keepValues: !!known && foodChanged(known, one.calories, one.proteinG) && !updateSaved });
-    const today = visible(useLogs.getState().meals).filter((m) => m.day === dayKey());
-    const cleared = target && today.reduce((n, m) => n + m.proteinG, 0) >= target ? autoComplete(isProteinQuest) : null;
+    let times = servings;
+    let cleared: ActiveQuest | null;
+    if (editing) {
+      editMealEntry(existing.id, { name: data.name, proteinG: Math.round(data.proteinG * servings), calories: Math.round(data.calories * servings), qty: servings });
+      // A known one keeps its saved numbers unless the user asked to update them.
+      if (updateSaved) saveFood(one, { keepValues: false });
+      cleared = proteinCheck();
+    } else {
+      const res = logMealEntry(one, { servings, updateSaved });
+      times = res.timesToday;
+      cleared = res.cleared;
+    }
     toastSaved(editing ? 'Meal updated' : times > 1 ? `${data.name} ×${times} today` : 'Meal saved', cleared);
     if (stay) {
       setLoggedNow((l) => [...l, data.name]);

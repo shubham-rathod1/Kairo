@@ -8,7 +8,7 @@ import { Button } from '@/components/button';
 import { InfoRow } from '@/components/info-row';
 import { ShowMore } from '@/components/fold';
 import { EmptyRow } from '@/components/log-row';
-import { MealRow } from '@/components/meal-row';
+import { CountRow } from '@/components/count-row';
 import { ProgressRing } from '@/components/progress-ring';
 import { TabScreen } from '@/components/screen';
 import { TabHint } from '@/components/tab-hint';
@@ -17,9 +17,10 @@ import { PhotoHero, Section, Surface } from '@/components/section';
 import { PHOTOS } from '@/lib/photos';
 import { PAGE } from '@/lib/list-view';
 import { useGame } from '@/store/game';
-import { mealAtQty, qtyOf } from '@/lib/repeat';
-import { addAnother, useLogs, visible, type Meal } from '@/store/logs';
-import { toastUndo } from '@/store/toast';
+import { countLess, countMore } from '@/lib/log-entry';
+import { qtyOf } from '@/lib/repeat';
+import { useLogs, visible } from '@/store/logs';
+import { toastSaved, toastUndo } from '@/store/toast';
 import { STAT_COLORS, alpha, space, useTheme } from '@/theme';
 import { useDayKey } from '@/lib/use-day';
 
@@ -43,7 +44,6 @@ export default function FuelScreen() {
   const table = useLogs((s) => s.meals);
   const remove = useLogs((s) => s.remove);
   const restore = useLogs((s) => s.restore);
-  const update = useLogs((s) => s.update);
   const [shown, setShown] = useState(6);
   const day = useDayKey();
   if (!plan) return null;
@@ -101,17 +101,22 @@ export default function FuelScreen() {
         <Surface padded={false}>
           {today.length === 0 ? <EmptyRow icon="fuel" text="Nothing logged yet today. Every meal moves your Vitality." /> : null}
           {today.slice(0, shown).map((m, i) => (
-            <MealRow
+            <CountRow
               key={m.id}
+              icon="fuel"
+              unit="serving"
               tint={GREEN}
               title={m.name}
               body={`${m.calories.toLocaleString()} kcal · ${m.proteinG} g protein`}
-              value={`${m.proteinG} g`}
               qty={qtyOf(m)}
               divider={i > 0}
               onPress={() => router.push({ pathname: '/log-meal', params: { id: m.id } })}
-              onAdd={() => addAnother('meals', m.id)}
-              onLess={() => update('meals', m.id, mealAtQty(m as Meal, qtyOf(m) - 1))}
+              onAdd={() => {
+                // Silent like before; only a quest it clears (protein target reached) gets a toast.
+                const r = countMore('meals', m.id);
+                if (r.cleared) toastSaved(`${m.name} ×${r.qty}`, r.cleared);
+              }}
+              onLess={() => countLess('meals', m.id)}
               onDelete={() => {
                 remove('meals', m.id);
                 toastUndo(`${m.name} deleted`, () => restore('meals', m.id));
