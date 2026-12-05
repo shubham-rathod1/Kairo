@@ -13,6 +13,7 @@ import { clientErrorRoutes } from './routes/client-errors.js';
 import { authRoutes } from './routes/auth.js';
 import { billingRoutes } from './routes/billing.js';
 import { journalRoutes } from './routes/journal.js';
+import { foodRoutes } from './routes/food.js';
 import { moneyRoutes } from './routes/money.js';
 import { reportRoutes } from './routes/report.js';
 import { meRoutes } from './routes/me.js';
@@ -93,6 +94,7 @@ export async function buildApp() {
   await app.register(journalRoutes, { prefix: '/v1' });
   await app.register(billingRoutes, { prefix: '/v1' });
   await app.register(moneyRoutes, { prefix: '/v1' });
+  await app.register(foodRoutes, { prefix: '/v1' });
   await app.register(reportRoutes, { prefix: '/v1' });
   await app.register(chatRoutes, { prefix: '/v1' });
   await app.register(clientErrorRoutes, { prefix: '/v1' });

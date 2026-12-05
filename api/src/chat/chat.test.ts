@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Plan, Profile } from '../plans/types.js';
-import { buildContext, ChatSchema, checkDraft, quotesPrompt, REFUSAL, screenMessage, SYSTEM, userTurn, type ChatDraft, type ChatInput, type Today } from './chat.js';
+import { APP_GUIDE, buildContext, ChatSchema, checkDraft, kindFrom, quotesPrompt, REFUSAL, screenMessage, SYSTEM, userTurn, type ChatDraft, type ChatInput, type Today } from './chat.js';
 
 const profile: Partial<Profile> = {
   name: 'Asha Rao',
@@ -33,6 +33,9 @@ const today: Today = {
   savedFoods: [{ name: 'Moong dal chilla', proteinG: 14, calories: 220 }],
   savedExercises: [{ name: 'Hindu pushups' }],
   savedMoney: [{ type: 'expense', note: 'Netflix', category: 'Fun', amount: 199 }],
+  mealsToday: [],
+  workoutsToday: [],
+  moneyToday: [],
 };
 const ctx = buildContext(profile, plan, today);
 const msgs = (...texts: string[]): ChatInput['messages'] => texts.map((text, i) => ({ role: i % 2 ? 'assistant' : 'user', text }));
@@ -174,11 +177,107 @@ describe('actions: a fixed list, rebuilt and checked', () => {
   });
   it('meal numbers come from the user or a saved food, never the model', () => {
     expect(run([{ type: 'log_meal', name: 'Moong dal chilla', proteinG: 99, calories: 5 }], 'log my chilla')).toEqual([{ type: 'log_meal', name: 'Moong dal chilla', proteinG: 14, calories: 220 }]);
-    expect(run([{ type: 'log_meal', name: 'Poha', proteinG: 8, calories: 300 }], 'log poha')).toEqual([{ type: 'log_meal', name: 'Poha', proteinG: null, calories: null }]);
+    // Not typed, not saved: the food table's estimate (rules), labelled as one, never the model's numbers.
+    expect(run([{ type: 'log_meal', name: 'Poha', proteinG: 8, calories: 300 }], 'log poha')).toEqual([{ type: 'log_meal', name: 'Poha', proteinG: 5, calories: 270, estimated: true }]);
+    expect(run([{ type: 'log_meal', name: 'Grandma special', proteinG: 8, calories: 300 }], 'log grandma special')).toEqual([{ type: 'log_meal', name: 'Grandma special', proteinG: null, calories: null }]);
     expect(run([{ type: 'log_meal', name: 'Poha', proteinG: 8, calories: 300 }], 'log poha, 8g protein 300 kcal')).toEqual([{ type: 'log_meal', name: 'Poha', proteinG: 8, calories: 300 }]);
   });
   it('at most 3 actions', () => {
     const many = Array.from({ length: 6 }, (_, i) => ({ type: 'save_exercise' as const, name: `Move ${i}` }));
     expect(run(many)).toHaveLength(3);
+  });
+});
+
+describe('whole-app context', () => {
+  const full: Today = {
+    ...today,
+    mealsToday: [{ name: 'Coffee', times: 2, proteinG: 6, calories: 180 }, { name: 'Poha', times: 1, proteinG: 5, calories: 270 }],
+    workoutsToday: [{ title: 'Push day', exercises: ['Bench press', 'Pushups'] }],
+    moneyToday: [{ type: 'expense', name: 'Lunch', times: 1, amount: 250 }],
+    targets: { proteinG: 90, waterGlasses: 8, trainingDaysPerWeek: 4 },
+    waterGlasses: 3,
+    wealth: { leftToSpend: 41250, budget: 50000, spentThisMonth: 8750, billsToPay: 15000, freeAfterBills: 26250, safePerDay: 1050, daysLeft: 25, unpaidBills: [{ name: 'Rent', amount: 15000, dueDay: 5 }], paidBills: ['Netflix'] },
+  };
+  const c = buildContext(profile, plan, full);
+  const reply = (text: string, said: string, t = c) => checkDraft(draft({ reply: text }), t, msgs(said));
+
+  it('sends what was logged today, the targets and Wealth as the tab shows it', () => {
+    const d = c.data as { today: Record<string, unknown>; thisMonthMoney: Record<string, unknown> };
+    expect(d.today.mealsLogged).toEqual([{ name: 'Coffee', times: 2, proteinG: 6, calories: 180 }, { name: 'Poha', times: 1, proteinG: 5, calories: 270 }]);
+    expect(d.today.workoutsLogged).toEqual([{ title: 'Push day', exercises: ['Bench press', 'Pushups'] }]);
+    expect(d.today.moneyLogged).toEqual([{ type: 'expense', name: 'Lunch', times: 1, amount: 250 }]);
+    // Left to spend is the app's number (salary minus spent), not income minus the saving goal.
+    expect(d.thisMonthMoney).toMatchObject({ leftToSpend: 41250, billsStillToPay: 15000, freeAfterBills: 26250, unpaidBills: [{ name: 'Rent', amount: 15000, dueDay: 5 }] });
+    expect(userTurn(c, msgs('what did I eat?'))).toContain('Coffee');
+  });
+  it('can quote the Wealth numbers and what is left of the targets', () => {
+    expect(reply('You have ₹41,250 left to spend and ₹15,000 of bills to pay.', 'how much is left?')).toMatchObject({ status: 'answer', text: 'You have ₹41,250 left to spend and ₹15,000 of bills to pay.' });
+    // 90 g target - 30 g eaten; 8 glasses - 3.
+    expect(reply('You need 60 g more protein and 5 more glasses.', 'what is left today?')).toMatchObject({ text: 'You need 60 g more protein and 5 more glasses.' });
+    expect(reply('You have ₹45,000 left.', 'how much is left?')).toMatchObject({ status: 'unavailable' });
+  });
+  it('an overspend can be said as a positive amount', () => {
+    const over = buildContext(profile, plan, { ...full, wealth: { ...full.wealth!, leftToSpend: -1200 } });
+    expect(reply('You are ₹1,200 over budget.', 'am I over?', over)).toMatchObject({ text: 'You are ₹1,200 over budget.' });
+  });
+  it('the app guide is in the prompt, and repeating it is not a leak', () => {
+    expect(SYSTEM).toContain(APP_GUIDE);
+    expect(quotesPrompt('Tick one when paid and its amount comes off Left to spend.')).toBe(false);
+    expect(quotesPrompt('Set onTopic to false, with an empty reply and no actions')).toBe(true);
+  });
+  it('older phones that send none of it still work', () => {
+    const old = ChatSchema.parse({ messages: [{ role: 'user', text: 'hi' }], today: { quests: [] } });
+    expect(old.today.mealsToday).toEqual([]);
+    expect(() => buildContext(profile, plan, old.today)).not.toThrow();
+  });
+});
+
+describe('repeat logs', () => {
+  const t: Today = { ...today, mealsToday: [{ name: 'Coffee', times: 1, proteinG: 3, calories: 90 }], moneyToday: [{ type: 'expense', name: 'Coffee', times: 1, amount: 50 }] };
+  const c = buildContext(profile, plan, t);
+  const go = (actions: ChatDraft['actions'], ...said: string[]) => checkDraft(draft({ reply: 'Logged your coffee.', actions }), c, msgs(...said));
+
+  it('asks before logging a meal already logged today', () => {
+    const r = go([{ type: 'log_meal', name: 'coffee' }], 'I had coffee');
+    expect(r).toEqual({ status: 'answer', text: 'You already logged “Coffee” today. Want me to log it again?', actions: [] });
+  });
+  it('logs it again when the user says another, a count, or yes after the question', () => {
+    const again = { type: 'log_meal', name: 'Coffee', proteinG: 3, calories: 90 };
+    expect(go([{ type: 'log_meal', name: 'coffee' }], 'had another coffee')).toMatchObject({ actions: [again] });
+    expect(go([{ type: 'log_meal', name: 'coffee' }, { type: 'log_meal', name: 'coffee' }], 'had 2 coffees')).toMatchObject({ actions: [again, again] });
+    expect(go([{ type: 'log_meal', name: 'coffee' }], 'I had coffee', 'You already logged “Coffee” today. Want me to log it again?', 'yes')).toMatchObject({ actions: [again] });
+    // A plain "yes" to something else is not a yes to a repeat.
+    expect(go([{ type: 'log_meal', name: 'coffee' }], 'add a walk quest', 'Want it daily?', 'yes')).toMatchObject({ actions: [] });
+  });
+  it('keeps the new things and asks only about the repeat', () => {
+    const r = go([{ type: 'log_meal', name: 'coffee' }, { type: 'log_meal', name: 'Sandwich' }], 'coffee and a sandwich');
+    expect(r).toMatchObject({ actions: [{ type: 'log_meal', name: 'Sandwich', estimated: true }] });
+    expect(r.status === 'answer' && r.text).toBe('Logged Sandwich. You already logged “Coffee” today. Want me to log it again?');
+  });
+  it('the same expense twice asks; a different amount is a new expense', () => {
+    expect(go([{ type: 'log_money', kind: 'expense', amount: 50, note: 'Coffee', category: 'Food' }], 'spent 50 on coffee')).toMatchObject({ actions: [] });
+    expect(go([{ type: 'log_money', kind: 'expense', amount: 80, note: 'Coffee', category: 'Food' }], 'spent 80 on coffee')).toMatchObject({ actions: [{ amount: 80 }] });
+  });
+});
+
+describe('money kind', () => {
+  const run = (a: ChatDraft['actions'][number], said: string) => {
+    const r = checkDraft(draft({ actions: [a] }), ctx, msgs(said));
+    return r.status === 'answer' ? r.actions[0] : undefined;
+  };
+  it('spent, paid or bought is always an expense, so it comes off Left to spend', () => {
+    expect(run({ type: 'log_money', kind: 'income', amount: 250, category: 'Food' }, 'I spent 250 on lunch')).toMatchObject({ kind: 'expense', amount: 250 });
+    expect(run({ type: 'log_money', amount: 120, category: 'Transport' }, 'paid 120 for auto')).toMatchObject({ kind: 'expense' });
+    expect(run({ type: 'log_money', kind: 'expense', amount: 5000, category: 'Salary' }, 'received 5000 bonus')).toMatchObject({ kind: 'income' });
+  });
+  it('a category alone never pulls in a saved entry of another kind', () => {
+    const c2 = buildContext(profile, plan, { ...today, savedMoney: [{ type: 'income', note: '', category: 'Other', amount: 999 }] });
+    const r = checkDraft(draft({ actions: [{ type: 'log_money', amount: 75, category: 'Other' }] }), c2, msgs('log 75 for parking'));
+    expect(r).toMatchObject({ actions: [{ kind: 'expense', amount: 75, category: 'Other' }] });
+  });
+  it('reads the kind from plain words', () => {
+    expect(kindFrom('I bought shoes for 2000')).toBe('expense');
+    expect(kindFrom('got my salary 50000')).toBe('income');
+    expect(kindFrom('log 200')).toBeNull();
   });
 });

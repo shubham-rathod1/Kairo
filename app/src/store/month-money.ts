@@ -32,3 +32,13 @@ export function useMonthMoney() {
     currency: profile.currency,
   };
 }
+
+/** The same month read straight from the stores, outside React (chat's context and its labels). */
+export function wealthNow() {
+  const { plan, profile, moneySetup } = useGame.getState();
+  if (!plan || !profile) return null;
+  const today = dayKey();
+  const rules = moneyRules(moneySetup, profile.monthlyIncome, plan.money);
+  const view = wealthMonth(visible(useLogs.getState().transactions), billsOf(moneySetup, today.slice(0, 7)), profile.monthlyIncome, rules.addIncome, today);
+  return { ...view, fmt: money(profile.currency) };
+}

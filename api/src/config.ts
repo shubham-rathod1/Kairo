@@ -39,6 +39,11 @@ const Env = z.object({
     .optional()
     .transform((v) => v || undefined),
   GEMINI_MODEL: z.string().default('gemini-3.5-flash-lite'),
+  /** Meal estimates from the model (the sparkle on Log meal) only for trial and Pro. Off: everyone gets them. */
+  FOOD_ESTIMATE_PRO: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
   GEMINI_PAID: z
     .enum(['true', 'false'])
     .default('false')

@@ -13,12 +13,14 @@ const WINDOW_MS: Record<Window, number> = { day: 86_400_000, week: 7 * 86_400_00
  * What each tier gets, per job, over a rolling window. AI is a Pro feature: every new account gets the
  * Pro allowance free for the trial, then needs Kairo Pro. The caps stop any one user running up a bill.
  */
-export const QUOTAS: Record<'journal' | 'coach' | 'refresh' | 'money' | 'report', Record<RuleTier, Rule>> = {
+export const QUOTAS: Record<'journal' | 'coach' | 'refresh' | 'money' | 'report' | 'food', Record<RuleTier, Rule>> = {
   journal: { free: { limit: 0, window: 'day' }, pro: { limit: 5, window: 'day' } },
   coach: { free: { limit: 0, window: 'day' }, pro: { limit: 30, window: 'day' } },
   refresh: { free: { limit: 0, window: 'day' }, pro: { limit: 2, window: 'week' } },
   money: { free: { limit: 0, window: 'day' }, pro: { limit: 3, window: 'day' } },
   report: { free: { limit: 0, window: 'day' }, pro: { limit: 3, window: 'day' } },
+  /** Meal estimates the table could not answer. Free gets them too while FOOD_ESTIMATE_PRO is off. */
+  food: { free: { limit: 15, window: 'day' }, pro: { limit: 40, window: 'day' } },
 };
 
 export type QuotaState = { limit: number; used: number; remaining: number; window: Window; resetsAt: string | null };

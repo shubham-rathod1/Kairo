@@ -1,6 +1,6 @@
 import { Stack, router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
@@ -10,6 +10,7 @@ import { Icon } from '@/components/icon';
 import { QuickPicks } from '@/components/quick-picks';
 import { TextField } from '@/components/text-field';
 import { confirm } from '@/lib/confirm';
+import { estimateMeal } from '@/lib/estimate';
 import { leaveLogger } from '@/lib/nav';
 import { foodsFor } from '@/lib/foods';
 import { foodChanged, itemKey, orderItems, searchItems } from '@/lib/items';
@@ -49,6 +50,27 @@ export default function LogMeal() {
   const [updateSaved, setUpdateSaved] = useState(false);
   // Meals logged on this visit with "Save and add another", so several go in one after another.
   const [loggedNow, setLoggedNow] = useState<string[]>([]);
+  // The sparkle: protein and calories estimated from the name. `note` says it is an estimate, or why not.
+  const [estimating, setEstimating] = useState(false);
+  const nameRef = useRef(name);
+  useEffect(() => {
+    nameRef.current = name;
+  }, [name]);
+  const [note, setNote] = useState<string | null>(null);
+  const canEstimate = name.trim().length >= 2 && !estimating;
+  const estimate = async () => {
+    if (!canEstimate) return;
+    setEstimating(true);
+    const asked = name;
+    const r = await estimateMeal(asked);
+    setEstimating(false);
+    // The name changed while it was thinking: these numbers belong to the old one.
+    if (nameRef.current !== asked) return;
+    if (!r.ok) return setNote(r.message);
+    setProtein(String(r.estimate.proteinG));
+    setCalories(String(r.estimate.calories));
+    setNote(`Estimate for ${r.estimate.portion}. Change it if yours was different.`);
+  };
 
   // My foods first (recent and most used), then the built-in portions for this diet. Typing a name searches both.
   const [now] = useState(() => Date.now());
@@ -93,6 +115,7 @@ export default function LogMeal() {
       setQty(1);
       setPicked(null);
       setUpdateSaved(false);
+      setNote(null);
       return;
     }
     leaveLogger(from);
@@ -151,6 +174,7 @@ export default function LogMeal() {
           if (!f) return;
           setPicked(key);
           setUpdateSaved(false);
+          setNote(null);
           setName(f.name);
           setProtein(String(f.proteinG));
           setCalories(String(f.calories));
@@ -164,16 +188,39 @@ export default function LogMeal() {
               }
         }
       />
-      <TextField
-        label="Meal"
-        value={name}
-        onChangeText={(v) => {
-          setName(v);
-          setPicked(null);
-        }}
-        placeholder="Search or type a new meal"
-        autoCapitalize="sentences"
-      />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+        <View style={{ flex: 1 }}>
+          <TextField
+            label="Meal"
+            value={name}
+            onChangeText={(v) => {
+              setName(v);
+              setPicked(null);
+              setNote(null);
+            }}
+            placeholder="Search or type a new meal"
+            autoCapitalize="sentences"
+          />
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Estimate protein and calories"
+          accessibilityState={{ disabled: !canEstimate, busy: estimating }}
+          disabled={!canEstimate}
+          onPress={() => void estimate()}
+          android_ripple={{ color: c.ripple, borderless: true }}
+          style={({ pressed }) => ({
+            width: 48,
+            height: 48,
+            borderRadius: radius.full,
+            alignItems: 'center',
+            justifyContent: 'center',
+            opacity: name.trim().length >= 2 ? 1 : 0.4,
+            backgroundColor: pressed && process.env.EXPO_OS !== 'android' ? c.surfaceContainerHigh : c.surfaceContainer,
+          })}>
+          {estimating ? <ActivityIndicator color={c.primary} /> : <Icon name="spark" size={22} color={c.primary} />}
+        </Pressable>
+      </View>
       <View style={{ flexDirection: 'row', gap: space.sm }}>
         <View style={{ flex: 1 }}>
           <TextField label="Protein" value={protein} onChangeText={(v) => setProtein(decimalInput(v, { comma: 'decimal', places: 1 }))} keyboardType="decimal-pad" maxLength={4} suffix="g" />
@@ -188,6 +235,11 @@ export default function LogMeal() {
         onChange={(n) => setQty(Math.max(1, n))}
         hint={sameToday ? `Already logged today ×${qtyOf(sameToday)}. Saving adds to it.` : qty > 1 ? 'Protein and calories are for one serving.' : undefined}
       />
+      {note ? (
+        <AppText variant="bodySmall" color="onSurfaceVariant">
+          {note}
+        </AppText>
+      ) : null}
       {changedSaved && savedFood ? (
         <View style={{ alignSelf: 'flex-start' }}>
           <Chip label={`Update saved item (was ${savedFood.proteinG} g · ${savedFood.calories} kcal)`} selected={updateSaved} onPress={() => setUpdateSaved((v) => !v)} />
