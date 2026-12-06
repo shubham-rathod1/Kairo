@@ -11,7 +11,9 @@ mkdir -p backups
 chmod 700 backups
 name="kairo-$(date -u +%F-%H%M).sql.gz"
 tmp="backups/.${name}.part"
-trap 'rm -f "$tmp"' EXIT
+ping_url="$(env_get BACKUP_PING_URL)"
+# Any failure: tell the monitor straight away (<url>/fail) instead of waiting for the missed-ping timeout.
+trap 'rc=$?; rm -f "$tmp"; if [ "$rc" != 0 ] && [ -n "$ping_url" ]; then curl -fsS -m 10 --retry 3 "$ping_url/fail" >/dev/null || true; fi' EXIT
 
 echo "$(date -u +%FT%TZ) dump -> backups/$name"
 docker compose -f docker-compose.prod.yml exec -T db pg_dump -U kairo -d kairo --no-owner --no-privileges | gzip > "$tmp"
@@ -33,7 +35,6 @@ else
   echo "R2 not configured in .env: local copy only" >&2
 fi
 
-# Optional dead-man switch (e.g. a free healthchecks.io check): pinged only when everything above worked.
-ping_url="$(env_get BACKUP_PING_URL)"
+# Dead-man switch (a free Better Stack heartbeat, docs/backups.md): pinged only when everything above worked.
 [ -n "$ping_url" ] && curl -fsS -m 10 --retry 3 "$ping_url" >/dev/null || true
 echo "$(date -u +%FT%TZ) done"

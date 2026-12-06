@@ -8,6 +8,8 @@ import { ZodError } from 'zod';
 
 import { config, isProd } from './config.js';
 import { db } from './db/client.js';
+import { recordRequest } from './lib/metrics.js';
+import { adminRoutes } from './routes/admin.js';
 import { chatRoutes } from './routes/chat.js';
 import { clientErrorRoutes } from './routes/client-errors.js';
 import { authRoutes } from './routes/auth.js';
@@ -113,6 +115,12 @@ export async function buildApp() {
     return reply.code(status).send({ error: status >= 500 ? 'server_error' : 'bad_request', message: status >= 500 ? 'Something went wrong' : err.message });
   });
 
+  // Route pattern (never the raw URL, which can carry ids), status and time: feeds the admin dashboard.
+  app.addHook('onResponse', async (req, reply) => {
+    const pattern = req.routeOptions.url;
+    recordRequest(pattern ? `${req.method} ${pattern}` : 'unmatched', reply.statusCode, reply.elapsedTime);
+  });
+
   app.get('/health', async (_req, reply) => {
     try {
       await db.execute(sql`select 1`);
@@ -133,6 +141,7 @@ export async function buildApp() {
   await app.register(reportRoutes, { prefix: '/v1' });
   await app.register(chatRoutes, { prefix: '/v1' });
   await app.register(clientErrorRoutes, { prefix: '/v1' });
+  await app.register(adminRoutes);
 
   return app;
 }

@@ -40,4 +40,4 @@ Update = copy new code, run the same `up -d --build`. Logs: `docker compose -f d
 
 Nightly dump at 03:30, kept 14 days here and copied to Cloudflare R2 (newest 14 kept there).
 Install: `cp /opt/kairo-api/deploy/kairo-backup.cron /etc/cron.d/kairo-backup`. Restore: `./restore.sh latest` (scratch DB).
-R2 keys, test restore and disaster steps: [docs/backups.md](../../docs/backups.md).
+Emergency runbook (verify, restore, rebuild on a new server): [docs/backups.md](../../docs/backups.md). Monitoring and the admin dashboard: [docs/ops.md](../../docs/ops.md).

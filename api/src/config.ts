@@ -114,6 +114,11 @@ const Env = z.object({
   ),
   /** Support address shown in account emails. Matches LEGAL_CONTACT.email in the app. */
   MAIL_SUPPORT: z.preprocess((v) => (typeof v === 'string' && v.trim() ? v.trim() : undefined), z.string().email().default('support.kairo@nitaraatech.com')),
+  /**
+   * Opens the admin dashboard (/admin) and /v1/admin/stats. At least 32 characters (openssl rand -hex 32).
+   * Unset = both answer 404. Keep it in the password manager with the rest of .env.
+   */
+  ADMIN_TOKEN: z.preprocess((v) => (typeof v === 'string' && v.trim() ? v.trim() : undefined), z.string().min(32, 'ADMIN_TOKEN must be at least 32 characters').optional()),
 });
 
 export const config = Env.parse(process.env);

@@ -1,6 +1,8 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 
+import { recordClientError } from '../lib/metrics.js';
+
 const ErrorReport = z.object({
   message: z.string().max(500),
   stack: z.string().max(4000).optional(),
@@ -18,6 +20,7 @@ const ErrorReport = z.object({
 export const clientErrorRoutes: FastifyPluginAsync = async (app) => {
   app.post('/client-errors', { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (req, reply) => {
     const r = ErrorReport.parse(req.body);
+    recordClientError({ message: r.message, fatal: r.fatal, where: r.where, version: r.version, platform: r.platform });
     req.log.error({ client_error: r }, `client_error ${r.fatal ? 'FATAL ' : ''}${r.message}`);
     return reply.code(204).send();
   });

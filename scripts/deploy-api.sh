@@ -11,6 +11,8 @@ rsync -az -e "ssh -i $KEY" \
   --exclude node_modules --exclude dist --exclude reports --exclude .git \
   --exclude .env --exclude deploy/backups --exclude deploy/certs/ca.key \
   ./ "$HOST:/opt/kairo-api/"
+# The runbooks travel with the server, so they are at hand over ssh when the Mac is not.
+rsync -az -e "ssh -i $KEY" ../docs/backups.md ../docs/ops.md "$HOST:/opt/kairo-api/docs/"
 
 ssh -i "$KEY" "$HOST" 'sh -s' <<'REMOTE'
 set -eu

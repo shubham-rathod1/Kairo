@@ -15,7 +15,7 @@ export const LEGAL_CONTACT = {
   /** The law that governs the terms. */
   country: 'India',
   /** Last change to these texts. */
-  updated: '2 December 2026',
+  updated: '6 December 2026',
 };
 
 export type LegalDoc = 'privacy' | 'terms' | 'delete';
@@ -48,6 +48,7 @@ export const LEGAL: Record<LegalDoc, { title: string; sections: LegalSection[] }
         heading: 'Why we use it',
         paragraphs: [
           'To build your plan, show your progress, sync it across your phones, remind you of your quests, and give AI summaries and tips when you use AI features. We do not sell your data or use it for ads.',
+          'To keep Kairo working and improve it, we count totals across all accounts on our own server, such as how many people signed up or were active on a day, which features are used, and how fast and reliable the server is. We use no third-party analytics or tracking tools for this.',
         ],
       },
       {

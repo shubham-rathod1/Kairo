@@ -105,7 +105,7 @@ if (process.env.DATABASE_URL) {
 async function user(i: number, deadline: number) {
   const ip = `10.${(i >> 16) & 255}.${(i >> 8) & 255}.${i & 255}`;
   const email = `load-${randomUUID()}@kairo.test`;
-  const password = 'load-test-password-1';
+  const password = 'kx7-Qm2v-river-58'; // must pass the password policy (not built from the email)
   await sleep(Math.random() * RAMP_MS); // people don't all sign up in the same millisecond
   const reg = await call('register', '/v1/auth/register', { body: { email, password }, ip });
   if (reg.status !== 201) return;
