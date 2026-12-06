@@ -76,6 +76,9 @@ services:
       - ./certs/server-chain.crt:/certs/server-chain.crt:ro
       - ./certs/server.key:/certs/server.key:ro
       - ./certs/ca.crt:/certs/kairo-ca.crt:ro
+      # Cloudflare origin certificate for the hostname (optional) and the hostname's Caddy block.
+      - ./certs/origin:/certs/origin:ro
+      - ./edge.d:/etc/caddy/edge.d:ro
 
   # Real HTTPS on https://<your-hostname> via Cloudflare Tunnel (no open ports, no certs):  --profile tunnel
   # In Cloudflare: Zero Trust > Networks > Tunnels > create, public hostname -> http://api:4000

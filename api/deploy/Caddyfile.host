@@ -1,0 +1,9 @@
+# kairo-api.nitaraatech.com behind Cloudflare (proxied, SSL mode Full strict) on port 8443.
+# deploy-api.sh copies this to edge.d/kairo-api.caddy once certs/origin/origin.crt and origin.key exist.
+kairo-api.nitaraatech.com:8443 {
+	tls /certs/origin/origin.crt /certs/origin/origin.key
+	encode zstd gzip
+	reverse_proxy api:4000 {
+		header_up X-Forwarded-For {client_ip}
+	}
+}
