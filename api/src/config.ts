@@ -113,7 +113,7 @@ const Env = z.object({
     z.string().default('Kairo <noreply.kairo@nitaraatech.com>'),
   ),
   /** Support address shown in account emails. Matches LEGAL_CONTACT.email in the app. */
-  MAIL_SUPPORT: z.preprocess((v) => (typeof v === 'string' && v.trim() ? v.trim() : undefined), z.string().email().default('support@nitaraatech.com')),
+  MAIL_SUPPORT: z.preprocess((v) => (typeof v === 'string' && v.trim() ? v.trim() : undefined), z.string().email().default('support.kairo@nitaraatech.com')),
 });
 
 export const config = Env.parse(process.env);

@@ -26,7 +26,7 @@ if [ ! -f .env ]; then
   chmod 600 .env
 fi
 docker compose -f docker-compose.prod.yml --profile caddy up -d --build
-(crontab -l 2>/dev/null | grep -q backup.sh) || (crontab -l 2>/dev/null; echo "30 3 * * * /opt/kairo-api/deploy/backup.sh") | crontab -
+cp /opt/kairo-api/deploy/kairo-backup.cron /etc/cron.d/kairo-backup
 sleep 20
 docker compose -f docker-compose.prod.yml ps
 curl -fsS "https://$DOMAIN/health" && echo "  <- API is live at https://$DOMAIN"

@@ -10,7 +10,7 @@ describe('account emails', () => {
       expect(body).toContain('042917');
       expect(body).toMatch(/10 minutes/);
       expect(body).toMatch(/Didn.t ask for this/);
-      expect(body).toContain('support@nitaraatech.com');
+      expect(body).toContain('support.kairo@nitaraatech.com');
     }
   });
 

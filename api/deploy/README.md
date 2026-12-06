@@ -38,5 +38,6 @@ Update = copy new code, run the same `up -d --build`. Logs: `docker compose -f d
 
 ## 5. Backups
 
-`crontab -e` → `30 3 * * * /opt/kairo-api/deploy/backup.sh` (dumps to deploy/backups, keeps 14 days).
-Restore: `gunzip -c backups/kairo-DATE.sql.gz | docker compose -f docker-compose.prod.yml exec -T db psql -U kairo -d kairo`.
+Nightly dump at 03:30, kept 14 days here and copied to Cloudflare R2 (newest 14 kept there).
+Install: `cp /opt/kairo-api/deploy/kairo-backup.cron /etc/cron.d/kairo-backup`. Restore: `./restore.sh latest` (scratch DB).
+R2 keys, test restore and disaster steps: [docs/backups.md](../../docs/backups.md).

@@ -1,0 +1,4 @@
+# Kairo nightly database backup (local + Cloudflare R2). Install: cp /opt/kairo-api/deploy/kairo-backup.cron /etc/cron.d/kairo-backup
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+30 3 * * * root /opt/kairo-api/deploy/backup.sh >> /var/log/kairo-backup.log 2>&1
