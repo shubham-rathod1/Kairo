@@ -3,7 +3,6 @@
   "main": "expo-router/entry",
   "version": "1.0.0",
   "dependencies": {
-    "@expo-google-fonts/chakra-petch": "^0.4.1",
     "@expo/ui": "~56.0.26",
     "@expo/vector-icons": "^15.1.1",
     "@react-native-google-signin/google-signin": "17.0.0",
@@ -34,7 +33,6 @@
     "phosphor-react-native": "^3.0.6",
     "react": "19.2.3",
     "react-dom": "19.2.3",
-    "react-hook-form": "^7.92.0",
     "react-native": "0.85.3",
     "react-native-gesture-handler": "~2.31.1",
     "react-native-purchases": "^11.1.0",
