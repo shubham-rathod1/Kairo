@@ -15,7 +15,7 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://173.212.201.56:8443",
+        "EXPO_PUBLIC_API_URL": "https://kairo-api.nitaraatech.com:8443",
         "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "80138781954-mm01e8etn365gnb5ind1li0n8nofjc7k.apps.googleusercontent.com"
       },
       "ios": {
@@ -29,7 +29,7 @@
         "buildType": "app-bundle"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://173.212.201.56:8443",
+        "EXPO_PUBLIC_API_URL": "https://kairo-api.nitaraatech.com:8443",
         "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "80138781954-mm01e8etn365gnb5ind1li0n8nofjc7k.apps.googleusercontent.com"
       },
       "ios": {},
