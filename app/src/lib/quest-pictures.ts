@@ -58,11 +58,3 @@ export function questPicture(q: { image?: string; stat: Stat }): QuestPicture {
   if (key && key in QUEST_PHOTOS) return { kind: 'photo', source: QUEST_PHOTOS[key as QuestPhoto] };
   return { kind: 'photo', source: STAT_PHOTO[q.stat] };
 }
-
-/** The label of a picture key, for the form's "Picture" row. */
-export function pictureLabel(key: string | undefined): string | undefined {
-  if (!key) return undefined;
-  const groups: Group<string>[] = key.startsWith('icon:') ? ICON_GROUPS : PHOTO_GROUPS;
-  const k = key.startsWith('icon:') ? key.slice(5) : key;
-  return groups.flatMap((g) => g.items).find((i) => i.key === k)?.label;
-}

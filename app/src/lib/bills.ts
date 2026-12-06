@@ -79,9 +79,6 @@ export function ordinal(n: number): string {
   return `${n}${s}`;
 }
 
-/** "Every month on the 10th" / "on the last day". */
-export const dueText = (bill: Pick<Bill, 'day'>) => (bill.day <= 0 ? 'Last day of the month' : `Every month on the ${ordinal(bill.day)}`);
-
 /** This month's bills with their state, most urgent first: late, today, soon, later, then paid by due day. */
 export function billMonth(bills: Bill[], txns: BillTxn[], today: string) {
   const month = today.slice(0, 7);

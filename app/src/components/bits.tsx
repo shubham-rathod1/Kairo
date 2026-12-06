@@ -1,10 +1,9 @@
 import type { ReactNode } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Icon, type IconName } from '@/components/icon';
 import { Surface } from '@/components/section';
-import { dayKey } from '@/lib/progress';
 import { INK, alpha, radius, space, useTheme } from '@/theme';
 
 /** Rounded-square icon on a soft wash of its own colour. */
@@ -85,70 +84,4 @@ export function StatTile({ label, value, unit, hint, icon, color, children }: { 
 
 export function Row({ children, gap = space.md }: { children: ReactNode; gap?: number }) {
   return <View style={{ flexDirection: 'row', gap, alignItems: 'stretch' }}>{children}</View>;
-}
-
-const DAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-
-/** This week, Monday to Sunday: filled flame for active days, ring for today. */
-export function WeekStrip({ activeDays, colors }: { activeDays: string[]; colors: readonly [string, string] }) {
-  const c = useTheme();
-  const active = new Set(activeDays);
-  const now = new Date();
-  const monday = new Date(now);
-  monday.setDate(now.getDate() - ((now.getDay() + 6) % 7));
-  const today = dayKey(now);
-
-  return (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-      {DAY_LETTERS.map((letter, i) => {
-        const d = new Date(monday);
-        d.setDate(monday.getDate() + i);
-        const key = dayKey(d);
-        const on = active.has(key);
-        const isToday = key === today;
-        const future = key > today;
-        return (
-          <View key={key} style={{ alignItems: 'center', gap: space.xs + 2 }}>
-            <AppText variant="labelSmall" color={isToday ? 'onSurface' : 'onSurfaceVariant'} style={{ letterSpacing: 0 }}>
-              {letter}
-            </AppText>
-            <View
-              style={{
-                width: 34,
-                height: 34,
-                borderRadius: radius.full,
-                overflow: 'hidden',
-                alignItems: 'center',
-                justifyContent: 'center',
-                borderWidth: isToday && !on ? 1.5 : 0,
-                borderColor: colors[0],
-                backgroundColor: on ? 'transparent' : future ? 'transparent' : c.surfaceContainerHighest,
-                opacity: future ? 0.45 : 1,
-              }}>
-              {on ? <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: colors[0] }} /> : null}
-              {on ? (
-                <Icon name="flame" size={18} color={INK} />
-              ) : (
-                <AppText variant="label" color="onSurfaceVariant" style={{ fontSize: 12 }}>
-                  {d.getDate()}
-                </AppText>
-              )}
-            </View>
-          </View>
-        );
-      })}
-    </View>
-  );
-}
-
-/** Quiet round action in a tab header (e.g. "log a past workout"): neutral tonal circle, no colour shout. */
-export function RoundAction({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void; colors?: readonly [string, string] }) {
-  const c = useTheme();
-  return (
-    <View style={{ width: 48, height: 48, borderRadius: 24, overflow: 'hidden', backgroundColor: c.surfaceContainer }}>
-      <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} android_ripple={{ color: c.ripple }} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-        <Icon name={icon} size={24} color={c.onSurface} />
-      </Pressable>
-    </View>
-  );
 }

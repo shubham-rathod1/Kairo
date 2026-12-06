@@ -27,19 +27,3 @@ export function InfoRow({ icon, title, body, trailing, divider, tint }: { icon: 
     </View>
   );
 }
-
-export function BigNumber({ label, value, hint }: { label: string; value: string; hint?: string }) {
-  return (
-    <View style={{ gap: space.xs }}>
-      <AppText variant="labelSmall" color="onSurfaceVariant">
-        {label}
-      </AppText>
-      <AppText variant="displaySmall">{value}</AppText>
-      {hint ? (
-        <AppText variant="bodySmall" color="onSurfaceVariant">
-          {hint}
-        </AppText>
-      ) : null}
-    </View>
-  );
-}
