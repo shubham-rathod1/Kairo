@@ -16,7 +16,7 @@
       },
       "env": {
         "EXPO_PUBLIC_API_URL": "https://kairo-api.nitaraatech.com:8443",
-        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "80138781954-mm01e8etn365gnb5ind1li0n8nofjc7k.apps.googleusercontent.com"
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "993949975299-hpgengo54eov75crkmuln5dm1700isjb.apps.googleusercontent.com"
       },
       "ios": {
         "simulator": false
@@ -30,7 +30,7 @@
       },
       "env": {
         "EXPO_PUBLIC_API_URL": "https://kairo-api.nitaraatech.com:8443",
-        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "80138781954-mm01e8etn365gnb5ind1li0n8nofjc7k.apps.googleusercontent.com"
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "993949975299-hpgengo54eov75crkmuln5dm1700isjb.apps.googleusercontent.com"
       },
       "ios": {},
       "channel": "production"
