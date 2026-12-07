@@ -16,6 +16,12 @@ function configure() {
   configured = true;
 }
 
+/** Small debug tail for error messages: Google's code and text, and which client id this bundle carries. */
+function diag(e: { code?: unknown; message?: unknown }) {
+  const msg = typeof e.message === 'string' ? e.message.slice(0, 120) : '';
+  return `(code ${String(e.code)}, client ${WEB_CLIENT_ID.slice(0, 12)}${msg ? `: ${msg}` : ''})`;
+}
+
 /** Opens Google's account picker. Resolves the ID token, or null when the user backs out. */
 export async function googleIdToken(): Promise<string | null> {
   configure();
@@ -32,7 +38,8 @@ export async function googleIdToken(): Promise<string | null> {
       if (e.code === statusCodes.SIGN_IN_CANCELLED || e.code === statusCodes.IN_PROGRESS) return null;
       if (e.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) throw new Error('Google Play services is needed for Google sign-in on this phone.');
       // DEVELOPER_ERROR (10) = the Android OAuth client's SHA-1 or package doesn't match this build.
-      if (String(e.code) === '10' || e.code === 'DEVELOPER_ERROR') throw new Error('Google sign-in is not set up for this build yet. Use email for now.');
+      if (String(e.code) === '10' || e.code === 'DEVELOPER_ERROR') throw new Error(`Google sign-in is not set up for this build yet. Use email for now. ${diag(e)}`);
+      throw new Error(`Google sign-in failed. Please try again. ${diag(e)}`);
     }
     throw e instanceof Error ? e : new Error('Google sign-in failed. Please try again.');
   }
