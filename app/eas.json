@@ -15,7 +15,7 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://kairo-api.nitaraatech.com:8443",
+        "EXPO_PUBLIC_API_URL": "https://kairo-dev-api.nitaraatech.com:8443",
         "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "993949975299-hpgengo54eov75crkmuln5dm1700isjb.apps.googleusercontent.com"
       },
       "ios": {

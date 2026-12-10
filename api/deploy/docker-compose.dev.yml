@@ -1,0 +1,56 @@
+# DEV stack: its own API and its own Postgres, next to prod on the same VPS.
+# Lives in /opt/kairo-api-dev; started by `npm run deploy:dev` (scripts/deploy-api.sh dev).
+# Served at https://kairo-dev-api.nitaraatech.com:8443 through the prod stack's edge (Caddyfile.dev-host).
+# Names are deliberately different from prod (api-dev, db-dev): the api joins prod's network for the edge,
+# and distinct names mean it can never resolve or be mistaken for prod's `api` or `db`.
+name: kairo-dev
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  db-dev:
+    logging: *logging
+    image: postgres:17-alpine
+    restart: unless-stopped
+    mem_limit: 384m
+    environment:
+      POSTGRES_USER: kairo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: kairo_dev
+    volumes:
+      - db-dev-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kairo -d kairo_dev"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [dev]
+
+  api-dev:
+    logging: *logging
+    build: ..
+    restart: unless-stopped
+    mem_limit: 512m
+    depends_on:
+      db-dev:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      DATABASE_URL: postgres://kairo:${POSTGRES_PASSWORD}@db-dev:5432/kairo_dev
+      PG_POOL_MAX: 5
+    networks: [dev, edge]
+
+networks:
+  dev: {}
+  edge:
+    external: true
+    name: kairo_default
+
+volumes:
+  db-dev-data:

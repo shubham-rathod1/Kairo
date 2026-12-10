@@ -2,13 +2,26 @@
   "name": "kairo",
   "private": true,
   "scripts": {
-    "deploy:api": "bash scripts/deploy-api.sh",
-    "build:android": "cd app && EXPO_PUBLIC_API_URL=https://kairo-api.nitaraatech.com:8443 npx eas-cli@latest build --platform android --profile preview --non-interactive",
+    "ship:dev": "bash scripts/deploy-api.sh dev && bash scripts/update-android.sh dev",
+    "deploy:dev": "bash scripts/deploy-api.sh dev",
+    "update:dev": "bash scripts/update-android.sh dev",
+    "build:dev": "cd app && npx eas-cli@latest build --platform android --profile preview --non-interactive",
+    "rollback:dev": "bash scripts/update-android.sh --rollback dev",
+
+    "promote": "bash scripts/promote.sh",
+
+    "deploy:prod": "bash scripts/deploy-api.sh prod",
+    "update:prod": "bash scripts/update-android.sh prod",
+    "release:prod": "bash -c '. scripts/env-guard.sh && require_prod_ready' && cd app && npx eas-cli@latest build --platform android --profile production --auto-submit --non-interactive",
+    "rollback:prod": "bash scripts/update-android.sh --rollback prod",
+
+    "deploy:api": "npm run deploy:prod",
+    "update:android": "bash scripts/update-android.sh prod",
+    "build:android": "npm run build:dev",
+    "release:internal": "npm run release:prod",
+    "rollback:android": "npm run rollback:prod",
     "build:play": "cd app && npx eas-cli@latest build --platform android --profile production --non-interactive",
     "submit:play": "cd app && npx eas-cli@latest submit --platform android --profile production --latest --non-interactive",
-    "release:internal": "cd app && npx eas-cli@latest build --platform android --profile production --auto-submit --non-interactive",
-    "update:android": "bash scripts/update-android.sh",
-    "rollback:android": "bash scripts/update-android.sh --rollback",
     "build:legal": "node --experimental-strip-types --no-warnings scripts/build-legal.mjs"
   }
 }

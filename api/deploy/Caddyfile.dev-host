@@ -1,0 +1,10 @@
+# DEV api behind Cloudflare on the shared :8443 edge. scripts/deploy-api.sh dev copies this to the prod
+# stack's edge.d/kairo-dev-api.caddy and reloads the edge. The api-dev container lives in /opt/kairo-api-dev.
+kairo-dev-api.nitaraatech.com:8443 {
+	tls /certs/origin/origin.crt /certs/origin/origin.key
+	encode zstd gzip
+	header X-Kairo-Env dev
+	reverse_proxy api-dev:4000 {
+		header_up X-Forwarded-For {client_ip}
+	}
+}

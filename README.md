@@ -34,10 +34,12 @@ See `api/README.md` and `app/README.md` for details.
 
 Run these from the repo root:
 
+Dev and prod are separate (API, database, app channel). Full guide: [docs/environments.md](docs/environments.md).
+
 ```bash
-npm run deploy:api                     # sync api/ to the VPS, rebuild the api container, check /health and /v1/report/daily
-npm run build:android                  # new Android APK (EAS, preview profile)
-npm run update:android -- "what changed"   # over-the-air update to the test APK and the Play build
-npm run release:internal                    # new Play build, straight to Internal testing (docs/play-internal-testing.md)
-npm run rollback:android               # roll both channels back to the build's embedded code
+git checkout dev
+npm run ship:dev -- "what changed"     # dev API + OTA update to the test APK
+npm run promote -- "what changed"      # tested dev -> main, prod API + OTA update to the Play build
+npm run build:dev                      # new test APK (native changes)
+npm run release:prod                   # new Play build to Internal testing (native changes, on main)
 ```

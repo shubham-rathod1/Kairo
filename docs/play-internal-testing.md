@@ -1,17 +1,19 @@
 # Shipping Kairo to Play internal testing
 
+This is the **prod** side. Test on dev first: [environments.md](environments.md).
+
 Two kinds of release, both from the repo root on the Mac:
 
 | What changed | Command | How testers get it |
 |---|---|---|
-| Native: new package, `app.json`, plugin, sound, icon, permission | `npm run release:internal` | Play Store update (a few minutes to an hour after the build) |
-| JS only: screens, text, logic, styles | `npm run update:android -- "what changed"` | Next time they open the app, applied on the open after that |
+| Native: new package, `app.json`, plugin, sound, icon, permission | `npm run release:prod` (on `main`) | Play Store update (a few minutes to an hour after the build) |
+| JS only: screens, text, logic, styles | `npm run promote -- "what changed"` (from `dev`) | Next time they open the app, applied on the open after that |
 
-`release:internal` builds the `.aab` on EAS (`production` profile, versionCode bumped automatically) and then uploads it to the **Internal testing** track with status **completed**, so it rolls out straight away. `update:android` sends the same JS update to the `preview` channel (test APK) and the `production` channel (Play build).
+`release:internal` builds the `.aab` on EAS (`production` profile, versionCode bumped automatically) and then uploads it to the **Internal testing** track with status **completed**, so it rolls out straight away. `promote` merges `dev` into `main`, deploys the prod API and sends the JS update to the `production` channel (Play build) only; the test APK (`preview` channel) is dev and gets `npm run update:dev`.
 
 Not sure which one? `runtimeVersion` is a fingerprint of the native code. Run `cd app && npx expo-updates fingerprint:generate --platform android` (or just compare `npx eas-cli@latest update:list` with `build:list`): if the fingerprint differs from the installed build, it needs `release:internal`; an OTA would never reach it.
 
-Other commands: `npm run build:play` (build only), `npm run submit:play` (upload the latest build only), `npm run rollback:android` (both channels back to the JS inside the installed build).
+Other commands: `npm run build:play` (build only), `npm run submit:play` (upload the latest build only), `npm run rollback:prod` (Play build back to the JS inside the installed build).
 
 ## One-time setup (owner does this)
 
