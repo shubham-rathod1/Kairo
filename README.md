@@ -37,6 +37,7 @@ Run these from the repo root:
 ```bash
 npm run deploy:api                     # sync api/ to the VPS, rebuild the api container, check /health and /v1/report/daily
 npm run build:android                  # new Android APK (EAS, preview profile)
-npm run update:android -- "what changed"   # over-the-air update to the preview channel
-npm run rollback:android               # roll the preview channel back to the build's embedded code
+npm run update:android -- "what changed"   # over-the-air update to the test APK and the Play build
+npm run release:internal                    # new Play build, straight to Internal testing (docs/play-internal-testing.md)
+npm run rollback:android               # roll both channels back to the build's embedded code
 ```

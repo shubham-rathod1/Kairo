@@ -47,3 +47,7 @@ example
 # EAS signing credentials (keystore passwords) - never commit
 credentials.json
 credentials/
+
+# Play Console service account key (used by eas submit) - never commit
+.secrets/
+*service-account*.json

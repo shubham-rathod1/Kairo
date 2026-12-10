@@ -43,7 +43,7 @@ Status on 2026-12-03: code done on branch `play-billing`, nothing set up in Play
 3. IAM & Admin > Service accounts > Create: name `revenuecat`. Roles: **Pub/Sub Admin** and **Monitoring Viewer**. Done.
 4. Open it > Keys > Add key > JSON. Keep the downloaded file safe (don't commit it).
 5. Play Console > **Users and permissions > Invite new users**: the service account's email. App permissions for Kairo: View app information, View financial data, Manage orders and subscriptions. Invite.
-6. The same JSON can later be uploaded to EAS (`eas credentials` > Android > Google Service Account) so `npm run submit:play` can upload builds for you.
+6. To let `npm run release:internal` upload builds for you, see [play-internal-testing.md](play-internal-testing.md).
 
 Google can take up to 24 to 36 hours before a new service account works. RevenueCat shows "Valid credentials" when it does.
 

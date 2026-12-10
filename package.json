@@ -6,8 +6,9 @@
     "build:android": "cd app && EXPO_PUBLIC_API_URL=https://kairo-api.nitaraatech.com:8443 npx eas-cli@latest build --platform android --profile preview --non-interactive",
     "build:play": "cd app && npx eas-cli@latest build --platform android --profile production --non-interactive",
     "submit:play": "cd app && npx eas-cli@latest submit --platform android --profile production --latest --non-interactive",
+    "release:internal": "cd app && npx eas-cli@latest build --platform android --profile production --auto-submit --non-interactive",
     "update:android": "bash scripts/update-android.sh",
-    "rollback:android": "cd app && npx eas-cli@latest update:roll-back-to-embedded --channel preview --platform android",
+    "rollback:android": "bash scripts/update-android.sh --rollback",
     "build:legal": "node --experimental-strip-types --no-warnings scripts/build-legal.mjs"
   }
 }
