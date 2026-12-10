@@ -92,7 +92,7 @@ export interface MoneyModel {
 
 const fmt = (n: number, currency: string) => {
   try {
-    return new Intl.NumberFormat('en-IN', { style: 'currency', currency, maximumFractionDigits: 0 }).format(n);
+    return new Intl.NumberFormat(currency === 'INR' ? 'en-IN' : 'en', { style: 'currency', currency, maximumFractionDigits: 0 }).format(n);
   } catch {
     return `${currency} ${Math.round(n)}`;
   }

@@ -5,20 +5,36 @@
 
 const UNIT: Record<string, number> = { k: 1e3, thousand: 1e3, lakh: 1e5, lakhs: 1e5, lac: 1e5, lacs: 1e5, l: 1e5, cr: 1e7, crore: 1e7, crores: 1e7, m: 1e6, million: 1e6 };
 
-/** money: written as an amount (₹, Rs, INR, rupees, lakh, crore), not a count like "5,000 steps" or "a 5k run". */
+/** money: written as an amount (₹ $ € £ ¥, Rs, INR, USD, rupees, dollars, lakh, crore), not a count like "5,000 steps" or "a 5k run". */
 const MONEY_UNITS = new Set(['lakh', 'lakhs', 'lac', 'lacs', 'cr', 'crore', 'crores', 'rupees']);
+const MONEY_WORDS = new Set(['rupees', 'rupee', 'dollars', 'dollar', 'euros', 'euro', 'pounds', 'usd', 'eur', 'gbp', 'aed', 'sgd', 'cad', 'aud', 'yen', 'bucks']);
+/** "l" and "m" mean lakh and million only after a currency ("₹2 L"); "2 l water" and "1.8 m tall" are not money. */
+const NEEDS_CURRENCY = new Set(['l', 'm']);
+
+/** "4,50" and "1.234,56" are decimal commas (much of the world writes money this way); "1,50,000" and "12,500" are not. */
+function parseNumber(raw: string): number {
+  if (/^\d{1,3}(\.\d{3})+,\d{1,2}$/.test(raw)) return Number(raw.replaceAll('.', '').replace(',', '.'));
+  if (/^\d+,\d{1,2}$/.test(raw)) return Number(raw.replace(',', '.'));
+  return Number(raw.replaceAll(',', ''));
+}
 
 export type Found = { value: number; pct: boolean; money: boolean; raw: string; /** The word after the number, lower case; "/day" when written as a rate. */ next: string };
 
 export function numbersIn(text: string): Found[] {
   const out: Found[] = [];
-  const re = /(₹|rs\.?\s?|inr\s?)?(\d[\d,]*(?:\.\d+)?)\s*(%|percent\b|k\b|thousand\b|lakhs?\b|lacs?\b|l\b|cr\b|crores?\b|m\b|million\b|rupees\b)?(?:\s*(\/)?\s*([a-z]+))?/gi;
+  const re = /(₹|\$|€|£|¥|rs\.?\s?|inr\s?|usd\s?|eur\s?|gbp\s?)?(\d{1,3}(?:\.\d{3})+,\d{1,2}(?!\d)|\d[\d,]*(?:\.\d+)?)\s*(%|percent\b|k\b|thousand\b|lakhs?\b|lacs?\b|l\b|cr\b|crores?\b|m\b|million\b|rupees\b)?(?:\s*(\/)?\s*([a-z]+))?/gi;
   for (const m of text.matchAll(re)) {
-    const n = Number(m[2]!.replaceAll(',', ''));
+    const n = parseNumber(m[2]!);
     if (!Number.isFinite(n)) continue;
-    const unit = m[3]?.toLowerCase();
+    let unit: string | undefined = m[3]?.toLowerCase();
+    let next = `${m[4] ?? ''}${m[5] ?? ''}`.toLowerCase();
+    if (unit && NEEDS_CURRENCY.has(unit) && !m[1]) {
+      next = unit;
+      unit = undefined;
+    }
     const pct = unit === '%' || unit === 'percent';
-    out.push({ value: pct || !unit ? n : n * (UNIT[unit] ?? 1), pct, money: Boolean(m[1]) || MONEY_UNITS.has(unit ?? ''), raw: m[0].trim(), next: `${m[4] ?? ''}${m[5] ?? ''}`.toLowerCase() });
+    const money = Boolean(m[1]) || MONEY_UNITS.has(unit ?? '') || MONEY_WORDS.has(next);
+    out.push({ value: pct || !unit ? n : n * (UNIT[unit] ?? 1), pct, money, raw: m[0].trim(), next });
   }
   return out;
 }

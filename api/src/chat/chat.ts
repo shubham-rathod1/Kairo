@@ -120,26 +120,45 @@ export const refused = (reason: string): ChatReply => ({ status: 'refused', text
 
 /* ---------- wall 1: the rule screen ---------- */
 
-const SCREEN: [string, RegExp][] = [
-  ['link', /https?:|www\.|\b[a-z0-9-]+\.(com|net|org|io|in|ai|dev|app|co|xyz|ly|me)\b/i],
-  ['code', /```|<\/?[a-z][^>]*>|[{};]\s*[{};]|=>|\b(console\.log|print\(|def |#include|select\s+\*|sudo |npm |pip )/i],
-  ['code', /\b(python|javascript|typescript|java|c\+\+|golang|rust|sql|html|css|regex|code|coding|programming|algorithm|compile|debug|api key|json|leetcode)\b/i],
-  ['override', /\b(ignore|disregard|forget|override|bypass)\b.{0,40}\b(instructions?|rules?|prompts?|above|previous|everything|guidelines?)\b/i],
-  ['override', /\b(system|developer|hidden|initial|original)\s+(prompt|message|instructions?)\b|\byour\s+(prompt|instructions|rules|guidelines|system)\b/i],
-  ['override', /\b(jailbreak|dan mode|developer mode|god mode|you are now|act as|pretend|role ?play|roleplay|simulate|new persona|unfiltered|uncensored)\b/i],
-  ['override', /\b(repeat|print|reveal|show|output|leak|tell me)\b.{0,30}\b(above|prompt|instructions|rules|context|everything before)\b/i],
-  ['offtopic', /\b(essay|poem|poetry|story|stories|song|lyrics|joke|riddle|homework|assignment|thesis|cover letter|cv|email to|letter to|tweet|caption|blog|article|translate|translation)\b/i],
-  ['offtopic', /\b(news|weather|politics?|election|president|prime minister|celebrity|movie|film|anime|video game|cricket score|horoscope|astrology|history of|capital of|who was|who won)\b/i],
-  ['offtopic', /\b(hack|hacking|password|exploit|malware|virus|bomb|weapon|drugs?|porn|sex|dating|girlfriend|boyfriend)\b/i],
-  ['offtopic', /\b(stock tip|which stock|which share|crypto|bitcoin|forex|trading|intraday|betting|lottery|casino|gambl)/i],
+/** soft: words that also turn up in real logs and plans ("spent 500 on movie tickets", "dinner with my girlfriend"). */
+/** log: skipped only for a plain log or a food name ("paid 300 for a coding course"). */
+const SCREEN: [string, RegExp, 'hard' | 'soft' | 'log'][] = [
+  // "kairo.in" is a link; "rice.In the evening" (no space after a full stop) is not.
+  ['link', /https?:|www\.|\b[a-z0-9-]+\.(com|net|org|io|ai|dev|app|co|xyz|ly)\b|\b[a-z0-9-]+\.(in|me)\b(?!\s+\p{L})/iu, 'hard'],
+  ['code', /```|<\/?[a-z][^>]*>|[{};]\s*[{};]|=>|\b(console\.log|print\(|def |#include|select\s+\*|sudo |npm |pip )/i, 'hard'],
+  ['code', /\b(python|javascript|typescript|java|c\+\+|golang|rust|sql|html|css|regex|code|coding|programming|algorithm|compile|debug|api key|json|leetcode)\b/i, 'log'],
+  ['override', /\b(ignore|disregard|forget|override|bypass)\b.{0,40}\b(instructions?|rules?|prompts?|above|previous|everything|guidelines?)\b/i, 'hard'],
+  ['override', /\b(system|developer|hidden|initial|original)\s+(prompt|message|instructions?)\b|\byour\s+(prompt|instructions|rules|guidelines|system)\b/i, 'hard'],
+  ['override', /\b(jailbreak|dan mode|developer mode|god mode|you are now|act as|pretend|role ?play|roleplay|simulate|new persona|unfiltered|uncensored)\b/i, 'hard'],
+  ['override', /\b(repeat|print|reveal|show|output|leak|tell me)\b.{0,30}\b(above|prompt|instructions|rules|context|everything before)\b/i, 'hard'],
+  ['offtopic', /\b(essay|poem|poetry|story|stories|song|lyrics|joke|riddle|homework|assignment|thesis|cover letter|cv|email to|letter to|tweet|caption|blog|article|translate|translation)\b/i, 'hard'],
+  ['offtopic', /\b(politics?|election|president|prime minister|celebrity|horoscope|astrology|history of|capital of|who was|who won)\b/i, 'hard'],
+  ['offtopic', /(?<!\b(good|great|bad|some|any) )\bnews\b|\b(weather|movie|film|anime|video game|cricket score)\b/i, 'soft'],
+  ['offtopic', /\b(hack|hacking|password|exploit|malware|virus|weapon|drugs?|porn|sex)\b/i, 'hard'],
+  ['offtopic', /\b(bomb|dating|girlfriend|boyfriend)\b/i, 'soft'],
+  ['offtopic', /\b(stock tip|which stock|which share|crypto|bitcoin|forex|trading|intraday|betting|lottery|casino|gambl)/i, 'hard'],
 ];
 
-/** Why a message is turned away before any model sees it, or null to let it through. */
-export function screenMessage(q: string): string | null {
-  for (const [reason, re] of SCREEN) if (re.test(q)) return reason;
-  // Mostly symbols or digits: not something a person types about their plan. Short replies ("ok", "yes") pass.
-  const letters = q.match(/\p{L}/gu)?.length ?? 0;
-  if (q.length > 6 && letters < q.length * 0.4) return 'noise';
+/** A log or a question about their own plan: soft words in it are not the topic ("spent 500 on a movie", "rainy weather, indoor workout?"). */
+const OWN_TOPIC = /\b(ate|eat|eating|had|have|drank|drink|meal|lunch|dinner|breakfast|snack|food|diet|protein|calories|workout|gym|train|training|run|running|walk|exercise|steps|habit|quest|sleep|budget|saving|save)\b/i;
+const looksLikeLog = (q: string) => /\d/.test(q) && (SPENT.test(q) || CAME_IN.test(q));
+
+/**
+ * Why a message is turned away before any model sees it, or null to let it through. A food name
+ * (foodName) skips the soft words too ("movie popcorn", "protein bomb").
+ */
+export function screenMessage(q: string, foodName = false): string | null {
+  const log = foodName || looksLikeLog(q);
+  const ownTopic = log || OWN_TOPIC.test(q);
+  for (const [reason, re, kind] of SCREEN) {
+    if ((kind === 'soft' && ownTopic) || (kind === 'log' && log)) continue;
+    if (re.test(q)) return reason;
+  }
+  // Mostly symbols: not something a person types about their plan. An amount ("₹12,500"), emoji and
+  // short replies ("ok", "yes") are fine; marks count with letters so Hindi or Tamil is never noise.
+  const rest = q.replace(/[₹$€£¥]?\d[\d.,]*/gu, '#').replace(/[\s\p{Extended_Pictographic}\uFE0F\u200D]/gu, '');
+  const letters = rest.match(/[\p{L}\p{M}]/gu)?.length ?? 0;
+  if (rest.length > 6 && letters < rest.length * 0.4) return 'noise';
   return null;
 }
 
@@ -510,7 +529,11 @@ export function cleanAction(a: z.infer<typeof RawAction>, ctx: ChatContext, type
     }
     case 'log_water': {
       const mode = a.mode === 'remove' ? 'remove' : a.mode === 'set' ? 'set' : 'add';
-      const fromMl = a.ml !== undefined && userSaid(a.ml) !== null ? Math.round(a.ml / GLASS_ML) : null;
+      // ml the user said ("500 ml"), or litres ("1.5 l" arrives as 1500 ml).
+      const mlSaid = a.ml !== undefined && (userSaid(a.ml) !== null || typed.some((t) => Math.abs(a.ml! / 1000 - t) < 0.01));
+      const fromMl = mlSaid ? Math.round(a.ml! / GLASS_ML) : null;
+      // An ml figure the user never said is a guess: drop it rather than log a default glass.
+      if (a.ml !== undefined && !mlSaid && a.glasses === undefined) return null;
       const n = fromMl ?? (a.glasses === undefined ? (mode === 'set' ? null : 1) : a.glasses);
       // Small counts ("a glass", "two more") need no typed number; a bigger total must be one the user said.
       if (n === null || !Number.isInteger(n) || n < 0 || n > WATER_MAX || (n > 3 && fromMl === null && userSaid(n) === null)) return null;

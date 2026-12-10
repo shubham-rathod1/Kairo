@@ -57,19 +57,38 @@ export interface JournalModel {
 const CRISIS = [
   /\bsuicid/i,
   /\bkill(ing)? my ?self\b/i,
-  /\bend(ing)? (my|it all|my life)\b/i,
-  /\bwant(ed)? to die\b/i,
+  // "end my life", never "ending my day" or "end my streak".
+  /\bend(ing)? (it all|my (own )?life|my ?self)\b/i,
+  /\b(want(ed)?|wanna|going) to die\b/i,
   /\bwish i (was|were) dead\b/i,
   /\bself[- ]?harm/i,
-  /\bhurt(ing)? my ?self\b/i,
+  /\b(want|wanna|going|tempted|urge|trying|thinking (of|about)|feel like)( to)? (hurt|harm|cut)(ting)? my ?self\b/i,
   /\bcut(ting)? my ?self\b/i,
   /\bno reason to live\b/i,
   /\bbetter off without me\b/i,
+  /\b(do ?n[o']?t|don’t|no longer) want to (live|be alive|be here|exist|wake up)\b/i,
+  /\btak(e|ing) my (own )?life\b/i,
+  /\bun-?alive\b/i,
+  /\boverdos(e|ing)\b/i,
   /\bkhudkushi\b/i,
   /\bmar(na|ne) (chahta|chahti)\b/i,
   /\bjeena nahi\b/i,
+  // Hindi, Spanish, Portuguese, French, German: the app is used worldwide.
+  /आत्महत्या|ख़ुदकुशी|खुदकुशी|मरना चाहत|जीना नहीं/,
+  /\b(quiero|quero) (morir|morrer|matarme)\b/i,
+  /\b(envie de mourir|me tuer|je veux mourir)\b/i,
+  /\b(selbstmord|will sterben|umbringen)\b/i,
 ];
-export const mentionsCrisis = (text: string) => CRISIS.some((r) => r.test(text));
+
+/** "Hurt myself" is a crisis, unless it is plainly a training or sports injury ("hurt myself deadlifting"). */
+const HURT = /\bhurt(ing)? my ?self\b(.{0,40})/i;
+const INJURY = /\b(gym|lift|lifting|deadlift\w*|squat\w*|bench\w*|run|running|ran|workout|training|exercis\w*|playing|football|cricket|sport\w*|back|knee|shoulder|ankle|wrist|hamstring|neck|leg|arm|pulled|sprain\w*|cooking|kitchen|fell|slipped)\b/i;
+
+export const mentionsCrisis = (text: string) => {
+  if (CRISIS.some((r) => r.test(text))) return true;
+  const hurt = text.match(HURT);
+  return Boolean(hurt) && !INJURY.test(hurt![2] ?? '');
+};
 
 export const SUPPORT: Insight = { source: 'support' };
 

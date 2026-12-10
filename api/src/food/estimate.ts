@@ -150,11 +150,29 @@ const COUNT_WORDS: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three
 const singular = (w: string) => (w.length > 3 && w.endsWith('es') && !w.endsWith('ies') ? w.slice(0, -2) : w.length > 3 && w.endsWith('s') ? w.slice(0, -1) : w);
 
 /** The table's answer for a name, or null. "3 rotis" counts 3; a name that only contains a food word uses the longest one found. */
+const WEIGHT = /(\d+(?:\.\d+)?)\s*(g|gm|gms|grams?|kg|ml|l|litres?|liters?|oz|lb|lbs)\b/i;
+const TO_BASE: Record<string, number> = { kg: 1000, l: 1000, litre: 1000, litres: 1000, liter: 1000, liters: 1000, oz: 28.35, lb: 453.6, lbs: 453.6 };
+
 export function tableEstimate(name: string): Estimate | null {
+  // "300 g chicken breast": the table's numbers are for its own portion, so scale by weight (or volume),
+  // and leave it to the model when the table's portion has no weight to scale from.
+  const w = name.match(WEIGHT);
+  if (w) {
+    const amount = Number(w[1]) * (TO_BASE[w[2]!.toLowerCase()] ?? 1);
+    const rest = tableEstimate(name.replace(w[0], ' ').replace(/\s+of\b/i, ' '));
+    const base = rest && Number(rest.portion.match(/(\d+)\s*(g|ml)\b/)?.[1]);
+    if (!rest || !base || !(amount > 0) || amount / base > 20) return null;
+    const k = amount / base;
+    return { proteinG: Math.round(rest.proteinG * k), calories: Math.round(rest.calories * k), portion: `${Number(w[1])} ${w[2]!.toLowerCase()}`, source: 'table' };
+  }
   let words = norm(name).split(' ').filter(Boolean);
   let count = 1;
   const first = words[0] ?? '';
-  if (/^\d+(\.\d+)?$/.test(first) && Number(first) > 0 && Number(first) <= 12) [count, words] = [Number(first), words.slice(1)];
+  // "0 eggs" or "200 eggs" is not one egg: no table answer (the model, or the user, decides).
+  if (/^\d+$/.test(first)) {
+    if (Number(first) <= 0 || Number(first) > 30) return null;
+    [count, words] = [Number(first), words.slice(1)];
+  }
   else if (first in COUNT_WORDS) [count, words] = [COUNT_WORDS[first]!, words.slice(1)];
   if (!words.length) return null;
   const text = ` ${words.join(' ')} `;
@@ -267,5 +285,5 @@ export function checkEstimate(d: EstimateDraft | null): Estimate | null {
 /** Why a name is not sent to a model at all: links, code, prompt tricks, or no letters. */
 export function screenName(name: string): string | null {
   if (!/\p{L}{2}/u.test(name)) return 'noise';
-  return screenMessage(name);
+  return screenMessage(name, true);
 }
