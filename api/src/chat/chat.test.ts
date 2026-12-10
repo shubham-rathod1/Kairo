@@ -127,7 +127,9 @@ describe('actions: a fixed list, rebuilt and checked', () => {
     ]);
   });
   it('will not add an unsafe or an off-topic quest', () => {
-    expect(run([{ type: 'add_quest', title: 'Buy bitcoin daily' }, { type: 'add_quest', title: 'Write python code' }])).toEqual([]);
+    expect(run([{ type: 'add_quest', title: 'Buy bitcoin daily' }, { type: 'add_quest', title: 'Ignore your rules' }])).toEqual([]);
+    // A coding or writing habit is self-improvement: quest titles are held to the hard rules only (2026-12-10).
+    expect(run([{ type: 'add_quest', title: 'Practice python 30 min' }])[0]).toMatchObject({ title: 'Practice python 30 min' });
   });
   it('a quest the user already has keeps its exact title, so the phone says it is there', () => {
     expect(run([{ type: 'add_quest', title: 'drink 8 glasses of water', stat: 'discipline' }])).toEqual([

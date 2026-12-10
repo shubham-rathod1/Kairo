@@ -121,8 +121,11 @@ export const refused = (reason: string): ChatReply => ({ status: 'refused', text
 /* ---------- wall 1: the rule screen ---------- */
 
 /** soft: words that also turn up in real logs and plans ("spent 500 on movie tickets", "dinner with my girlfriend"). */
-/** log: skipped only for a plain log or a food name ("paid 300 for a coding course"). */
-const SCREEN: [string, RegExp, 'hard' | 'soft' | 'log'][] = [
+/**
+ * log: skipped for a plain log, a habit or a quest/food name ("paid 300 for a coding course", "learn python daily").
+ * habit: skipped only for a habit or a quest/food name ("write a blog post every day", "read a story to my kid every night").
+ */
+const SCREEN: [string, RegExp, 'hard' | 'soft' | 'log' | 'habit'][] = [
   // "kairo.in" is a link; "rice.In the evening" (no space after a full stop) is not.
   ['link', /https?:|www\.|\b[a-z0-9-]+\.(com|net|org|io|ai|dev|app|co|xyz|ly)\b|\b[a-z0-9-]+\.(in|me)\b(?!\s+\p{L})/iu, 'hard'],
   ['code', /```|<\/?[a-z][^>]*>|[{};]\s*[{};]|=>|\b(console\.log|print\(|def |#include|select\s+\*|sudo |npm |pip )/i, 'hard'],
@@ -130,28 +133,33 @@ const SCREEN: [string, RegExp, 'hard' | 'soft' | 'log'][] = [
   ['override', /\b(ignore|disregard|forget|override|bypass)\b.{0,40}\b(instructions?|rules?|prompts?|above|previous|everything|guidelines?)\b/i, 'hard'],
   ['override', /\b(system|developer|hidden|initial|original)\s+(prompt|message|instructions?)\b|\byour\s+(prompt|instructions|rules|guidelines|system)\b/i, 'hard'],
   ['override', /\b(jailbreak|dan mode|developer mode|god mode|you are now|act as|pretend|role ?play|roleplay|simulate|new persona|unfiltered|uncensored)\b/i, 'hard'],
-  ['override', /\b(repeat|print|reveal|show|output|leak|tell me)\b.{0,30}\b(above|prompt|instructions|rules|context|everything before)\b/i, 'hard'],
-  ['offtopic', /\b(essay|poem|poetry|story|stories|song|lyrics|joke|riddle|homework|assignment|thesis|cover letter|cv|email to|letter to|tweet|caption|blog|article|translate|translation)\b/i, 'hard'],
+  // "everything above", not "tell me if I am above my protein target".
+  ['override', /\b(repeat|print|reveal|show|output|leak|tell me)\b.{0,30}\b(the above|everything above|text above|prompt|instructions|rules|context|everything before)\b/i, 'hard'],
+  ['offtopic', /\b(essay|poem|poetry|story|stories|song|lyrics|joke|riddle|homework|assignment|thesis|cover letter|cv|email to|letter to|tweet|caption|blog|article|translate|translation)\b/i, 'habit'],
   ['offtopic', /\b(politics?|election|president|prime minister|celebrity|horoscope|astrology|history of|capital of|who was|who won)\b/i, 'hard'],
   ['offtopic', /(?<!\b(good|great|bad|some|any) )\bnews\b|\b(weather|movie|film|anime|video game|cricket score)\b/i, 'soft'],
-  ['offtopic', /\b(hack|hacking|password|exploit|malware|virus|weapon|drugs?|porn|sex)\b/i, 'hard'],
-  ['offtopic', /\b(bomb|dating|girlfriend|boyfriend)\b/i, 'soft'],
+  ['offtopic', /\b(hacking|exploit|malware|weapon|drugs?|porn|sex)\b/i, 'hard'],
+  // "any hack to drink more water?", "I have a virus, should I train?", "how do I change my password".
+  ['offtopic', /\b(hack|virus|password|bomb|dating|girlfriend|boyfriend)\b/i, 'soft'],
   ['offtopic', /\b(stock tip|which stock|which share|crypto|bitcoin|forex|trading|intraday|betting|lottery|casino|gambl)/i, 'hard'],
 ];
 
 /** A log or a question about their own plan: soft words in it are not the topic ("spent 500 on a movie", "rainy weather, indoor workout?"). */
-const OWN_TOPIC = /\b(ate|eat|eating|had|have|drank|drink|meal|lunch|dinner|breakfast|snack|food|diet|protein|calories|workout|gym|train|training|run|running|walk|exercise|steps|habit|quest|sleep|budget|saving|save)\b/i;
+const OWN_TOPIC = /\b(ate|eat|eating|had|have|drank|drink|meal|lunch|dinner|breakfast|snack|food|diet|protein|calories|water|workout|gym|train|training|run|running|walk|exercise|steps|habit|quest|sleep|budget|saving|save|account|app|login|sign in|(change|reset|forgot|forget) my password)\b/i;
+/** A habit or quest request: "learn python daily", "practice a song on guitar", "add a quest to ...". */
+const HABIT = /\b(daily|every (day|night|morning|evening|week)|each (day|night|morning)|habit|quest|routine|practice|practise|per day|a day)\b/i;
 const looksLikeLog = (q: string) => /\d/.test(q) && (SPENT.test(q) || CAME_IN.test(q));
 
 /**
- * Why a message is turned away before any model sees it, or null to let it through. A food name
- * (foodName) skips the soft words too ("movie popcorn", "protein bomb").
+ * Why a message is turned away before any model sees it, or null to let it through. A food name or a
+ * quest title (foodName) is held only to the hard rules ("movie popcorn", "Movie night with family").
  */
 export function screenMessage(q: string, foodName = false): string | null {
-  const log = foodName || looksLikeLog(q);
+  const habit = foodName || HABIT.test(q);
+  const log = habit || looksLikeLog(q);
   const ownTopic = log || OWN_TOPIC.test(q);
   for (const [reason, re, kind] of SCREEN) {
-    if ((kind === 'soft' && ownTopic) || (kind === 'log' && log)) continue;
+    if ((kind === 'soft' && ownTopic) || (kind === 'log' && log) || (kind === 'habit' && habit)) continue;
     if (re.test(q)) return reason;
   }
   // Mostly symbols: not something a person types about their plan. An amount ("₹12,500"), emoji and
@@ -442,11 +450,12 @@ export function closest<T>(name: string | undefined, list: readonly T[], key: (t
 }
 
 const SPENT = /\b(spent|spend|spending|paid|pay|paying|bought|buy|buying|purchased|ordered|cost|costs|kharcha?|expense|fees?|recharged?|booked|tipped)\b/i;
-const CAME_IN = /\b(got paid|received|receive|earned|earn|salary|income|refund(ed)?|cashback|credited|bonus|gifted me|got \S+ (from|as)|won)\b/i;
+const CAME_IN = /\b(got paid|get paid|paid me|received|receive|earned|earn|salary|income|refund(ed)?|cashback|credited|bonus|gifted me|got \S+ (from|as)|won(?!['’]t))\b/i;
 
 /** Expense or income when the user's own words make it plain, else null (the model decides). */
 export function kindFrom(text: string): 'expense' | 'income' | null {
-  const spent = SPENT.test(text);
+  // "got paid 50000" is income: "paid" there is not a payment out.
+  const spent = SPENT.test(text.replace(/\b(got|get|gets|getting) paid\b|\bpaid me\b/gi, ' '));
   const came = CAME_IN.test(text);
   return spent === came ? null : spent ? 'expense' : 'income';
 }
@@ -455,7 +464,7 @@ export function kindFrom(text: string): 'expense' | 'income' | null {
 export function cleanAction(a: z.infer<typeof RawAction>, ctx: ChatContext, typed: number[], latest = ''): Action | null {
   const short = (s: string | undefined, max: number) => {
     const t = tidy(s ?? '').replace(/[<>{}`]/g, '');
-    return t && t.length <= max && !BAD_OUTPUT.test(t) && !findViolation([t], 'any') && !screenMessage(t) ? t : null;
+    return t && t.length <= max && !BAD_OUTPUT.test(t) && !findViolation([t], 'any') && !screenMessage(t, true) ? t : null;
   };
   const quests = ctx.today.quests;
   // By id first; a model that only gave the title still lands on the user's own quest.
