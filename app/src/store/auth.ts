@@ -6,6 +6,7 @@ import { kvStorage } from '@/lib/kv';
 import { flushStorage } from '@/lib/persist-storage';
 import { secureStorage } from '@/lib/secure-storage';
 import { mustClearForSignIn } from '@/lib/session-owner';
+import { DEFAULT_ALARM_TONE, DEFAULT_REMINDER_TONE } from '@/lib/tones';
 import { DEFAULT_REMINDERS, useReminders } from '@/store/reminders';
 import { useToast } from '@/store/toast';
 
@@ -130,7 +131,7 @@ export const useAuth = create<AuthState>()((set, get) => {
       // Wipe this phone too: logs, progress, plan, journal, chat, items and sync cursor (sign-out
       // listeners), plus the reminder settings. Scheduled alerts are cancelled once signed out.
       await localSignOut(true);
-      useReminders.setState({ enabled: false, promptDismissed: false, promptDismissedAt: undefined, promptFinal: undefined, items: DEFAULT_REMINDERS });
+      useReminders.setState({ enabled: false, promptDismissed: false, promptDismissedAt: undefined, promptFinal: undefined, items: DEFAULT_REMINDERS, tone: DEFAULT_REMINDER_TONE, alarmTone: DEFAULT_ALARM_TONE });
       flushStorage();
       useToast.getState().show('Account deleted. All your data is gone.', undefined, 5000);
     },

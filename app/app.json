@@ -72,7 +72,8 @@
         {
           "color": "#EDB158",
           "sounds": [
-            "./assets/sounds/kairo_alarm.wav"
+            "./assets/sounds/kairo_alarm.wav",
+            "./assets/sounds/moon_box.wav"
           ]
         }
       ],

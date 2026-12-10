@@ -2,9 +2,10 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
 import { persistStorage } from '@/lib/persist-storage';
+import { withDefaultItems, DEFAULT_REMINDERS, type Reminder, type ReminderId } from '@/lib/reminder-settings';
+import { DEFAULT_ALARM_TONE, DEFAULT_REMINDER_TONE, toneOf, type ToneId } from '@/lib/tones';
 
-export type ReminderId = 'morning' | 'workout' | 'meals' | 'streak' | 'money';
-export type Reminder = { on: boolean; minutes: number };
+export { DEFAULT_REMINDERS, withDefaultItems, type Reminder, type ReminderId };
 
 /** Per-device notification settings (not synced: each phone decides its own alerts). */
 type RemindersState = {
@@ -19,14 +20,12 @@ type RemindersState = {
   items: Record<ReminderId, Reminder>;
   setEnabled: (on: boolean) => void;
   setItem: (id: ReminderId, patch: Partial<Reminder>) => void;
-};
-
-export const DEFAULT_REMINDERS: Record<ReminderId, Reminder> = {
-  morning: { on: true, minutes: 7 * 60 + 30 },
-  workout: { on: true, minutes: 18 * 60 },
-  meals: { on: true, minutes: 13 * 60 },
-  streak: { on: true, minutes: 21 * 60 },
-  money: { on: true, minutes: 19 * 60 },
+  /** Sound for daily reminders and bill alerts. */
+  tone: ToneId;
+  /** Sound for alarms set on single quests. */
+  alarmTone: ToneId;
+  setTone: (tone: ToneId) => void;
+  setAlarmTone: (tone: ToneId) => void;
 };
 
 export const useReminders = create<RemindersState>()(
@@ -38,8 +37,20 @@ export const useReminders = create<RemindersState>()(
       items: DEFAULT_REMINDERS,
       setEnabled: (enabled) => set({ enabled }),
       setItem: (id, patch) => set({ items: { ...get().items, [id]: { ...get().items[id], ...patch } } }),
+      tone: DEFAULT_REMINDER_TONE,
+      alarmTone: DEFAULT_ALARM_TONE,
+      setTone: (tone) => set({ tone }),
+      setAlarmTone: (alarmTone) => set({ alarmTone }),
     }),
-    { name: 'kairo-reminders', storage: persistStorage(), version: 1 },
+    {
+      name: 'kairo-reminders',
+      storage: persistStorage(),
+      version: 1,
+      merge: (saved, current) => {
+        const s = (saved ?? {}) as Partial<RemindersState>;
+        return { ...current, ...s, items: withDefaultItems(s.items), tone: toneOf(s.tone, DEFAULT_REMINDER_TONE).id, alarmTone: toneOf(s.alarmTone, DEFAULT_ALARM_TONE).id };
+      },
+    },
   ),
 );
 

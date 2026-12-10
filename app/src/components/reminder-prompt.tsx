@@ -25,7 +25,7 @@ export function ReminderPrompt() {
           <View style={{ flex: 1, gap: space.xxs }}>
             <AppText variant="titleSmall">Never break your streak</AppText>
             <AppText variant="bodySmall" color="onSurfaceVariant">
-              Morning quests, training-day nudges and a streak saver at night.
+              A good-morning hello, training-day nudges, a streak saver and a bedtime wind-down.
             </AppText>
           </View>
         </View>

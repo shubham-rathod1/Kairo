@@ -1,10 +1,12 @@
 import { AppState } from 'react-native';
 
 import { planBillAlerts } from '@/lib/bills';
+import { nudgeText } from '@/lib/daily-nudges';
 import { money } from '@/lib/format';
 import { getNotifications } from '@/lib/notifications';
 import { dayKey, levelFromXp, weekKey } from '@/lib/progress';
 import { planQuestAlarms } from '@/lib/quest-alarms';
+import { alarmChannel, reminderChannel, toneOf, DEFAULT_ALARM_TONE, DEFAULT_REMINDER_TONE, type ToneId } from '@/lib/tones';
 import { levelOf } from '@/lib/train/templates';
 import { workoutOn } from '@/lib/train/week';
 import { periodAdds } from '@/lib/quest-edits';
@@ -16,11 +18,9 @@ import { useTrain, weekRoutines } from '@/store/train';
 import { useReminders, type ReminderId } from '@/store/reminders';
 import { NOTIFICATION_ACCENT } from '@/theme/accents';
 
-const CHANNEL = 'reminders';
-/** Quest alarms: their own channel at the highest importance, with vibration and Kairo's tone. Android
- * fixes a channel's sound when it is first made, so a new sound needs a new channel id. */
-const ALARM_CHANNEL = 'quest-alarms-v1';
-const ALARM_SOUND = 'kairo_alarm.wav';
+/** Reminders and bill alerts go to the channel of the chosen tone; quest alarms to their own louder
+ * channel (highest importance, vibration) for their tone. See lib/tones for why each tone has a channel. */
+const ALARM_VIBRATION = [0, 400, 250, 400, 250, 600];
 /** Notification category whose alerts carry a "Mark paid" button. */
 export const BILL_CATEGORY = 'bill';
 export const BILL_PAY_ACTION = 'pay';
@@ -91,6 +91,14 @@ export function planReminders(now = new Date()): Planned[] {
       push({ id: 'streak', date: at('streak'), title: 'Streak check', body, url: '/' });
     }
 
+    // Friendly check-ins. Today's evening and bedtime lines can use today's progress; later days stay general.
+    const name = game.profile?.name;
+    const nudge = (id: 'goodMorning' | 'goodEvening' | 'bedtime', url: string) =>
+      push({ id, date: at(id), ...nudgeText(id, day, isToday ? { name, questsLeft: left, questsTotal: daily.length, trainedToday } : { name }), url });
+    nudge('goodMorning', '/');
+    nudge('goodEvening', '/');
+    nudge('bedtime', '/');
+
     if (day.getDay() === 0) {
       push({ id: 'money', date: at('money'), title: 'Weekly money review', body: 'Two minutes: check your spending against this month’s budget.', url: '/wealth' });
     }
@@ -108,25 +116,58 @@ async function configure() {
     handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
   });
   await Notifications.setNotificationCategoryAsync(BILL_CATEGORY, [{ identifier: BILL_PAY_ACTION, buttonTitle: 'Mark paid', options: { opensAppToForeground: true } }]).catch(() => {});
-  if (process.env.EXPO_OS === 'android') {
-    await Notifications.setNotificationChannelAsync(CHANNEL, {
-      name: 'Reminders',
-      description: 'Daily quests, training days, meals, streak and money reviews',
+}
+
+/** Channels made in this run of the app. Only the chosen tones get a channel, so system settings stay short. */
+const madeChannels = new Set<string>();
+
+async function ensureChannels(tone: ToneId, alarmTone: ToneId) {
+  const Notifications = getNotifications();
+  if (!Notifications || process.env.EXPO_OS !== 'android') return;
+  const r = toneOf(tone, DEFAULT_REMINDER_TONE);
+  const rid = reminderChannel(r.id);
+  if (!madeChannels.has(rid)) {
+    await Notifications.setNotificationChannelAsync(rid, {
+      name: r.id === 'system' ? 'Reminders' : `Reminders (${r.title})`,
+      description: 'Good morning, daily quests, training days, meals, streak, bedtime and money reviews',
       importance: Notifications.AndroidImportance.HIGH,
+      ...(r.file ? { sound: r.file } : {}),
       lightColor: NOTIFICATION_ACCENT,
     });
-    await Notifications.setNotificationChannelAsync(ALARM_CHANNEL, {
-      name: 'Quest alarms',
+    madeChannels.add(rid);
+  }
+  const a = toneOf(alarmTone, DEFAULT_ALARM_TONE);
+  const aid = alarmChannel(a.id);
+  if (!madeChannels.has(aid)) {
+    await Notifications.setNotificationChannelAsync(aid, {
+      name: a.id === 'kairo' ? 'Quest alarms' : `Quest alarms (${a.title})`,
       description: 'Alarms you set on individual quests',
       importance: Notifications.AndroidImportance.MAX,
-      sound: ALARM_SOUND,
-      vibrationPattern: [0, 400, 250, 400, 250, 600],
+      ...(a.file ? { sound: a.file } : {}),
+      vibrationPattern: ALARM_VIBRATION,
       enableVibrate: true,
       lightColor: NOTIFICATION_ACCENT,
       lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
       bypassDnd: false,
     });
+    madeChannels.add(aid);
   }
+}
+
+/** Ring one sample reminder in a few seconds, so the user can hear a tone before keeping it. */
+export async function previewTone(tone: ToneId, kind: 'reminder' | 'alarm'): Promise<boolean> {
+  const Notifications = getNotifications();
+  if (!Notifications) return false;
+  await configure();
+  if (!(await Notifications.getPermissionsAsync()).granted) return false;
+  const { tone: rTone, alarmTone } = useReminders.getState();
+  await ensureChannels(kind === 'reminder' ? tone : rTone, kind === 'alarm' ? tone : alarmTone);
+  const t = toneOf(tone, kind === 'alarm' ? DEFAULT_ALARM_TONE : DEFAULT_REMINDER_TONE);
+  await Notifications.scheduleNotificationAsync({
+    content: { title: `${t.title}`, body: kind === 'alarm' ? 'This is how your quest alarms will sound.' : 'This is how your reminders will sound.', ...(t.file ? { sound: t.file } : {}) },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 2, channelId: kind === 'alarm' ? alarmChannel(t.id) : reminderChannel(t.id) },
+  });
+  return true;
 }
 
 /** Reminders the user set on fixed bills, skipping bills already paid for that month. */
@@ -189,28 +230,35 @@ export function rescheduleReminders(): Promise<void> {
       const granted = signedIn && (await Notifications.getPermissionsAsync()).granted;
       type Job = Parameters<typeof Notifications.scheduleNotificationAsync>[0];
       const jobs: Job[] = [];
+      const settings = useReminders.getState();
+      const rTone = toneOf(settings.tone, DEFAULT_REMINDER_TONE);
+      const aTone = toneOf(settings.alarmTone, DEFAULT_ALARM_TONE);
+      const channel = reminderChannel(rTone.id);
+      const alarmCh = alarmChannel(aTone.id);
+      const rSound = rTone.file ? { sound: rTone.file } : {};
       if (granted) {
+        await ensureChannels(rTone.id, aTone.id);
         // General reminders follow the Reminders switch; a quest alarm is on when the user set it on that quest.
-        if (useReminders.getState().enabled) {
+        if (settings.enabled) {
           for (const p of planReminders()) {
             jobs.push({
-              content: { title: p.title, body: p.body, data: { url: p.url } },
-              trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: p.date, channelId: CHANNEL },
+              content: { title: p.title, body: p.body, data: { url: p.url }, ...rSound },
+              trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: p.date, channelId: channel },
             });
           }
         }
         // No exact-alarm permission (Play only allows it for alarm-clock apps): Android may ring these a few minutes late.
         for (const a of plannedQuestAlarms()) {
           jobs.push({
-            content: { title: a.title, body: a.body, data: { url: '/' }, sound: ALARM_SOUND, priority: Notifications.AndroidNotificationPriority.MAX, vibrate: [0, 400, 250, 400, 250, 600] },
-            trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: a.date, channelId: ALARM_CHANNEL },
+            content: { title: a.title, body: a.body, data: { url: '/' }, ...(aTone.file ? { sound: aTone.file } : {}), priority: Notifications.AndroidNotificationPriority.MAX, vibrate: ALARM_VIBRATION },
+            trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: a.date, channelId: alarmCh },
           });
         }
         // Bill reminders are set per bill, so like quest alarms they do not depend on the Reminders switch.
         for (const b of plannedBillAlerts()) {
           jobs.push({
-            content: { title: b.title, body: b.body, data: { url: '/wealth', billId: b.billId, billMonth: b.month }, categoryIdentifier: BILL_CATEGORY },
-            trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: b.date, channelId: CHANNEL },
+            content: { title: b.title, body: b.body, data: { url: '/wealth', billId: b.billId, billMonth: b.month }, categoryIdentifier: BILL_CATEGORY, ...rSound },
+            trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: b.date, channelId: channel },
           });
         }
       }
