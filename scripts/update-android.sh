@@ -28,6 +28,14 @@ case "$ENV_NAME" in
 esac
 cd "$HERE/../app"
 
+# APP_VARIANT comes from here too (dev = "Kairo Dev", see app.config.ts). Clear it first so one left in
+# your shell can't turn a prod update into a dev one.
+unset APP_VARIANT
+eval "$(PROFILE="$PROFILE" node -e '
+  const env = require("./eas.json").build[process.env.PROFILE].env || {};
+  for (const [k, v] of Object.entries(env)) console.log(`export ${k}=${JSON.stringify(String(v))}`);
+')"
+
 if [ "$ROLLBACK" = 1 ]; then
   npx eas-cli@latest update:roll-back-to-embedded --channel "$PROFILE" --platform android
   exit 0
@@ -37,10 +45,6 @@ if [ "$ENV_NAME" = prod ]; then require_prod_ready; else note_dev_branch; fi
 MSG="${1:-${MSG:-update}}"
 MSG="$MSG ($(git rev-parse --abbrev-ref HEAD) $(git rev-parse --short HEAD))"
 
-eval "$(PROFILE="$PROFILE" node -e '
-  const env = require("./eas.json").build[process.env.PROFILE].env || {};
-  for (const [k, v] of Object.entries(env)) console.log(`export ${k}=${JSON.stringify(String(v))}`);
-')"
 if [ -z "${EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID:-}" ]; then
   echo "[$PROFILE] EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID is empty: Google sign-in would vanish. Stopping." >&2
   exit 1

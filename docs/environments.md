@@ -8,7 +8,8 @@ Two environments. You test on **dev**, then one command moves it to **prod**.
 | API | https://kairo-dev-api.nitaraatech.com:8443 | https://kairo-api.nitaraatech.com:8443 |
 | Server folder | `/opt/kairo-api-dev` (containers `api-dev`, `db-dev`) | `/opt/kairo-api` (containers `api`, `db`) |
 | Database | its own Postgres (`kairo_dev`), empty to start | the real one, backed up nightly |
-| App | test APK, EAS channel `preview` (`npm run build:dev`) | Play build, EAS channel `production` (`npm run release:prod`) |
+| App on the phone | **Kairo Dev**, amber icon marked DEV, `com.nitara.kairo.dev`, links `kairo-dev://` | **Kairo**, `com.nitara.kairo`, links `kairo://` |
+| Build | test APK, EAS channel `preview` (`npm run build:dev`) | Play build, EAS channel `production` (`npm run release:prod`) |
 | Secrets | `/opt/kairo-api-dev/deploy/.env` | `/opt/kairo-api/deploy/.env` |
 
 Both run on the same VPS and share the HTTPS edge on port 8443 (it picks the stack by hostname). Nothing else is shared: dev can never read or write prod data. Zeni and nginx are not touched.
@@ -44,6 +45,20 @@ An OTA update can't carry these (runtimeVersion is a fingerprint of the native c
 
 1. On `dev`: `npm run build:dev`, install the new APK, test.
 2. `npm run promote -- "what changed"` (ships API and JS), then on `main`: `npm run release:prod` for a new Play build.
+
+## Two apps on one phone
+
+`app/app.json` is the production app. `app/app.config.ts` returns it untouched, unless `APP_VARIANT=dev`, when it swaps in the dev name, package, scheme and icon. `APP_VARIANT` is set in `app/eas.json` (`preview` and `development` profiles; never in `production`), and `update-android.sh` reads it from there too. Change shared settings in `app.json`; both apps get them.
+
+First time only:
+
+1. `npm run build:dev`. EAS makes a new signing key for `com.nitara.kairo.dev`. Install the APK. It is a new app with no data, so sign in again. An older test APK (named plain Kairo) gets no more dev updates: uninstall it, then install Kairo from Play.
+2. Google sign-in on Kairo Dev needs its own Android client: see step 6 in [google-sign-in.md](google-sign-in.md). Until then use email.
+
+What differs in Kairo Dev:
+- **Payments are off.** Google Play only sells inside `com.nitara.kairo`, so the Pro screen says subscriptions open soon. Test purchases with the Play internal testing build.
+- **Updates don't cross over.** The two apps have different fingerprints and channels.
+- Local run as Kairo Dev: `cd app && APP_VARIANT=dev npx expo run:android`.
 
 ## One-time setup
 

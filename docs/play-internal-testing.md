@@ -42,6 +42,6 @@ Play Console > Kairo > **Test and release > Testing > Internal testing > Testers
 After that, Play shows new versions as normal updates (Play Store > profile > Manage apps & device > Updates, or auto-update).
 
 Notes:
-- A phone that has the test APK installed must uninstall it first: different signing key, same package.
+- Kairo Dev (the test APK) and the Play build install side by side. Only a test APK from before the split (named plain Kairo, `com.nitara.kairo`) must be uninstalled first: same package, different signing key.
 - Builds read the same `EXPO_PUBLIC_*` values as the test APK (eas.json `production.env` mirrors `preview.env`; keep them in sync). The RevenueCat key lives in EAS env (`eas env:create ... --environment production --environment preview`), see play-billing.md.
 - If a submit ever fails with "Only releases with status draft may be created on draft app", set `releaseStatus` to `draft` in `app/eas.json` and press Review release > Start rollout in Play Console once.

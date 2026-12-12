@@ -38,6 +38,11 @@ Use https://console.cloud.google.com, one project for Kairo (the Play billing pr
    (Play re-signs the app, so Play installs need this one; without it Google sign-in fails on Play builds
    with "not set up for this build".)
 
+6. For the test app **Kairo Dev**: **another Android client**, name "Kairo Dev Android", package
+   `com.nitara.kairo.dev`, with the SHA-1 of its own EAS keystore (created by the first `npm run build:dev`):
+   `cd app && npx eas-cli@latest credentials -p android` > **preview** > "SHA1 Fingerprint".
+   Same Google Cloud project as the Web client; the Web client id, app and server stay as they are.
+
 Android clients have no id to copy: Google matches them by package + SHA-1.
 
 ## Put the Web client id in two places
