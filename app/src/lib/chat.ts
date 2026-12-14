@@ -35,7 +35,7 @@ export type ChatReply =
   | { status: 'support' }
   | { status: 'unavailable'; reason: string };
 
-export type ChatQuota = { limit: number; used: number; remaining: number };
+export type ChatQuota = { limit: number; used: number; remaining: number; window?: 'day' | 'week' | 'month' };
 export type Turn = { role: 'user' | 'assistant'; text: string };
 export type Spending = { month: string; currency: string; income: number; saveTarget: number; txns: Txn[] };
 

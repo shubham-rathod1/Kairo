@@ -17,7 +17,8 @@
     "compare:plans": "tsx --env-file=.env scripts/compare-plans.ts",
     "set-plan": "tsx --env-file=.env scripts/set-plan.ts",
     "ai-cost": "tsx --env-file=.env scripts/ai-cost.ts",
-    "load-test": "tsx --env-file=.env scripts/load-test.ts"
+    "load-test": "tsx --env-file=.env scripts/load-test.ts",
+    "eval:ai": "tsx --env-file-if-exists=.env scripts/eval-ai.ts"
   },
   "engines": {
     "node": ">=22"

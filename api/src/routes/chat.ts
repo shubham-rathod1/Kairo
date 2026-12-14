@@ -28,7 +28,7 @@ export const chatRoutes: FastifyPluginAsync = async (app) => {
 
   /**
    * Kairo chat. The phone keeps the conversation and sends the last few messages plus today's quests and
-   * totals; the server adds the saved profile and plan. Trial and Pro only, a daily number of messages.
+   * totals; the server adds the saved profile and plan. Trial and Pro get a daily number of messages, free users a few a week.
    * Every message that reaches the screen counts, including turned-away ones.
    */
   app.post('/chat', { config: { rateLimit: { max: () => chatLimits.perMinute, timeWindow: '1 minute', keyGenerator: byUser, hook: 'preHandler' } } }, async (req) => {

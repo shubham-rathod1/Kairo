@@ -30,7 +30,7 @@ export const foodRoutes: FastifyPluginAsync = async (app) => {
     const userId = req.user.sub;
     const access = await accessFor(userId);
     let quota = await quotaFor(userId, access, 'food');
-    const gate = await aiGate({ job: 'food', access: foodAi.proOnly() ? access : undefined, quota, keyed: foodAi.keyed() });
+    const gate = await aiGate({ job: 'food', access, quota, keyed: foodAi.keyed(), free: !foodAi.proOnly() });
     if (!gate.ok) return { estimate: null, reason: gate.reason, quota };
     let estimate: Estimate | null = null;
     try {

@@ -72,11 +72,11 @@ describe('journal', () => {
     expect(first.tier).toBe('trial');
     expect(first.entry.insight.source).toBe('ai');
     expect(first.entry.mood).toBe(4);
-    expect(first.quota).toMatchObject({ limit: 5, used: 1, remaining: 4 });
-    for (let i = 0; i < 4; i++) await save(entry(`Day ${i}.`));
-    const sixth = (await save(entry('One too many.'))).json();
-    expect(sixth.entry.insight).toEqual({ source: 'none', reason: 'quota' });
-    expect(fakeModel.calls).toBe(5);
+    expect(first.quota).toMatchObject({ limit: 3, used: 1, remaining: 2 });
+    for (let i = 0; i < 2; i++) await save(entry(`Day ${i}.`));
+    const fourth = (await save(entry('One too many.'))).json();
+    expect(fourth.entry.insight).toEqual({ source: 'none', reason: 'quota' });
+    expect(fakeModel.calls).toBe(3);
     const usage = (await app.inject({ url: '/v1/ai/usage', headers: auth() })).json();
     expect(usage.tier).toBe('trial');
     expect(usage.quotas.journal.remaining).toBe(0);

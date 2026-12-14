@@ -20,10 +20,17 @@ import { alpha, layout, space, useTheme } from '@/theme';
 
 const STARTERS = ['What should I eat today for more protein?', 'Add a quest to stretch for 10 minutes', 'I drank 2 glasses of water', 'I spent 250 on lunch'];
 
+/** "today", "this week" or "this month", for the message allowance. */
+const windowWords = (q: ChatQuota | null) => (q?.window === 'week' ? 'this week' : q?.window === 'month' ? 'this month' : 'today');
+
 /** Plain words for why Kairo could not answer. Never model text. */
-function unavailableText(reason: string): string {
+function unavailableText(reason: string, q: ChatQuota | null, free: boolean): string {
   if (reason === 'subscription') return 'Chat with Kairo is part of Kairo Pro.';
-  if (reason === 'quota') return "That's today's messages. You get more tomorrow.";
+  if (reason === 'quota') {
+    if (free) return "That's this week's free messages. Kairo Pro gives you 20 a day.";
+    if (q?.window === 'month') return "That's this month's fair-use messages. You get more as the month rolls on.";
+    return "That's today's messages. You get more tomorrow.";
+  }
   if (reason === 'budget' || reason === 'no-key' || reason === 'off') return 'Kairo is resting right now. Try again later.';
   return "I couldn't answer that one. Try asking it a different way.";
 }
@@ -57,7 +64,8 @@ export default function ChatScreen() {
 
   const shown = d.interim ? `${text}${text ? ' ' : ''}${d.interim}` : text;
   const t = shown.trim();
-  const locked = tier === 'free' || quota?.remaining === 0;
+  // Free accounts get a few messages a week; the server's quota decides, the screen only mirrors it.
+  const locked = quota?.remaining === 0;
   const canSend = t.length >= 1 && t.length <= MSG_MAX_CHARS && !busy && !locked;
 
   const send = async (raw = t) => {
@@ -77,7 +85,7 @@ export default function ChatScreen() {
         const id = add({ role: 'assistant', text: reply.text, status: 'answer', done: applied.labels });
         if (applied.undo) undos.set(id, applied.undo);
       } else {
-        add({ role: 'assistant', text: reply.status === 'refused' ? reply.text : reply.status === 'support' ? '' : unavailableText(reply.reason), status: reply.status });
+        add({ role: 'assistant', text: reply.status === 'refused' ? reply.text : reply.status === 'support' ? '' : unavailableText(reply.reason, r.quota, r.tier === 'free'), status: reply.status });
       }
     } catch (e) {
       add({
@@ -138,10 +146,10 @@ export default function ChatScreen() {
             Kairo is thinking…
           </AppText>
         ) : null}
-        {tier === 'free' ? (
+        {tier === 'free' && quota?.remaining === 0 ? (
           <Surface tint={c.primaryContainer}>
             <View style={{ gap: space.md }}>
-              <AppText>Chat with Kairo is part of Kairo Pro.</AppText>
+              <AppText>You’ve used this week’s free messages. Kairo Pro gives you 20 a day, plus journal reflections and spending checks.</AppText>
               <Button label="See Kairo Pro" icon="spark" size="sm" onPress={() => router.push('/pro')} />
             </View>
           </Surface>
@@ -157,7 +165,7 @@ export default function ChatScreen() {
               editable={!locked && !d.listening}
               multiline
               maxLength={MSG_MAX_CHARS}
-              placeholder={locked ? 'No more messages today' : d.listening ? 'Listening…' : 'Message Kairo'}
+              placeholder={locked ? `No more messages ${windowWords(quota)}` : d.listening ? 'Listening…' : 'Message Kairo'}
               placeholderTextColor={d.listening ? c.error : c.onSurfaceVariant}
               accessibilityLabel="Message Kairo"
               style={{ flex: 1, color: c.onSurface, fontSize: 16, lineHeight: 22, maxHeight: 110, paddingTop: 17, paddingBottom: 17 }}
@@ -189,7 +197,7 @@ export default function ChatScreen() {
           </AppText>
         ) : null}
         <AppText variant="bodySmall" color="onSurfaceVariant">
-          {quota ? `${quota.remaining} of ${quota.limit} messages left today · ` : ''}General guidance, not medical or financial advice.
+          {quota ? `${quota.remaining} of ${quota.limit} messages left ${windowWords(quota)} · ` : ''}General guidance, not medical or financial advice.
         </AppText>
       </View>
     </KeyboardAvoidingView>

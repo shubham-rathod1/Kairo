@@ -24,9 +24,15 @@ export function costMicros(u: TokenUsage, priceIn = config.AI_PRICE_IN_PER_M, pr
 let spendCache: { at: number; month: string; micros: number } | null = null;
 const monthKey = (d = new Date()) => d.toISOString().slice(0, 7);
 
-export async function recordUsage(row: { userId?: string; job: AiJob; model: string; usage?: TokenUsage; outcome: string; price?: { in: number; out: number } }) {
+type UsageRow = { userId?: string; job: AiJob; model: string; usage?: TokenUsage; outcome: string; price?: { in: number; out: number } };
+
+/** Scripts (the AI eval) listen here to count tokens and cost without a database. */
+export const usageTap: { fn?: (row: UsageRow & { costMicros: number }) => void } = {};
+
+export async function recordUsage(row: UsageRow) {
   const u = row.usage ?? { input_tokens: 0, output_tokens: 0 };
   const micros = row.price ? costMicros(u, row.price.in, row.price.out) : costMicros(u);
+  usageTap.fn?.({ ...row, costMicros: micros });
   await db.insert(aiUsage).values({
     userId: row.userId ?? null,
     job: row.job,

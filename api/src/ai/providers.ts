@@ -5,11 +5,11 @@ import { config } from '../config.js';
 import type { AiJob } from './usage.js';
 
 /**
- * Where model calls go. Kairo runs on free tiers by default:
- *   groq:      Groq's free tier (open gpt-oss models), OpenAI-compatible. Primary.
- *   gemini:    Google Gemini's free tier (Flash-Lite), OpenAI-compatible. Backup for plans.
- *   anthropic: the Claude API (paid, optional).
- *   bedrock:   Claude on Amazon Bedrock (paid, optional).
+ * Where model calls go. Kairo pays for small, cheap models (Dec 2026 plan):
+ *   anthropic: Claude Haiku 5.5 on the Claude API. Primary for every job.
+ *   groq:      gpt-oss-120b on Groq's paid Developer plan, OpenAI-compatible. Fallback.
+ *   gemini:    Google Gemini Flash-Lite, OpenAI-compatible. Off by default; only if listed in AI_PROVIDERS.
+ *   bedrock:   Claude on Amazon Bedrock (optional).
  * AI_PROVIDERS sets the order; only providers with a key are used. A provider whose terms let it
  * train on what we send (Gemini's free tier) never sees private text: journal entries and spending.
  */
@@ -55,7 +55,7 @@ export function aiConfigured(job?: AiJob): boolean {
   return order().some((n) => keyed[n]() && (!job || !PRIVATE_JOBS.has(job) || isPrivate(n)));
 }
 
-/** Groq runs two models so each has its own free daily allowance: the bigger one for plans. */
+/** Groq can run a second model for the light jobs (GROQ_FAST_MODEL); both default to 120B. */
 const groqModel = (job: AiJob) => (job === 'plan' || job === 'refresh' ? config.GROQ_MODEL : config.GROQ_FAST_MODEL);
 
 const cache = new Map<string, Provider>();

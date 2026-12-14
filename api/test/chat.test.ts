@@ -8,7 +8,7 @@ import { recordUsage } from '../src/ai/usage.js';
 import { buildApp } from '../src/app.js';
 import type { ChatContext, ChatModel } from '../src/chat/chat.js';
 import { pool, db } from '../src/db/client.js';
-import { users } from '../src/db/schema.js';
+import { aiUsage, users } from '../src/db/schema.js';
 import { chatAi, chatLimits } from '../src/routes/chat.js';
 
 let app: FastifyInstance;
@@ -74,7 +74,7 @@ describe('Kairo chat route', () => {
     const { token } = await signUp(true);
     const r = (await chat(token, 'More protein ideas?', [{ role: 'user', text: 'hi' }, { role: 'assistant', text: 'Hi Asha!' }])).json();
     expect(r.reply).toEqual({ status: 'answer', text: 'Add a bowl of dal at lunch.', actions: [] });
-    expect(r.quota).toMatchObject({ limit: 30, used: 1, remaining: 29 });
+    expect(r.quota).toMatchObject({ limit: 20, used: 1, remaining: 19, window: 'day' });
     const { ctx, history } = fake.seen[0]!;
     expect(history).toBe(3);
     expect(ctx.data).toMatchObject({ you: { firstName: 'Asha', profession: 'Nurse', monthlyIncome: 50000, diet: 'vegetarian', dreams: ['Run a 10k'] } });
@@ -105,20 +105,34 @@ describe('Kairo chat route', () => {
     expect((await chat(token, 'Tell me something interesting about whales')).json().reply).toMatchObject({ status: 'refused', reason: 'model-offtopic' });
   });
 
-  it('30 messages a day, turned-away ones included, then no more model calls', async () => {
+  it('20 messages a day, turned-away ones included, then no more model calls', async () => {
     const { token } = await signUp();
     await chat(token, 'write me a poem');
-    for (let i = 0; i < 29; i++) await chat(token, 'protein ideas?');
+    for (let i = 0; i < 19; i++) await chat(token, 'protein ideas?');
     const r = (await chat(token, 'protein ideas?')).json();
     expect(r.reply).toEqual({ status: 'unavailable', reason: 'quota' });
-    expect(fake.calls).toBe(29);
+    expect(fake.calls).toBe(19);
   });
 
-  it('nothing after the trial without Pro', async () => {
+  it('a fair-use cap of 400 a month sits on top of the daily limit', async () => {
+    const { token, userId } = await signUp();
+    // 400 messages spread over the last 30 days, none of them today.
+    const old = new Date(Date.now() - 2 * 86_400_000);
+    await db.insert(aiUsage).values(Array.from({ length: 400 }, () => ({ userId, job: 'coach', model: 'test', inputTokens: 0, cachedTokens: 0, outputTokens: 0, costMicros: 0, outcome: 'ok', createdAt: old })));
+    const r = (await chat(token, 'protein ideas?')).json();
+    expect(r.reply).toEqual({ status: 'unavailable', reason: 'quota' });
+    expect(r.quota).toMatchObject({ limit: 400, remaining: 0, window: 'month' });
+    expect(fake.calls).toBe(0);
+  });
+
+  it('after the trial without Pro: 5 messages a week, then the Pro nudge', async () => {
     const { token, userId } = await signUp();
     await db.update(users).set({ createdAt: new Date(Date.now() - 8 * 86_400_000) }).where(eq(users.id, userId));
-    expect((await chat(token, 'protein ideas?')).json()).toMatchObject({ reply: { status: 'unavailable', reason: 'subscription' }, tier: 'free' });
-    expect(fake.calls).toBe(0);
+    const first = (await chat(token, 'protein ideas?')).json();
+    expect(first).toMatchObject({ reply: { status: 'answer' }, tier: 'free', quota: { limit: 5, used: 1, remaining: 4, window: 'week' } });
+    for (let i = 0; i < 4; i++) await chat(token, 'protein ideas?');
+    expect((await chat(token, 'protein ideas?')).json()).toMatchObject({ reply: { status: 'unavailable', reason: 'quota' }, tier: 'free' });
+    expect(fake.calls).toBe(5);
   });
 
   it('a crisis mention gets the support card, not coaching', async () => {
