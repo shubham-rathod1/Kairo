@@ -8,7 +8,8 @@ import { z } from 'zod';
 
 import { pool } from '../db/client.js';
 import type { AnthropicProvider, Provider } from './providers.js';
-import { shouldFailOver } from './providers.js';
+import { config } from '../config.js';
+import { groqModels, providerChain, shouldFailOver } from './providers.js';
 import { callStructured } from './structured.js';
 
 const Schema = z.object({ answer: z.string() });
@@ -71,6 +72,18 @@ describe('AI providers', () => {
     };
     expect(await callStructured(opts, [busyBedrock, okDirect])).toEqual({ answer: 'direct' });
     expect(seen).toHaveLength(1);
+  });
+
+  it('Groq only by default: chat starts on the big model, light jobs on the small one, each falling back to the others', () => {
+    expect(config.AI_PROVIDERS).toBe('groq');
+    expect(groqModels('coach')).toEqual(['openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b']);
+    expect(groqModels('journal')).toEqual(['openai/gpt-oss-20b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-120b']);
+    const before = config.GROQ_API_KEY;
+    config.GROQ_API_KEY = 'test';
+    const chain = providerChain('food');
+    config.GROQ_API_KEY = before;
+    expect(chain.map((p) => `${p.name}:${p.model}`)).toEqual(['groq:openai/gpt-oss-20b', 'groq:qwen/qwen3.8-27b', 'groq:openai/gpt-oss-120b']);
+    expect(chain.map((p) => (p.kind === 'openai' ? p.extra : null))).toEqual([{ reasoning_effort: 'low', include_reasoning: false }, { reasoning_effort: 'none' }, { reasoning_effort: 'low', include_reasoning: false }]);
   });
 
   it('does not fail over on a bad request, which would fail anywhere', () => {

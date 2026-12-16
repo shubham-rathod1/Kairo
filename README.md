@@ -4,7 +4,7 @@ Kairo is a self-improvement app: habits and daily quests, training, diet plans f
 
 ## Layout
 
-- `api/` — the Kairo API: Fastify + Postgres (Drizzle), AI chat, plans, money insights and journal insights (Claude Haiku 5.5, with Groq gpt-oss-120b as fallback).
+- `api/` — the Kairo API: Fastify + Postgres (Drizzle), AI chat, plans, money insights and journal insights (Groq: gpt-oss-120b, with gpt-oss-20b and Qwen as fallbacks).
 - `app/` — the Kairo app: Expo (React Native) for Android, iOS and web.
 
 ## Run locally

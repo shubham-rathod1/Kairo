@@ -27,7 +27,7 @@ const windowWords = (q: ChatQuota | null) => (q?.window === 'week' ? 'this week'
 function unavailableText(reason: string, q: ChatQuota | null, free: boolean): string {
   if (reason === 'subscription') return 'Chat with Kairo is part of Kairo Pro.';
   if (reason === 'quota') {
-    if (free) return "That's this week's free messages. Kairo Pro gives you 20 a day.";
+    if (free) return "That's this week's free messages. Kairo Pro gives you 10 a day.";
     if (q?.window === 'month') return "That's this month's fair-use messages. You get more as the month rolls on.";
     return "That's today's messages. You get more tomorrow.";
   }
@@ -149,7 +149,7 @@ export default function ChatScreen() {
         {tier === 'free' && quota?.remaining === 0 ? (
           <Surface tint={c.primaryContainer}>
             <View style={{ gap: space.md }}>
-              <AppText>You’ve used this week’s free messages. Kairo Pro gives you 20 a day, plus journal reflections and spending checks.</AppText>
+              <AppText>You’ve used this week’s free messages. Kairo Pro gives you 10 a day, plus journal reflections and spending checks.</AppText>
               <Button label="See Kairo Pro" icon="spark" size="sm" onPress={() => router.push('/pro')} />
             </View>
           </Surface>

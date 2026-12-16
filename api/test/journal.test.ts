@@ -72,11 +72,10 @@ describe('journal', () => {
     expect(first.tier).toBe('trial');
     expect(first.entry.insight.source).toBe('ai');
     expect(first.entry.mood).toBe(4);
-    expect(first.quota).toMatchObject({ limit: 3, used: 1, remaining: 2 });
-    for (let i = 0; i < 2; i++) await save(entry(`Day ${i}.`));
-    const fourth = (await save(entry('One too many.'))).json();
-    expect(fourth.entry.insight).toEqual({ source: 'none', reason: 'quota' });
-    expect(fakeModel.calls).toBe(3);
+    expect(first.quota).toMatchObject({ limit: 1, used: 1, remaining: 0 });
+    const second = (await save(entry('One too many.'))).json();
+    expect(second.entry.insight).toEqual({ source: 'none', reason: 'quota' });
+    expect(fakeModel.calls).toBe(1);
     const usage = (await app.inject({ url: '/v1/ai/usage', headers: auth() })).json();
     expect(usage.tier).toBe('trial');
     expect(usage.quotas.journal.remaining).toBe(0);
@@ -104,6 +103,7 @@ describe('journal', () => {
   });
 
   it('does not re-run the insight when the text is unchanged', async () => {
+    await db.delete(aiUsage).where(eq(aiUsage.userId, userId)); // Pro gets 1 a day
     const e = entry('Same words twice.');
     await save(e);
     const before = fakeModel.calls;

@@ -74,7 +74,7 @@ describe('Kairo chat route', () => {
     const { token } = await signUp(true);
     const r = (await chat(token, 'More protein ideas?', [{ role: 'user', text: 'hi' }, { role: 'assistant', text: 'Hi Asha!' }])).json();
     expect(r.reply).toEqual({ status: 'answer', text: 'Add a bowl of dal at lunch.', actions: [] });
-    expect(r.quota).toMatchObject({ limit: 20, used: 1, remaining: 19, window: 'day' });
+    expect(r.quota).toMatchObject({ limit: 10, used: 1, remaining: 9, window: 'day' });
     const { ctx, history } = fake.seen[0]!;
     expect(history).toBe(3);
     expect(ctx.data).toMatchObject({ you: { firstName: 'Asha', profession: 'Nurse', monthlyIncome: 50000, diet: 'vegetarian', dreams: ['Run a 10k'] } });
@@ -105,34 +105,34 @@ describe('Kairo chat route', () => {
     expect((await chat(token, 'Tell me something interesting about whales')).json().reply).toMatchObject({ status: 'refused', reason: 'model-offtopic' });
   });
 
-  it('20 messages a day, turned-away ones included, then no more model calls', async () => {
+  it('10 messages a day, turned-away ones included, then no more model calls', async () => {
     const { token } = await signUp();
     await chat(token, 'write me a poem');
-    for (let i = 0; i < 19; i++) await chat(token, 'protein ideas?');
+    for (let i = 0; i < 9; i++) await chat(token, 'protein ideas?');
     const r = (await chat(token, 'protein ideas?')).json();
     expect(r.reply).toEqual({ status: 'unavailable', reason: 'quota' });
-    expect(fake.calls).toBe(19);
+    expect(fake.calls).toBe(9);
   });
 
-  it('a fair-use cap of 400 a month sits on top of the daily limit', async () => {
+  it('a fair-use cap of 200 a month sits on top of the daily limit', async () => {
     const { token, userId } = await signUp();
-    // 400 messages spread over the last 30 days, none of them today.
+    // 200 messages in the last 30 days, none of them today.
     const old = new Date(Date.now() - 2 * 86_400_000);
-    await db.insert(aiUsage).values(Array.from({ length: 400 }, () => ({ userId, job: 'coach', model: 'test', inputTokens: 0, cachedTokens: 0, outputTokens: 0, costMicros: 0, outcome: 'ok', createdAt: old })));
+    await db.insert(aiUsage).values(Array.from({ length: 200 }, () => ({ userId, job: 'coach', model: 'test', inputTokens: 0, cachedTokens: 0, outputTokens: 0, costMicros: 0, outcome: 'ok', createdAt: old })));
     const r = (await chat(token, 'protein ideas?')).json();
     expect(r.reply).toEqual({ status: 'unavailable', reason: 'quota' });
-    expect(r.quota).toMatchObject({ limit: 400, remaining: 0, window: 'month' });
+    expect(r.quota).toMatchObject({ limit: 200, remaining: 0, window: 'month' });
     expect(fake.calls).toBe(0);
   });
 
-  it('after the trial without Pro: 5 messages a week, then the Pro nudge', async () => {
+  it('after the trial without Pro: 3 messages a week, then the Pro nudge', async () => {
     const { token, userId } = await signUp();
     await db.update(users).set({ createdAt: new Date(Date.now() - 8 * 86_400_000) }).where(eq(users.id, userId));
     const first = (await chat(token, 'protein ideas?')).json();
-    expect(first).toMatchObject({ reply: { status: 'answer' }, tier: 'free', quota: { limit: 5, used: 1, remaining: 4, window: 'week' } });
-    for (let i = 0; i < 4; i++) await chat(token, 'protein ideas?');
+    expect(first).toMatchObject({ reply: { status: 'answer' }, tier: 'free', quota: { limit: 3, used: 1, remaining: 2, window: 'week' } });
+    for (let i = 0; i < 2; i++) await chat(token, 'protein ideas?');
     expect((await chat(token, 'protein ideas?')).json()).toMatchObject({ reply: { status: 'unavailable', reason: 'quota' }, tier: 'free' });
-    expect(fake.calls).toBe(5);
+    expect(fake.calls).toBe(3);
   });
 
   it('a crisis mention gets the support card, not coaching', async () => {

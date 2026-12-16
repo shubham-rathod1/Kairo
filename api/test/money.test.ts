@@ -58,13 +58,13 @@ describe('money insight route', () => {
     expect(r.insight).toMatchObject({ source: 'rules', reason: 'no-key', facts: { spent: 15000, projected: 45000 } });
   });
 
-  it('uses the AI during the trial, 3 a day, then the rule read', async () => {
+  it('uses the AI during the trial, once a day, then the rule read', async () => {
     moneyAi.keyed = () => true;
     moneyAi.model = fake;
-    for (let i = 0; i < 3; i++) expect((await ask()).json().insight.source).toBe('ai');
+    expect((await ask()).json().insight.source).toBe('ai');
     const r = (await ask()).json();
     expect(r.insight).toMatchObject({ source: 'rules', reason: 'quota' });
-    expect(fake.calls).toBe(3);
+    expect(fake.calls).toBe(1);
   });
 
   it('after the trial, the free rule read only', async () => {

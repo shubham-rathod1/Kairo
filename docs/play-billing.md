@@ -1,13 +1,13 @@
 # Kairo Pro on Google Play
 
-How payments work, what to click in Google Play Console and RevenueCat, and how to test with a license tester. Package: `com.nitara.kairo`. Product: one subscription `kairo_pro` with base plans `monthly` (₹149) and `yearly` (₹1,199). Outside India: $4.99 a month, $39.99 a year. Entitlement: `pro`.
+How payments work, what to click in Google Play Console and RevenueCat, and how to test with a license tester. Package: `com.nitara.kairo`. Product: one subscription `kairo_pro` with base plans `monthly` (₹149) and `yearly` (₹999). Entitlement: `pro`.
 
 ## Go-live order (resume here)
 
 Status on 2026-12-03: code done on branch `play-billing`, nothing set up in Play Console or RevenueCat yet. Paused until the nitaraatech.com website is up. Do these in order; details for each are in sections A to E below.
 
 1. **Play Console**: create app Kairo (App, Free). Settings > Payments profile. On the Mac run `npm run build:play`, upload the `.aab` to Internal testing with Play App Signing. Subscriptions unlock only after this upload. (A1 to A6)
-2. **Subscriptions**: Monetize > Subscriptions > create `kairo_pro`, base plans `monthly` ₹149 and `yearly` ₹1,199, activate both. No Play free trial (the server already gives 7 days). (A8 to A10)
+2. **Subscriptions**: Monetize > Subscriptions > create `kairo_pro`, base plans `monthly` ₹149 and `yearly` ₹999, activate both. No Play free trial (the server already gives 7 days). (A8 to A10)
 3. **Google Cloud**: new project, enable Google Play Android Developer API and Google Play Developer Reporting API, service account `revenuecat`, download the JSON key. Keep it out of git. (B1 to B4)
 4. **Play Console > Users and permissions**: invite the service account email with View app information, View financial data, Manage orders and subscriptions. (B5)
 5. **RevenueCat** (free): project, Android app with package `com.nitara.kairo`, upload the JSON key. Wait for "Valid credentials" (can take 24 to 36 hours). (C1, C2)
@@ -33,8 +33,8 @@ Status on 2026-12-03: code done on branch `play-billing`, nothing set up in Play
 6. **Internal testing > Testers**: create a list with your Gmail and your friend's. Save. Copy the "Join on the web" link.
 7. **License testing** (Settings, the page for all apps, then License testing): add the same Gmails, response "RESPOND_NORMALLY". Save.
 8. **Monetize with Play > Products > Subscriptions > Create subscription**: Product ID `kairo_pro`, name "Kairo Pro". Add benefits (optional).
-9. Inside it, **Add base plan**: ID `monthly`, Auto-renewing, 1 month, grace period 7 days, price ₹149 (use "Update prices" to set other countries: $4.99 in the US). Activate.
-10. **Add base plan**: ID `yearly`, Auto-renewing, 1 year, price ₹1,199 ($39.99 in the US). Activate. Don't add offers.
+9. Inside it, **Add base plan**: ID `monthly`, Auto-renewing, 1 month, grace period 7 days, price ₹149 (use "Update prices" to set other countries). Activate.
+10. **Add base plan**: ID `yearly`, Auto-renewing, 1 year, price ₹999. Activate. Don't add offers.
 
 ## B. Google Cloud service account (lets RevenueCat check purchases)
 
@@ -76,7 +76,7 @@ Use a phone signed in to a Gmail from A6 and A7.
 
 1. Uninstall any old Kairo (the old sideloaded APK has a different package and signature).
 2. Open the "Join on the web" link from A6, accept, then install Kairo from the Play Store link on that page.
-3. Sign in, open **Status > Kairo Pro**. You should see Monthly ₹149 and Yearly ₹1,199 (Yearly preselected with "Save 33%"). If you see "Subscriptions open soon", the app key from D1 is missing from the build.
+3. Sign in, open **Status > Kairo Pro**. You should see Monthly ₹149 and Yearly ₹999 (Yearly preselected with "Save 44%"). If you see "Subscriptions open soon", the app key from D1 is missing from the build.
 4. Tap **Get Pro**. In the Google sheet pick **Test card, always approves**. Pro turns on and the screen closes. Status shows Pro.
 5. Check RevenueCat > Customers: the customer id is the Kairo user id, with `pro` active.
 6. Test renewals are fast: monthly renews every 5 minutes, yearly every 30 minutes, up to 6 times, then it ends.
@@ -93,14 +93,3 @@ License testers are never charged.
 - App content: privacy policy URL, planned on nitaraatech.com (the app uses the microphone), Data safety form, account deletion web link (Play requires one for apps with sign-up), target audience, content rating.
 - Store listing: icon, feature graphic, phone screenshots, short and full description.
 - New personal developer accounts must run a closed test with at least 12 testers for 14 days before production access.
-
-## Prices (Dec 2026)
-
-| Plan | India | Outside India |
-| --- | --- | --- |
-| Monthly (`monthly`) | ₹149 | $4.99 |
-| Yearly (`yearly`) | ₹1,199 (was ₹999) | $39.99 (was $29.99) |
-
-Why: AI now runs on Claude Haiku 5.5 (paid). A Pro user costs about ₹12.6 a month in AI; after 18% GST and Play's 15% a monthly payer brings in about ₹107 and a yearly payer about ₹72 a month (₹60 at the old ₹999). Plan: https://claude.ai/artifact/FvaegCxApV9NdLD6Q8gPDE
-
-To change the yearly price: Play Console > Monetize > Subscriptions > `kairo_pro` > base plan `yearly` > Edit prices > India ₹1,199, then set the US to $39.99 and use "Update prices" for the other countries. Do the same for `monthly` outside India ($4.99). New buyers pay the new price; people already subscribed keep their old price unless you choose to move them. Nothing changes in RevenueCat (it reads prices from Play) or in the app (the paywall shows the store's price and works out the "Save %" itself).

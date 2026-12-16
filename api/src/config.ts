@@ -21,21 +21,28 @@ const Env = z.object({
     .transform((v) => v || undefined),
   AI_MODEL: z.string().default('claude-haiku-5-5'),
   /**
-   * Order to try AI providers in. Only ones with a key are used. Claude Haiku 5.5 first (paid, cheap,
-   * no training on API data), then Groq on its paid Developer plan as the fallback. Gemini's free tier
-   * is left out: it may train on what we send and its daily allowance is shared by the whole app.
+   * Order to try AI providers in. Only ones with a key are used. Kairo runs on Groq only (Dec 2026
+   * decision: free tier first, Groq's pay-as-you-go Developer plan when it outgrows that). Claude,
+   * Bedrock and Gemini stay in the code but are used only if listed here and keyed.
    */
-  AI_PROVIDERS: z.string().default('anthropic,groq'),
-  /** Groq (console.groq.com, paid Developer plan). Both defaults are the 120B model: the 20B one was too weak for coaching. */
+  AI_PROVIDERS: z.string().default('groq'),
+  /** Groq (console.groq.com). It does not train on API data, so it may see journal and spending text. */
   GROQ_API_KEY: z
     .string()
     .optional()
     .transform((v) => v || undefined),
+  /**
+   * Groq models. Chat and plans start on GROQ_MODEL, the light jobs (journal, money, report, meal
+   * estimates) on GROQ_FAST_MODEL. Each model has its own free daily allowance (about 100 requests and
+   * 200k tokens a day each, Dec 2026), so when one is used up or busy the call moves to the backups and
+   * then the other main model. Comma-separated backups.
+   */
   GROQ_MODEL: z.string().default('openai/gpt-oss-120b'),
-  GROQ_FAST_MODEL: z.string().default('openai/gpt-oss-120b'),
-  /** Groq list prices for gpt-oss-120b (Dec 2026), so the ledger and the budget count fallback calls. Set 0 on the free tier. */
-  GROQ_PRICE_IN_PER_M: z.coerce.number().nonnegative().default(0.15),
-  GROQ_PRICE_OUT_PER_M: z.coerce.number().nonnegative().default(0.6),
+  GROQ_FAST_MODEL: z.string().default('openai/gpt-oss-20b'),
+  GROQ_BACKUP_MODELS: z.string().default('qwen/qwen3.8-27b'),
+  /** 0 on Groq's free tier. On the Developer plan set the 120B list prices (0.15 and 0.6) so the budget counts them. */
+  GROQ_PRICE_IN_PER_M: z.coerce.number().nonnegative().default(0),
+  GROQ_PRICE_OUT_PER_M: z.coerce.number().nonnegative().default(0),
   /** Google Gemini (free tier, aistudio.google.com). Free-tier requests may be used by Google for training, */
   /** so Gemini only ever sees plan requests (no journal or spending text) unless GEMINI_PAID=true. */
   GEMINI_API_KEY: z
@@ -98,9 +105,9 @@ const Env = z.object({
   REVENUECAT_ENTITLEMENT: z.string().default('pro'),
   /** Journal insights: on when a key is set, unless switched off here. */
   AI_JOURNAL: z.enum(['on', 'off']).default('on'),
-  /** Hard ceiling on model spend per calendar month (UTC). At or over it, every AI job falls back. Prod 25, dev 10. */
-  AI_MONTHLY_BUDGET_USD: z.coerce.number().nonnegative().default(25),
-  /** List prices per million tokens for AI_MODEL (Claude Haiku 5.5: $0.10 in, $0.50 out, Dec 2026), for the ledger and the budget. */
+  /** Hard ceiling on model spend per calendar month (UTC). At or over it, every AI job falls back. Only counts once GROQ_PRICE_* are set. */
+  AI_MONTHLY_BUDGET_USD: z.coerce.number().nonnegative().default(5),
+  /** List prices per million tokens for AI_MODEL (Claude, optional and off by default), for the ledger and the budget. */
   AI_PRICE_IN_PER_M: z.coerce.number().nonnegative().default(0.1),
   AI_PRICE_OUT_PER_M: z.coerce.number().nonnegative().default(0.5),
   /** 64 hex chars (openssl rand -hex 32). Encrypts journal text at rest. Without it a key is derived from JWT_SECRET. */
