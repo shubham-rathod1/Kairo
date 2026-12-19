@@ -12,6 +12,8 @@ export default function Layout() {
     <Stack screenOptions={stackOptions(c)}>
       <Stack.Screen name="wealth" options={{ title: 'Wealth', headerShown: false }} />
       <Stack.Screen name="log-money" options={{ title: 'Add Transaction', presentation: 'modal' }} />
+      <Stack.Screen name="basket" options={{ title: 'Basket' }} />
+      <Stack.Screen name="basket-new" options={{ title: '', presentation: 'modal' }} />
     </Stack>
   );
 }

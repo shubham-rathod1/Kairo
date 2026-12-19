@@ -16,10 +16,16 @@ export type Workout = { id: string; day: string; at: number; title: string; exer
 export type Meal = { id: string; day: string; at: number; name: string; proteinG: number; calories: number; qty?: number };
 /** `billId` + `billMonth` (YYYY-MM): this expense pays that fixed bill for that month. */
 /** `amount` is the total; `qty` is how many times it was logged that day (missing = 1). */
-export type Txn = { id: string; day: string; at: number; type: 'expense' | 'income'; amount: number; category: string; note?: string; billId?: string; billMonth?: string; qty?: number };
+/** `basketId`: the basket it is grouped under ("Trip"), see Basket. Only a tag: no total depends on it. */
+export type Txn = { id: string; day: string; at: number; type: 'expense' | 'income'; amount: number; category: string; note?: string; billId?: string; billMonth?: string; qty?: number; basketId?: string };
+/**
+ * A user-made group for spends or income ("Trip", "Freelance"). Deleting one leaves its entries where they
+ * are (budget, history) and they show in no basket; Undo brings it back with them. See lib/ledger basketTotals.
+ */
+export type Basket = { id: string; day: string; at: number; name: string; type: 'expense' | 'income' };
 
 type Meta = { updatedAt: number; deleted: boolean; dirty: boolean };
-type Kinds = { workouts: Workout; meals: Meal; transactions: Txn };
+type Kinds = { workouts: Workout; meals: Meal; transactions: Txn; baskets: Basket };
 export type LogKind = keyof Kinds;
 type Table<T> = Record<string, T & Meta>;
 
@@ -37,7 +43,7 @@ type LogsState = { [K in LogKind]: Table<Kinds[K]> } & {
   reset: () => void;
 };
 
-const empty = { workouts: {}, meals: {}, transactions: {} };
+const empty = { workouts: {}, meals: {}, transactions: {}, baskets: {} };
 
 /** Offline-first log of everything the user records. Every row carries sync metadata. */
 export const useLogs = create<LogsState>()(

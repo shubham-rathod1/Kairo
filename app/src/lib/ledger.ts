@@ -116,3 +116,38 @@ export function mergeRemote<T extends RowMeta & { id: string }>(table: Record<st
   if (local && local.updatedAt > updatedAt) return table;
   return { ...table, [id]: { ...(data as object), id, updatedAt, deleted, dirty: false } as T };
 }
+
+/**
+ * A basket: a name the user groups entries under ("Trip", "Freelance"), for spends or for income.
+ * Baskets are only a tag on entries (Txn.basketId). They never change the budget, Left to spend or any
+ * other total above: a spend in "Trip" counts in the month exactly as it did before.
+ */
+export type BasketLike = { id: string; name: string; type: 'expense' | 'income'; at: number };
+
+/** The live basket an entry is in, or null. An entry whose basket was deleted is simply in none. */
+export function basketOf<B extends BasketLike>(baskets: B[], txn: { type: string; basketId?: string }): B | null {
+  if (!txn.basketId) return null;
+  return baskets.find((b) => b.id === txn.basketId && b.type === txn.type) ?? null;
+}
+
+/** A basket of this type with this name already ("trip" and " Trip " are one), so creating it twice reuses it. */
+export function sameBasket<B extends BasketLike>(baskets: B[], name: string, type: 'expense' | 'income'): B | undefined {
+  const key = name.trim().replace(/\s+/g, ' ').toLowerCase();
+  return key ? baskets.find((b) => b.type === type && b.name.trim().replace(/\s+/g, ' ').toLowerCase() === key) : undefined;
+}
+
+/**
+ * Each basket with what is in it: its entries (newest first), the all-time total and this month's.
+ * `txns` are the visible (not deleted) rows. Only entries of the basket's own type count, so an entry
+ * switched from spend to income later leaves a spend basket. Newest basket first.
+ */
+export function basketTotals<B extends BasketLike, T extends TxnLike & { basketId?: string; at: number }>(baskets: B[], txns: T[], month: string) {
+  return [...baskets]
+    .sort((a, b) => b.at - a.at)
+    .map((basket) => {
+      const rows = txns.filter((t) => t.basketId === basket.id && t.type === basket.type).sort((a, b) => b.at - a.at);
+      const total = Math.round(rows.reduce((n, t) => n + t.amount, 0) * 100) / 100;
+      const thisMonth = Math.round(rows.filter((t) => t.day.slice(0, 7) === month).reduce((n, t) => n + t.amount, 0) * 100) / 100;
+      return { basket, rows, total, thisMonth, count: rows.length };
+    });
+}

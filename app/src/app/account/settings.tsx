@@ -29,7 +29,7 @@ export default function Settings() {
   const [signingOut, setSigningOut] = useState(false);
   const progressDirty = useGame((s) => s.progressDirty);
   const itemsDirty = useItems((s) => s.dirty);
-  const pending = useLogs((s) => Object.values(s.workouts).concat(Object.values(s.meals) as never, Object.values(s.transactions) as never).filter((r) => r.dirty).length);
+  const pending = useLogs((s) => Object.values(s.workouts).concat(Object.values(s.meals) as never, Object.values(s.transactions) as never, Object.values(s.baskets) as never).filter((r) => r.dirty).length);
   const remindersOn = useReminders((s) => s.enabled);
   // Same count as sign-out uses: log rows, progress and quick picks, and journal entries or deletes.
   const journalPending = useJournal((s) => Object.values(s.entries).filter((e) => e.pending).length + s.deletions.length);

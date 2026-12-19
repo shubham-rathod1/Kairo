@@ -2,6 +2,7 @@ import type { Icon as PhosphorIcon } from 'phosphor-react-native';
 import { HouseIcon } from 'phosphor-react-native/src/icons/House';
 import { BankIcon } from 'phosphor-react-native/src/icons/Bank';
 import { ReceiptIcon } from 'phosphor-react-native/src/icons/Receipt';
+import { BasketIcon } from 'phosphor-react-native/src/icons/Basket';
 import { TelevisionSimpleIcon } from 'phosphor-react-native/src/icons/TelevisionSimple';
 import { BellIcon } from 'phosphor-react-native/src/icons/Bell';
 import { LightningIcon } from 'phosphor-react-native/src/icons/Lightning';
@@ -195,6 +196,7 @@ const ICONS = {
   receipt: ReceiptIcon, // Fixed bills
   play: TelevisionSimpleIcon, // Fixed bills: subscriptions
   bell: BellIcon,
+  basket: BasketIcon, // Wealth baskets (Trip, Freelance)
   // Train
   history: ClockCounterClockwiseIcon,
   timer: TimerIcon,

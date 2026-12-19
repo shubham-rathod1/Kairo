@@ -20,6 +20,7 @@ import { Segmented } from '@/components/segmented';
 import { TabHint } from '@/components/tab-hint';
 import { PhotoChip, PhotoHero, Section, Surface } from '@/components/section';
 import { payBill, unpayBill } from '@/lib/bill-actions';
+import { useBasketNames, useBaskets } from '@/lib/baskets';
 import { ordinal, remindLabel, stateLabel, type BillRowView } from '@/lib/bills';
 import { PHOTOS } from '@/lib/photos';
 import { confirm } from '@/lib/confirm';
@@ -34,7 +35,7 @@ import { useMonthMoney } from '@/store/month-money';
 import { STAT_COLORS, alpha, radius, space, useTheme } from '@/theme';
 
 const GOLD = STAT_COLORS.wealth;
-type Tab = 'bills' | 'daily' | 'insights';
+type Tab = 'bills' | 'daily' | 'baskets' | 'insights';
 
 const BILL_ICONS: Record<string, IconName> = {
   Housing: 'home',
@@ -54,6 +55,8 @@ export default function WealthScreen() {
   const m = useMonthMoney();
   const [tab, setTab] = useState<Tab>('bills');
   const [shown, setShown] = useState(PAGE);
+  const basketNames = useBasketNames();
+  const baskets = useBaskets();
   if (!plan || !profile || !m) return null;
 
   const { fmt, month, txns, inMonth: thisMonth, budget, left, expenses, saveThisMonth, daysLeft, rules, incomeThisMonth, bills, free, daily } = m;
@@ -121,6 +124,7 @@ export default function WealthScreen() {
         options={[
           { value: 'bills', label: 'Bills' },
           { value: 'daily', label: 'Daily' },
+          { value: 'baskets', label: 'Baskets' },
           { value: 'insights', label: 'Insights' },
         ]}
       />
@@ -171,7 +175,7 @@ export default function WealthScreen() {
                 unit="time"
                 tint={t.type === 'income' ? c.success : GOLD}
                 title={t.note || t.category}
-                body={`${t.category} · ${dayLabel(t.day)}`}
+                body={[t.category, t.basketId && basketNames[t.basketId]?.type === t.type ? basketNames[t.basketId]!.name : null, dayLabel(t.day)].filter(Boolean).join(' · ')}
                 value={`${t.type === 'income' ? '+' : '−'}${fmt.format(t.amount)}`}
                 valueColor={t.type === 'income' ? 'success' : 'onSurface'}
                 qty={qtyOf(t)}
@@ -196,6 +200,22 @@ export default function WealthScreen() {
               Swipe left on an entry to delete it. At 1, the minus becomes a bin.
             </AppText>
           ) : null}
+        </View>
+      ) : null}
+
+      {tab === 'baskets' ? (
+        <View style={{ gap: space.lg }}>
+          <AppText variant="bodySmall" color="onSurfaceVariant">
+            Group entries like a trip or freelance work and see the total. Baskets only group entries: your budget and Left to spend stay the same.
+          </AppText>
+          {baskets.length === 0 ? (
+            <Surface padded={false}>
+              <EmptyRow icon="basket" text="Make a basket like “Goa trip” or “Freelance”, then pick it when you log. Its total shows here." />
+            </Surface>
+          ) : null}
+          <BasketGroup title="Spends" rows={baskets.filter((b) => b.basket.type === 'expense')} fmt={fmt.format} />
+          <BasketGroup title="Income" rows={baskets.filter((b) => b.basket.type === 'income')} fmt={fmt.format} />
+          <AddQuestRow label="New basket" text="New basket" onPress={() => router.push('/basket-new')} />
         </View>
       ) : null}
 
@@ -238,6 +258,49 @@ function GlassTile({ label, value, warn }: { label: string; value: string; warn?
       <AppText variant="number" numberOfLines={1} adjustsFontSizeToFit style={{ color: warn ? c.accent : c.onPhoto, fontSize: 18, lineHeight: 22 }}>
         {value}
       </AppText>
+    </View>
+  );
+}
+
+type BasketView = ReturnType<typeof useBaskets>[number];
+
+function BasketGroup({ title, rows, fmt }: { title: string; rows: BasketView[]; fmt: (n: number) => string }) {
+  const c = useTheme();
+  if (!rows.length) return null;
+  return (
+    <View style={{ gap: space.sm }}>
+      <AppText variant="labelSmall" style={{ color: c.onSurfaceVariant, letterSpacing: 0.8, paddingLeft: space.xs }}>
+        {title.toUpperCase()}
+      </AppText>
+      <Surface padded={false}>
+        {rows.map((r, i) => {
+          const income = r.basket.type === 'income';
+          const body = r.count ? `${r.count} ${r.count === 1 ? 'entry' : 'entries'} · ${fmt(r.thisMonth)} this month` : 'Nothing logged yet';
+          return (
+            <Pressable
+              key={r.basket.id}
+              accessibilityRole="button"
+              accessibilityLabel={`${r.basket.name}, ${fmt(r.total)} ${income ? 'earned' : 'spent'}, ${body}. Open`}
+              onPress={() => router.push({ pathname: '/basket', params: { id: r.basket.id } })}
+              android_ripple={{ color: c.ripple }}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, minHeight: 68, borderTopWidth: i > 0 ? 1 : 0, borderTopColor: c.hairline }}>
+              <IconTile icon="basket" color={income ? c.success : GOLD} size={38} />
+              <View style={{ flex: 1, gap: space.xxs, paddingVertical: space.md }}>
+                <AppText variant="titleSmall" numberOfLines={1}>
+                  {r.basket.name}
+                </AppText>
+                <AppText variant="bodySmall" color="onSurfaceVariant" numberOfLines={1}>
+                  {body}
+                </AppText>
+              </View>
+              <AppText variant="number" color={income ? 'success' : 'onSurface'} style={{ fontSize: 16, lineHeight: 20 }}>
+                {`${income ? '+' : ''}${fmt(r.total)}`}
+              </AppText>
+              <Icon name="chevron" size={20} color={c.outline} />
+            </Pressable>
+          );
+        })}
+      </Surface>
     </View>
   );
 }

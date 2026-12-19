@@ -7,7 +7,7 @@
  */
 
 type MealLike = { id: string; day: string; name: string; proteinG: number; calories: number; qty?: number; deleted?: boolean };
-type TxnLike = { id: string; day: string; type: 'expense' | 'income'; amount: number; category: string; note?: string; billId?: string; qty?: number; deleted?: boolean };
+type TxnLike = { id: string; day: string; type: 'expense' | 'income'; amount: number; category: string; note?: string; billId?: string; qty?: number; deleted?: boolean; basketId?: string };
 
 /**
  * One word in a form its plural shares: "eggs"/"egg", "berries"/"berry", "tomatoes"/"tomato",
@@ -53,11 +53,13 @@ export function repeatMeal<M extends MealLike>(rows: M[], meal: { name: string }
  * Today's row for the same expense or income, never a bill payment. With a note the note names it
  * ("Coffee" is one item whatever it cost this time); without one it is the same category and amount.
  */
-export function repeatTxn<T extends TxnLike>(rows: T[], txn: { type: string; amount: number; category: string; note?: string; billId?: string }, day: string, skipId?: string): T | undefined {
+export function repeatTxn<T extends TxnLike>(rows: T[], txn: { type: string; amount: number; category: string; note?: string; billId?: string; basketId?: string }, day: string, skipId?: string): T | undefined {
   if (txn.billId) return undefined;
   const note = sameKey(txn.note ?? '');
   return rows.find((r) => {
     if (r.deleted || r.billId || r.id === skipId || r.day !== day || r.type !== txn.type) return false;
+    // "Coffee" in the Trip basket and a "Coffee" in none are two rows, so neither basket's total moves.
+    if ((r.basketId ?? '') !== (txn.basketId ?? '')) return false;
     if (note) return sameKey(r.note ?? '') === note;
     return !sameKey(r.note ?? '') && sameKey(r.category) === sameKey(txn.category) && Math.abs(r.amount / qtyOf(r) - txn.amount) < 0.005;
   });
@@ -89,7 +91,7 @@ export function planMeal<M extends MealLike>(rows: M[], each: { name: string; pr
 }
 
 /** What logging an expense or income does: count on today's same row, or make a new one. `txn.amount` is each. */
-export function planTxn<T extends TxnLike>(rows: T[], txn: { type: 'expense' | 'income'; amount: number; category: string; note?: string }, day: string, times = 1, skipId?: string) {
+export function planTxn<T extends TxnLike>(rows: T[], txn: { type: 'expense' | 'income'; amount: number; category: string; note?: string; basketId?: string }, day: string, times = 1, skipId?: string) {
   const t = Math.max(1, Math.round(times));
   const again = repeatTxn(rows, txn, day, skipId);
   if (again) return { kind: 'count' as const, row: again, patch: txnPlus(again, txn.amount, t) };

@@ -66,7 +66,7 @@ export function editMealEntry(id: string, totals: { name: string; proteinG: numb
  * with a note joins Quick Picks. Every expense comes off Left to spend and ticks the "log expenses" quest.
  */
 export function logMoneyEntry(
-  data: { type: 'expense' | 'income'; amount: number; category: string; note?: string },
+  data: { type: 'expense' | 'income'; amount: number; category: string; note?: string; basketId?: string },
   times = 1,
 ): { row: Txn; prev: Txn | null; bill: string | null; cleared: ActiveQuest | null } {
   const logs = useLogs.getState();
@@ -81,21 +81,26 @@ export function logMoneyEntry(
       logs.update('transactions', plan.row.id, plan.patch);
       row = useLogs.getState().transactions[plan.row.id];
     } else row = logs.add('transactions', plan.data);
+    // Quick Picks keep what the entry is, not the basket: "Coffee" is the same pick on a trip or at home.
     if (data.note) useItems.getState().saveMoney({ type: data.type, amount: data.amount, category: data.category, note: data.note });
   }
   const cleared = data.type === 'expense' ? useGame.getState().autoComplete(isExpenseQuest) : null;
   return { row, prev, bill: bill?.name ?? null, cleared };
 }
 
-/** Save an edited entry (amount is the total). Changed to match another entry that day, it joins that row. */
-export function editMoneyEntry(id: string, data: { type: 'expense' | 'income'; amount: number; category: string; note?: string; qty?: number }): string {
+/**
+ * Save an edited entry (amount is the total). Changed to match another entry that day, it joins that row.
+ * `basketId: undefined` takes it out of its basket; leaving the key out keeps the basket it had.
+ */
+export function editMoneyEntry(id: string, data: { type: 'expense' | 'income'; amount: number; category: string; note?: string; qty?: number; basketId?: string }): string {
   const logs = useLogs.getState();
   const row = logs.transactions[id];
   if (!row || row.deleted) return id;
   logs.update('transactions', id, data);
   if (row.billId) return id;
   const q = Math.max(1, data.qty ?? qtyOf(row));
-  const plan = planTxn(visible(useLogs.getState().transactions), { ...data, amount: data.amount / q }, row.day, q, id);
+  const basketId = 'basketId' in data ? data.basketId : row.basketId;
+  const plan = planTxn(visible(useLogs.getState().transactions), { ...data, basketId, amount: data.amount / q }, row.day, q, id);
   if (plan.kind === 'new') return id;
   logs.update('transactions', plan.row.id, plan.patch);
   logs.remove('transactions', id);

@@ -106,6 +106,24 @@ describe('plans and sync', () => {
     expect(next.changes.some((c: { id: string }) => c.id === 'late')).toBe(true);
   });
 
+  it('syncs baskets and an entry tagged with one; a deleted basket leaves the entry as it was', async () => {
+    const basketId = randomUUID();
+    const txnId = randomUUID();
+    const basket = { id: basketId, day: '2026-12-19', at: 1, name: 'Goa trip', type: 'expense' };
+    const txn = { id: txnId, day: '2026-12-19', at: 2, type: 'expense', amount: 1500, category: 'Transport', basketId };
+    const res = await post('/v1/sync', { since: 0, changes: [{ kind: 'baskets', id: basketId, data: basket, updatedAt: 100 }, { kind: 'transactions', id: txnId, data: txn, updatedAt: 100 }] }, token);
+    expect(res.statusCode).toBe(200);
+    const all = (await post('/v1/sync', { since: 0, changes: [] }, token)).json().changes as { kind: string; id: string; data: Record<string, unknown>; deleted: boolean }[];
+    expect(all.find((c) => c.id === basketId)).toMatchObject({ kind: 'baskets', data: { name: 'Goa trip', type: 'expense' }, deleted: false });
+    expect(all.find((c) => c.id === txnId)?.data).toMatchObject({ amount: 1500, basketId });
+
+    // Deleting the basket is a tombstone for the basket only; the entry and its amount are untouched.
+    await post('/v1/sync', { since: 0, changes: [{ kind: 'baskets', id: basketId, data: basket, updatedAt: 200, deleted: true }] }, token);
+    const after = (await post('/v1/sync', { since: 0, changes: [] }, token)).json().changes as { kind: string; id: string; data: Record<string, unknown>; deleted: boolean }[];
+    expect(after.find((c) => c.id === basketId)?.deleted).toBe(true);
+    expect(after.find((c) => c.id === txnId)).toMatchObject({ deleted: false, data: { amount: 1500 } });
+  });
+
   it('syncs an edited and then deleted transaction to another phone', async () => {
     const id = randomUUID();
     const txn = { id, day: '2026-11-10', at: 1, type: 'expense', amount: 1200, category: 'Food', note: 'Dinner out' };

@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
+import { BasketPicker } from '@/components/basket-picker';
 import { Button } from '@/components/button';
 import { Chip, ChipGroup } from '@/components/chip';
 import { FormScreen } from '@/components/form-screen';
@@ -15,13 +16,14 @@ import { editMoneyEntry, logMoneyEntry } from '@/lib/log-entry';
 import { confirm } from '@/lib/confirm';
 import { leaveLogger } from '@/lib/nav';
 import { money, num } from '@/lib/format';
+import { basketOf } from '@/lib/ledger';
 import { lastCategoryFor, orderItems, searchItems, type SavedMoney } from '@/lib/items';
 import { isExpenseQuest } from '@/lib/quests';
 import { qtyOf } from '@/lib/repeat';
 import { QtyStepper } from '@/components/qty-stepper';
 import { useGame } from '@/store/game';
 import { useItems } from '@/store/items';
-import { useLogs } from '@/store/logs';
+import { useLogs, visible } from '@/store/logs';
 import { toastSaved } from '@/store/toast';
 import { decimalInput } from '@/lib/numbers';
 import { radius, space, useTheme } from '@/theme';
@@ -39,12 +41,18 @@ export default function LogMoney() {
   const remove = useLogs((s) => s.remove);
   // With an id this screen edits that entry; without one it adds a new one.
   // billId: paying a bill whose amount changes each month; this screen asks for the real amount.
-  const { id, from, billId } = useLocalSearchParams<{ id?: string; from?: string; billId?: string }>();
+  // basket: opened from a basket on Wealth, so the new entry goes into it.
+  const { id, from, billId, basket: basketParam } = useLocalSearchParams<{ id?: string; from?: string; billId?: string; basket?: string }>();
   const [payRow] = useState(() => (billId ? (currentBills().rows.find((r) => r.bill.id === billId && !r.payment) ?? null) : null));
   const paying = payRow?.bill ?? null;
   const existing = useLogs((s) => (id ? s.transactions[id] : undefined));
   const editing = !!existing && !existing.deleted;
-  const [type, setType] = useState<'expense' | 'income'>(existing?.type ?? 'expense');
+  const baskets = useLogs((s) => s.baskets);
+  const [preset] = useState(() => (basketParam && !id && !billId ? (visible(baskets).find((b) => b.id === basketParam) ?? null) : null));
+  const [type, setType] = useState<'expense' | 'income'>(existing?.type ?? preset?.type ?? 'expense');
+  // The basket it goes in (only a tag: the budget is the same either way). A deleted basket shows as none.
+  const [basket, setBasket] = useState<string | null>(() => (existing ? (basketOf(visible(baskets), existing)?.id ?? null) : (preset?.id ?? null)));
+  const basketName = basket ? (baskets[basket]?.name ?? null) : null;
   const [amount, setAmount] = useState(existing ? String(existing.amount) : paying ? String(paying.amount) : '');
   const [category, setCategory] = useState(existing?.category ?? paying?.category ?? 'Food');
   const [note, setNote] = useState(existing?.note ?? paying?.name ?? '');
@@ -68,7 +76,7 @@ export default function LogMoney() {
     return (picked || !note.trim() ? orderItems(mine, now) : searchItems(mine, note, (m) => `${m.note} ${m.category}`, now)).slice(0, 16);
   }, [saved, type, note, picked, now]);
   const label = (m: SavedMoney) => `${m.note} ${fmt.format(m.amount)} · ${m.category}`;
-  const logEntry = (data: { type: 'expense' | 'income'; amount: number; category: string; note?: string; qty?: number }, stay = false) => {
+  const logEntry = (data: { type: 'expense' | 'income'; amount: number; category: string; note?: string; qty?: number; basketId?: string }, stay = false) => {
     let what = data.note || data.category;
     if (editing) {
       // Changed to match another entry that day, it joins that row instead of leaving two.
@@ -80,10 +88,11 @@ export default function LogMoney() {
     } else {
       // One path for every log (lib/log-entry): "Rent" while the Rent bill is unpaid pays that bill, and the
       // same entry again today counts on the first row ("Coffee ×2") instead of a new one.
-      const res = logMoneyEntry({ type: data.type, amount: data.amount, category: data.category, ...(data.note ? { note: data.note } : {}) });
+      const res = logMoneyEntry({ type: data.type, amount: data.amount, category: data.category, ...(data.note ? { note: data.note } : {}), ...(data.basketId ? { basketId: data.basketId } : {}) });
       if (res.bill) what = res.bill;
       const times = qtyOf(res.row);
-      toastSaved(res.bill ? `${res.bill} marked paid` : times > 1 ? `${what} ×${times} today` : data.type === 'expense' ? 'Expense saved' : 'Income saved', res.cleared);
+      const saved = basketName ? `Saved to ${basketName}` : data.type === 'expense' ? 'Expense saved' : 'Income saved';
+      toastSaved(res.bill ? `${res.bill} marked paid` : times > 1 ? `${what} ×${times} today` : saved, res.cleared);
     }
     if (stay) {
       setLoggedNow((l) => [...l, what]);
@@ -94,7 +103,8 @@ export default function LogMoney() {
     }
     leaveLogger(from);
   };
-  const entry = () => ({ type, amount: num(amount), category, note: note.trim() || undefined, ...(showQty ? { qty } : {}) });
+  // basketId is always set on an edit (undefined takes the entry out of its basket); bill payments have none.
+  const entry = () => ({ type, amount: num(amount), category, note: note.trim() || undefined, ...(showQty ? { qty } : {}), ...(paying || existing?.billId ? {} : { basketId: basket ?? undefined }) });
   const ready = num(amount) > 0 && !!category;
   // Categories from older versions or other phones still show, so editing never drops them.
   const categories = CATEGORIES[type].includes(category) ? CATEGORIES[type] : [category, ...CATEGORIES[type]];
@@ -156,6 +166,8 @@ export default function LogMoney() {
           setType(v);
           setCategory(CATEGORIES[v][0]!);
           setPicked(null);
+          // Spend baskets and income baskets are separate.
+          if (v !== type) setBasket(null);
         }}
         options={[
           { value: 'expense', label: 'Expense', icon: 'expense' },
@@ -199,7 +211,7 @@ export default function LogMoney() {
           }}
           onRepeat={(key) => {
             const m = saved[key];
-            if (m) logEntry({ type: m.type, amount: m.amount, category: m.category, note: m.note });
+            if (m) logEntry({ type: m.type, amount: m.amount, category: m.category, note: m.note, ...(basket && m.type === type ? { basketId: basket } : {}) });
           }}
         />
       ) : null}
@@ -213,6 +225,7 @@ export default function LogMoney() {
           <Chip key={cat} label={cat} selected={category === cat} onPress={() => setCategory(cat)} />
         ))}
       </ChipGroup>
+      {paying || existing?.billId ? null : <BasketPicker type={type} value={basket} onChange={setBasket} />}
       <TextField
         label="Note (optional)"
         value={note}

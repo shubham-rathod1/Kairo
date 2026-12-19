@@ -18,7 +18,8 @@ import { trainOf, useTrain, type TrainSetup } from '@/store/train';
 import { payload, useLogs, type LogKind } from '@/store/logs';
 
 const CURSOR_KEY = 'kairo-sync-cursor';
-const LOG_KINDS: LogKind[] = ['workouts', 'meals', 'transactions'];
+/** Older apps ignore 'baskets' rows they pull (they only apply the kinds they know). */
+const LOG_KINDS: LogKind[] = ['workouts', 'meals', 'transactions', 'baskets'];
 /** Rows per sync request; the server's limit is 1000. */
 const BATCH = 400;
 

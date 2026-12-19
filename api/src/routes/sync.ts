@@ -5,7 +5,8 @@ import { z } from 'zod';
 import { db } from '../db/client.js';
 import { records } from '../db/schema.js';
 
-const KINDS = ['workouts', 'meals', 'transactions', 'state'] as const;
+/** 'baskets': user-made groups for money entries (Trip, Freelance). Older apps never send them and ignore them when pulled. */
+const KINDS = ['workouts', 'meals', 'transactions', 'baskets', 'state'] as const;
 
 /**
  * A sync whose transaction commits after another phone's pull can carry a serverSeenAt just before
