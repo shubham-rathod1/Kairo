@@ -5,7 +5,7 @@ import { persist } from 'zustand/middleware';
 
 import { api } from '@/lib/api';
 import { persistStorage } from '@/lib/persist-storage';
-import { playSubscriptionsUrl, purchaseOutcome } from '@/lib/purchase-result';
+import { playSubscriptionsUrl, purchaseOutcome, type Renewal } from '@/lib/purchase-result';
 
 /**
  * Kairo Pro through RevenueCat: Google Play Billing on Android today, the App Store on iOS later with the
@@ -63,6 +63,17 @@ export async function manageSubscriptionUrl(): Promise<string> {
     return info.managementURL ?? playSubscriptionsUrl(pkg, info.entitlements.active[ENTITLEMENT]?.productIdentifier);
   } catch {
     return playSubscriptionsUrl(pkg);
+  }
+}
+
+/** Is the running subscription set to renew, or stuck on a failed payment? Null when the store has no subscription to report. */
+export async function loadRenewal(): Promise<Renewal | null> {
+  if (!configuredFor) return null;
+  try {
+    const e = (await Purchases.getCustomerInfo()).entitlements.active[ENTITLEMENT];
+    return e ? { willRenew: e.willRenew, billingIssue: Boolean(e.billingIssueDetectedAt) } : null;
+  } catch {
+    return null;
   }
 }
 

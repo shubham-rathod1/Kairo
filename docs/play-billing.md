@@ -4,7 +4,9 @@ How payments work, what to click in Google Play Console and RevenueCat, and how 
 
 ## Go-live order (resume here)
 
-Status on 2026-12-03: code done on branch `play-billing`, nothing set up in Play Console or RevenueCat yet. Paused until the nitaraatech.com website is up. Do these in order; details for each are in sections A to E below.
+Status on 2026-12-19: all billing code is on `dev` (and the server part already in main): 7-day AI trial, Kairo Pro screen with plans, buy, restore, pending payments, cancel and failed-payment lines, server sync and re-reads, webhook, RevenueCat clean-up and a cancel-first warning on account delete. Internal testing is live. What is left is setup in Play Console, Google Cloud and RevenueCat (steps 2 to 8 below; step 1 is done).
+
+Purchases only work in the Play build (`com.nitara.kairo`, prod API). The Kairo Dev test APK has its own package, so its Pro screen says "Subscriptions open soon". That is expected.
 
 1. **Play Console**: create app Kairo (App, Free). Settings > Payments profile. On the Mac run `npm run build:play`, upload the `.aab` to Internal testing with Play App Signing. Subscriptions unlock only after this upload. (A1 to A6)
 2. **Subscriptions**: Monetize > Subscriptions > create `kairo_pro`, base plans `monthly` ₹149 and `yearly` ₹999, activate both. No Play free trial (the server already gives 7 days). (A8 to A10)
@@ -20,7 +22,8 @@ Status on 2026-12-03: code done on branch `play-billing`, nothing set up in Play
 1. Every new account gets 7 days of AI free (server side, `AI_TRIAL_DAYS`). No Google Play free trial, so people aren't given two.
 2. The app logs in to RevenueCat with the Kairo user id, shows the plans from the RevenueCat offering, and Google Play takes the payment.
 3. Right after paying, the app calls `POST /v1/billing/sync`. The server reads RevenueCat itself with the secret key and turns Pro on. The app's word alone never grants Pro.
-4. Renewals, cancellations and refunds: the server re-reads RevenueCat every 12 hours for subscribers, and every 10 minutes once a paid period has ended. RevenueCat webhooks are not needed (they need a real HTTPS domain, which the IP-only server doesn't have). They still work if a domain is added later.
+4. Renewals, cancellations and refunds: the server re-reads RevenueCat every 12 hours for subscribers, and every 10 minutes once a paid period has ended, so webhooks are optional. To get changes within seconds, add a webhook in RevenueCat (Integrations > Webhooks): URL `https://kairo-api.nitaraatech.com:8443/v1/billing/revenuecat`, Authorization header = a long random string, and put the same string in `/opt/kairo-api/deploy/.env` as `REVENUECAT_WEBHOOK_AUTH`, then `npm run deploy:prod`.
+6. Cancelling keeps Pro until the paid period ends. The Pro screen then says it is cancelled and won't charge again; a failed renewal shows "Payment problem" with a Fix payment link. Account delete warns to cancel in Google Play first (deleting the account does not stop Google billing) and removes the user from RevenueCat.
 5. Pending payments (UPI, cash): the app shows "being processed" and turns Pro on by itself when Google confirms, even after a restart.
 
 ## A. Google Play Console (play.google.com/console)

@@ -9,7 +9,8 @@ import { IconTile, Pill } from '@/components/bits';
 import { Button } from '@/components/button';
 import { Icon, type IconName } from '@/components/icon';
 import { Surface } from '@/components/section';
-import { loadPlans, manageSubscriptionUrl, storeAvailable, trialDaysLeft, useBilling, type Plan } from '@/lib/billing';
+import { loadPlans, loadRenewal, manageSubscriptionUrl, storeAvailable, trialDaysLeft, useBilling, type Plan } from '@/lib/billing';
+import { proStatusLine, type Renewal } from '@/lib/purchase-result';
 import { alpha, radius, space, useTheme } from '@/theme';
 
 const PERKS: { icon: IconName; title: string; body: string }[] = [
@@ -32,6 +33,7 @@ export default function ProScreen() {
   const [picked, setPicked] = useState<string | null>(null);
   const [busy, setBusy] = useState<'buy' | 'restore' | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const [renewal, setRenewal] = useState<Renewal | null>(null);
 
   useEffect(() => {
     void refresh();
@@ -45,6 +47,12 @@ export default function ProScreen() {
 
   const days = trialDaysLeft(access);
   const isPro = access?.tier === 'pro';
+  const storeName = process.env.EXPO_OS === 'ios' ? 'the App Store' : 'Google Play';
+
+  // Cancelled or a failed payment: the store knows before our server does, so ask it for the line under the title.
+  useEffect(() => {
+    if (isPro && access?.store) void loadRenewal().then(setRenewal);
+  }, [isPro, access?.store]);
   const plan = plans?.find((p) => p.id === picked) ?? null;
   const monthly = plans?.find((p) => p.period === 'month');
 
@@ -89,13 +97,21 @@ export default function ProScreen() {
     <View style={{ flex: 1, backgroundColor: c.background }}>
       <ScrollView contentContainerStyle={{ padding: space.xl, gap: space.xl, paddingBottom: space.xxl }}>
         <View style={{ gap: space.md }}>
-          {isPro ? <Pill label="Pro active" color={c.success} icon="checkCircle" /> : days !== null ? <Pill label={`Trial · ${days} day${days === 1 ? '' : 's'} left`} color={c.tertiary} icon="schedule" /> : null}
+          {isPro ? (
+            renewal?.billingIssue ? (
+              <Pill label="Payment problem" color={c.error} icon="schedule" />
+            ) : renewal && !renewal.willRenew ? (
+              <Pill label="Pro · cancelled" color={c.tertiary} icon="schedule" />
+            ) : (
+              <Pill label="Pro active" color={c.success} icon="checkCircle" />
+            )
+          ) : days !== null ? <Pill label={`Trial · ${days} day${days === 1 ? '' : 's'} left`} color={c.tertiary} icon="schedule" /> : null}
           <AppText variant="headline" style={{ fontSize: 30, lineHeight: 36 }}>
             {isPro ? 'You have Kairo Pro' : 'Level up with Kairo Pro'}
           </AppText>
           <AppText color="onSurfaceVariant">
             {isPro
-              ? `Every AI feature is on${access?.proUntil ? ` until ${new Date(access.proUntil).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}, renewing automatically` : ''}.`
+              ? proStatusLine(renewal, access?.proUntil ? new Date(access.proUntil).toLocaleDateString(undefined, { day: 'numeric', month: 'long' }) : null, storeName)
               : days !== null
                 ? 'Your free AI trial is running. Keep everything after it ends:'
                 : 'Your free AI trial has ended. Quests, logs and your plan stay free forever. Pro brings the AI back:'}
@@ -173,7 +189,7 @@ export default function ProScreen() {
         {isPro ? (
           <>
             <Button label="Done" onPress={() => router.back()} fullWidth />
-            {access?.store ? <Button label="Manage subscription" variant="text" size="sm" onPress={() => void onManage()} /> : null}
+            {access?.store ? <Button label={renewal?.billingIssue ? 'Fix payment' : renewal && !renewal.willRenew ? 'Turn renewal back on' : 'Manage subscription'} variant="text" size="sm" onPress={() => void onManage()} /> : null}
           </>
         ) : (
           <Button label={plan ? `Get Pro · ${plan.price}` : 'Get Pro'} onPress={onBuy} disabled={!plan || busy !== null} loading={busy === 'buy'} fullWidth />

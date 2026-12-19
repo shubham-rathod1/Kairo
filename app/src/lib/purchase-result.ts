@@ -51,3 +51,21 @@ export function playSubscriptionsUrl(packageName: string, productId?: string): s
   const q = productId ? `sku=${encodeURIComponent(productId.split(':')[0])}&package=${encodeURIComponent(packageName)}` : `package=${encodeURIComponent(packageName)}`;
   return `https://play.google.com/store/account/subscriptions?${q}`;
 }
+
+/** The store's view of a running subscription (RevenueCat CustomerInfo), for what the Pro screen says. */
+export type Renewal = { willRenew: boolean; billingIssue: boolean };
+
+/**
+ * One line about the user's Pro: renewing, cancelled (still on until the paid period ends) or stuck on a
+ * failed payment. `until` is the end of the paid period, already formatted; null for a manual grant.
+ * `renewal` is null when the store has nothing to say (manual grant, store unreachable).
+ */
+export function proStatusLine(renewal: Renewal | null, until: string | null, store = 'Google Play'): string {
+  if (renewal?.billingIssue) {
+    return `${store} could not take your last payment. Update your payment method in ${store} subscriptions to keep Pro${until ? ` after ${until}` : ''}.`;
+  }
+  if (renewal && !renewal.willRenew) {
+    return `Every AI feature is on${until ? ` until ${until}` : ''}. Your subscription is cancelled, so you won't be charged again. You can turn it back on in ${store}.`;
+  }
+  return `Every AI feature is on${until ? ` until ${until}, renewing automatically` : ''}.`;
+}

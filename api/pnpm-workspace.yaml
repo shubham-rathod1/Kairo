@@ -1,2 +1,4 @@
+allowBuilds:
+  esbuild: false
 # esbuild/argon2 ship prebuilt binaries; their install scripts are not needed.
 strictDepBuilds: false

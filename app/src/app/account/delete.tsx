@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { Linking, View } from 'react-native';
 
@@ -6,7 +6,7 @@ import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { FormScreen, errorMessage } from '@/components/form-screen';
 import { Icon, type IconName } from '@/components/icon';
-import { useBilling } from '@/lib/billing';
+import { loadRenewal, useBilling } from '@/lib/billing';
 import { PLAY_SUBSCRIPTIONS_URL } from '@/lib/play';
 import { radius, space, useTheme } from '@/theme';
 import { TextField } from '@/components/text-field';
@@ -29,6 +29,13 @@ export default function DeleteAccount() {
   const hasPassword = useAuth((s) => s.user?.hasPassword !== false);
   const c = useTheme();
   const isPro = useBilling((s) => s.access?.tier === 'pro');
+  const fromStore = useBilling((s) => Boolean(s.access?.store));
+  // Already cancelled in Google Play: nothing left to stop, so no red warning.
+  const [cancelled, setCancelled] = useState(false);
+  useEffect(() => {
+    if (isPro && fromStore) void loadRenewal().then((r) => setCancelled(r !== null && !r.willRenew));
+  }, [isPro, fromStore]);
+  const mustCancel = isPro && fromStore && !cancelled;
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string>();
@@ -69,10 +76,12 @@ export default function DeleteAccount() {
       </View>
       {process.env.EXPO_OS === 'android' ? (
         // Google Play keeps billing a deleted account's subscription; say so before it is too late.
-        <View style={{ gap: space.sm, padding: space.lg, borderRadius: radius.lg, backgroundColor: isPro ? c.errorContainer : c.surfaceContainer }}>
-          <AppText variant="titleSmall">{isPro ? 'Cancel Kairo Pro first' : 'Have Kairo Pro?'}</AppText>
+        <View style={{ gap: space.sm, padding: space.lg, borderRadius: radius.lg, backgroundColor: mustCancel ? c.errorContainer : c.surfaceContainer }}>
+          <AppText variant="titleSmall">{mustCancel ? 'Cancel Kairo Pro first' : cancelled ? 'Kairo Pro is already cancelled' : 'Have Kairo Pro?'}</AppText>
           <AppText variant="bodySmall" color="onSurfaceVariant">
-            Deleting your account does not stop Google Play billing. Cancel the subscription in Google Play, then come back here.
+            {cancelled
+              ? "Google Play won't charge you again. Deleting your account ends the Pro time you have left."
+              : 'Deleting your account does not stop Google Play billing. Cancel the subscription in Google Play, then come back here.'}
           </AppText>
           <View style={{ alignItems: 'flex-start' }}>
             <Button label="Open Google Play subscriptions" variant="tonal" size="sm" onPress={() => void Linking.openURL(PLAY_SUBSCRIPTIONS_URL)} />
