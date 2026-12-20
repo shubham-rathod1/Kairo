@@ -11,7 +11,7 @@ import { QuickPicks } from '@/components/quick-picks';
 import { TextField } from '@/components/text-field';
 import { confirm } from '@/lib/confirm';
 import { estimateMeal, itemTotals, nextTimes, type EstimateItem } from '@/lib/estimate';
-import { leaveLogger } from '@/lib/nav';
+import { leaveLogger, useBackToQuests } from '@/lib/nav';
 import { foodsFor } from '@/lib/foods';
 import { foodChanged, itemKey, orderItems, searchItems } from '@/lib/items';
 import { num } from '@/lib/format';
@@ -32,6 +32,7 @@ export default function LogMeal() {
   const remove = useLogs((s) => s.remove);
   // With an id this screen edits that meal; without one it logs a new one.
   const { id, from } = useLocalSearchParams<{ id?: string; from?: string }>();
+  useBackToQuests(from);
   const existing = useLogs((s) => (id ? s.meals[id] : undefined));
   const editing = !!existing && !existing.deleted;
   const [name, setName] = useState(existing?.name ?? '');

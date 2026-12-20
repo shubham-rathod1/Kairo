@@ -10,7 +10,7 @@ import { QuickPicks } from '@/components/quick-picks';
 import { Surface } from '@/components/section';
 import { TextField } from '@/components/text-field';
 import { confirm } from '@/lib/confirm';
-import { leaveLogger } from '@/lib/nav';
+import { leaveLogger, useBackToQuests } from '@/lib/nav';
 import { num } from '@/lib/format';
 import { itemKey, orderItems, searchItems } from '@/lib/items';
 import { isTrainingQuest } from '@/lib/quests';
@@ -42,6 +42,7 @@ export default function LogWorkout() {
   const remove = useLogs((s) => s.remove);
   // With an id this screen edits that workout; without one it logs a new one.
   const { id, from } = useLocalSearchParams<{ id?: string; from?: string }>();
+  useBackToQuests(from);
   const existing = useLogs((s) => (id ? s.workouts[id] : undefined));
   const editing = !!existing && !existing.deleted;
   // A new log is named after today's workout (Train), else "Workout".

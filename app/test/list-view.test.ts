@@ -9,12 +9,22 @@ const ids = (l: { id: string }[]) => l.map((q) => q.id);
 const none = new Set<string>();
 
 describe('questLayout', () => {
-  it('short lists show every quest, open first then done, nothing folded', () => {
+  it('short lists show every open quest; done ones go to the done group, not crossed out in the list', () => {
     const done = new Set(['q0', 'q2']);
     const l = questLayout(qs(5), (q) => done.has(q.id), none, false);
-    assert.deepEqual(ids(l.shown), ['q1', 'q3', 'q4', 'q0', 'q2']);
+    assert.deepEqual(ids(l.shown), ['q1', 'q3', 'q4']);
     assert.equal(l.hidden, 0);
-    assert.deepEqual(l.done, []);
+    assert.deepEqual(ids(l.done), ['q0', 'q2']);
+  });
+
+  it('a quest is never in both the list and the done group', () => {
+    for (const n of [3, 6, 7, 20]) {
+      const done = new Set(['q0', 'q1']);
+      const l = questLayout(qs(n), (q) => done.has(q.id), new Set(['q1']), true);
+      const shown = new Set(ids(l.shown));
+      assert.ok(ids(l.done).every((id) => !shown.has(id)), `n=${n}`);
+      assert.equal(l.shown.length + l.done.length, n);
+    }
   });
 
   it('long lists cap open quests and fold done ones', () => {
@@ -32,7 +42,7 @@ describe('questLayout', () => {
     assert.equal(l.hidden, 0);
   });
 
-  it('a quest ticked on this visit stays in place instead of jumping into the done group', () => {
+  it('a quest ticked a moment ago stays in place while its check animates', () => {
     const done = new Set(['q1']);
     const l = questLayout(qs(10), (q) => done.has(q.id), new Set(['q1']), false);
     assert.deepEqual(ids(l.shown), ['q0', 'q1', 'q2', 'q3', 'q4', 'q5']);
@@ -40,9 +50,11 @@ describe('questLayout', () => {
   });
 
   it('every quest done: the main list is empty and all sit in the done group', () => {
-    const l = questLayout(qs(8), () => true, none, false);
-    assert.deepEqual(l.shown, []);
-    assert.equal(l.done.length, 8);
+    for (const n of [4, 8]) {
+      const l = questLayout(qs(n), () => true, none, false);
+      assert.deepEqual(l.shown, []);
+      assert.equal(l.done.length, n);
+    }
   });
 
   it('an empty list is empty', () => {

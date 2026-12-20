@@ -14,7 +14,7 @@ import { TextField } from '@/components/text-field';
 import { billPayment, currentBills } from '@/lib/bill-actions';
 import { editMoneyEntry, logMoneyEntry } from '@/lib/log-entry';
 import { confirm } from '@/lib/confirm';
-import { leaveLogger } from '@/lib/nav';
+import { leaveLogger, swapLogger, useBackToQuests } from '@/lib/nav';
 import { money, num } from '@/lib/format';
 import { basketOf } from '@/lib/ledger';
 import { lastCategoryFor, orderItems, searchItems, type SavedMoney } from '@/lib/items';
@@ -43,6 +43,7 @@ export default function LogMoney() {
   // billId: paying a bill whose amount changes each month; this screen asks for the real amount.
   // basket: opened from a basket on Wealth, so the new entry goes into it.
   const { id, from, billId, basket: basketParam } = useLocalSearchParams<{ id?: string; from?: string; billId?: string; basket?: string }>();
+  useBackToQuests(from);
   const [payRow] = useState(() => (billId ? (currentBills().rows.find((r) => r.bill.id === billId && !r.payment) ?? null) : null));
   const paying = payRow?.bill ?? null;
   const existing = useLogs((s) => (id ? s.transactions[id] : undefined));
@@ -183,7 +184,7 @@ export default function LogMoney() {
           <Segmented
             value="daily"
             onChange={(v) => {
-              if (v === 'fixed') router.replace({ pathname: '/bill-edit', params: { amount: amount.replace(/,/g, ''), name: note.trim() } });
+              if (v === 'fixed') swapLogger(() => router.push({ pathname: '/bill-edit', params: { amount: amount.replace(/,/g, ''), name: note.trim() } }));
             }}
             options={[
               { value: 'daily', label: 'Daily', icon: 'cart' },

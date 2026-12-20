@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Pressable, ScrollView, View } from 'react-native';
+import { Alert, LayoutAnimation, Pressable, ScrollView, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { ChatIconButton } from '@/components/chat-button';
@@ -32,6 +32,9 @@ import { useJournal } from '@/store/journal';
 import { useQuestAlarms } from '@/store/quest-alarms';
 import { STAT_COLORS, TIER_COLORS, alpha, space, useTheme } from '@/theme';
 import { useDayKey } from '@/lib/use-day';
+
+/** How long a just-ticked quest stays in the list (its check and "+XP" float run ~900 ms) before it moves to Done. */
+const QUEST_SETTLE_MS = 1000;
 
 function greeting() {
   const h = new Date().getHours();
@@ -91,9 +94,15 @@ export default function QuestsScreen() {
     ];
     Alert.alert(q.title, undefined, process.env.EXPO_OS === 'ios' ? [...options, { text: 'Cancel', style: 'cancel' }] : options, { cancelable: true });
   };
-  // Long lists stay short: open quests first (capped), done ones folded behind one row. A quest ticked
-  // on this visit stays in place so its tick animates; it joins the done group next time the tab opens.
+  // Open quests make the list; done ones always sit in the folded "n done" group under it, never
+  // crossed out in the list. A quest just ticked stays in place for its check and "+XP" animation, then
+  // slides into the done group.
   const [kept, setKept] = useState<ReadonlySet<string>>(() => new Set());
+  const settleTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  useEffect(() => {
+    const timers = settleTimers.current;
+    return () => timers.forEach(clearTimeout);
+  }, []);
   const [expanded, setExpanded] = useState<Record<'daily' | 'weekly', boolean>>({ daily: false, weekly: false });
   const [doneOpen, setDoneOpen] = useState<Record<'daily' | 'weekly', boolean>>({ daily: false, weekly: false });
   useFocusEffect(
@@ -114,7 +123,33 @@ export default function QuestsScreen() {
     setDoneOpen({ daily: false, weekly: false });
   }
   const tick = (q: ActiveQuest) => {
-    if (!isDone(q.id, periodKey(q))) setKept((k) => new Set(k).add(q.id));
+    const timers = settleTimers.current;
+    const pending = timers.get(q.id);
+    if (pending) clearTimeout(pending);
+    timers.delete(q.id);
+    if (!isDone(q.id, periodKey(q))) {
+      setKept((k) => new Set(k).add(q.id));
+      timers.set(
+        q.id,
+        setTimeout(() => {
+          timers.delete(q.id);
+          LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+          setKept((k) => {
+            const next = new Set(k);
+            next.delete(q.id);
+            return next;
+          });
+        }, QUEST_SETTLE_MS),
+      );
+    } else {
+      // Unticked (from the done group or straight after a tick): back into the list at once.
+      setKept((k) => {
+        const next = new Set(k);
+        next.delete(q.id);
+        return next;
+      });
+    }
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     toggle(q.id);
   };
   // A small pill so it reads as an action: gold "✎ Edit", then an ink "Done" while editing.
