@@ -11,6 +11,7 @@ import { db } from './db/client.js';
 import { recordRequest } from './lib/metrics.js';
 import { adminRoutes } from './routes/admin.js';
 import { chatRoutes } from './routes/chat.js';
+import { appConfigRoutes } from './routes/app-config.js';
 import { clientErrorRoutes } from './routes/client-errors.js';
 import { authRoutes } from './routes/auth.js';
 import { billingRoutes } from './routes/billing.js';
@@ -141,6 +142,7 @@ export async function buildApp() {
   await app.register(reportRoutes, { prefix: '/v1' });
   await app.register(chatRoutes, { prefix: '/v1' });
   await app.register(clientErrorRoutes, { prefix: '/v1' });
+  await app.register(appConfigRoutes, { prefix: '/v1' });
   await app.register(adminRoutes);
 
   return app;

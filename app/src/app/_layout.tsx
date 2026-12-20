@@ -11,10 +11,12 @@ import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { stackOptions } from '@/components/stack-options';
 import { Toast } from '@/components/toast';
+import { UpdateGate } from '@/components/update-gate';
 import { startUpdateChecks } from '@/lib/app-update';
 import { startBilling, useBilling } from '@/lib/billing';
 import { reportError, startCrashReports } from '@/lib/crash';
 import { startReminders } from '@/lib/reminders';
+import { startStoreUpdateChecks, useStoreUpdate } from '@/lib/store-update';
 import { startSync, syncNow } from '@/lib/sync';
 import { useDayClock } from '@/lib/use-day';
 import { useAuth } from '@/store/auth';
@@ -27,6 +29,7 @@ startCrashReports();
 startSync();
 startReminders();
 startUpdateChecks();
+startStoreUpdateChecks();
 
 const queryClient = new QueryClient();
 
@@ -60,6 +63,7 @@ export default function RootLayout() {
     Inter_700Bold: require('../../assets/fonts/Inter_700Bold.ttf'),
   });
   const status = useAuth((s) => s.status);
+  const mustUpdate = useStoreUpdate((s) => s.update.kind === 'force');
   const userId = useAuth((s) => s.user?.id);
 
   useEffect(() => {
@@ -90,6 +94,9 @@ export default function RootLayout() {
     <QueryClientProvider client={queryClient}>
       <ThemeProvider value={{ ...nav, colors: { ...nav.colors, background: c.background, card: c.background, primary: c.primary, text: c.onSurface } }}>
         <StatusBar style={light ? 'dark' : 'light'} />
+        {mustUpdate ? (
+          <UpdateGate />
+        ) : (
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.background } }}>
           <Stack.Protected guard={!signedIn}>
             <Stack.Screen name="(auth)" />
@@ -123,6 +130,7 @@ export default function RootLayout() {
               last: when a guard flips, the router lands on the first screen it may show. */}
           <Stack.Screen name="legal/[doc]" options={{ ...stackOptions(c), headerShown: true, title: '' }} />
         </Stack>
+        )}
         <Toast />
       </ThemeProvider>
     </QueryClientProvider>

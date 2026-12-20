@@ -129,6 +129,12 @@ const Env = z.object({
    * Opens the admin dashboard (/admin) and /v1/admin/stats. At least 32 characters (openssl rand -hex 32).
    * Unset = both answer 404. Keep it in the password manager with the rest of .env.
    */
+  /**
+   * Oldest Android build (versionCode) still allowed. Phones on an older build get a full-screen "Update
+   * Kairo" that opens Google Play's update. 0 = nobody is forced (the default: a newer build is only a
+   * soft prompt). Raise it in deploy/.env and restart the api for a critical fix; no app build needed.
+   */
+  ANDROID_MIN_BUILD: z.coerce.number().int().nonnegative().default(0),
   ADMIN_TOKEN: z.preprocess((v) => (typeof v === 'string' && v.trim() ? v.trim() : undefined), z.string().min(32, 'ADMIN_TOKEN must be at least 32 characters').optional()),
 });
 

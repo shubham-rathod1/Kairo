@@ -76,3 +76,17 @@ Optional:
 ## Why no GitHub Actions (yet)
 
 Everything runs from the Mac with keys you already have (SSH key, EAS login, Play service account). CI would need those keys copied into GitHub secrets and adds a second place to debug, for no gain while one person ships. If you want it later, the same scripts can run in a workflow on push to `dev` and `main`.
+
+## Play build updates (in-app)
+
+A new Play build (native change) reaches phones through Google Play, not OTA. Kairo asks Play on launch and on
+return to the app (Play app `com.nitara.kairo` only; Kairo Dev and web skip it):
+
+- **Soft (default):** a newer build on Play shows "New version on Google Play" on Quests, and Play's own update
+  sheet opens once per build (again after 3 days). It downloads in the background, then Kairo restarts into it.
+- **Forced (critical fix):** set `ANDROID_MIN_BUILD=<versionCode>` in `/opt/kairo-api/deploy/.env` and restart the
+  api (`npm run deploy:prod`). Phones on an older build get a full-screen "Update Kairo" screen until they update.
+  Find the versionCode in Play Console > App bundle explorer. `0` (the default) forces nobody. Served at `GET /v1/app-config`.
+
+Play only offers the in-app update to installs that came from Play, so test it with the internal testing track.
+
