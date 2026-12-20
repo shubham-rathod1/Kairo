@@ -48,7 +48,7 @@ An OTA update can't carry these (runtimeVersion is a fingerprint of the native c
 
 ## Two apps on one phone
 
-`app/app.json` is the production app. `app/app.config.ts` returns it untouched, unless `APP_VARIANT=dev`, when it swaps in the dev name, package, scheme and icon. `APP_VARIANT` is set in `app/eas.json` (`preview` and `development` profiles; never in `production`), and `update-android.sh` reads it from there too. Change shared settings in `app.json`; both apps get them.
+`app/app.json` is the production app. `app/app.config.ts` returns it untouched, unless `APP_VARIANT=dev`, when it swaps in the dev name, package, scheme and icon. `APP_VARIANT` is set in `app/eas.json` (`preview` profile; never in `production`), and `update-android.sh` reads it from there too. Change shared settings in `app.json`; both apps get them.
 
 First time only:
 

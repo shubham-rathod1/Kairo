@@ -60,7 +60,10 @@
             "minSdkVersion": 26,
             "compileSdkVersion": 36,
             "targetSdkVersion": 36,
-            "kotlinVersion": "2.1.20"
+            "kotlinVersion": "2.1.20",
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true,
+            "extraProguardRules": "# Kairo: belt-and-braces keeps on top of the rules each library ships.\n# RevenueCat + Play Billing (purchases must never break)\n-keep class com.revenuecat.purchases.** { *; }\n-keep class com.android.billingclient.api.** { *; }\n# Google sign-in (Credential Manager + Google ID)\n-keep class com.reactnativegooglesignin.** { *; }\n-if class androidx.credentials.CredentialManager\n-keep class androidx.credentials.playservices.** { *; }\n-keep class com.google.android.libraries.identity.googleid.** { *; }\n# Speech recognition module (expo-speech-recognition)\n-keep class expo.modules.speechrecognition.** { *; }\n"
           },
           "ios": {
             "deploymentTarget": "16.4"
@@ -84,7 +87,8 @@
           "speechRecognitionPermission": "Kairo turns what you say into text for your daily log."
         }
       ],
-      "./plugins/with-kairo-ca"
+      "./plugins/with-kairo-ca",
+      "./plugins/with-kairo-keep-resources"
     ],
     "experiments": {
       "typedRoutes": true,
