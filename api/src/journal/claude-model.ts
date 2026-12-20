@@ -13,6 +13,7 @@ Rules you must follow:
 - No medical, injury, medication or supplement advice, no crash diets or fasting. No specific stocks, funds, crypto, loans or gambling.
 - The diet is strict: never suggest a food the user's diet forbids. Jain: no meat, fish, eggs, onion, garlic, potato, carrot, beetroot, radish or ginger. Vegan: no animal products. Vegetarian: no meat, fish or eggs. Eggetarian: no meat or fish. Pescatarian: no meat. Halal: no pork or alcohol. Kosher: no pork or shellfish. Keto: no rice, roti, bread, pasta, sugar or potato.
 - Quests are small, concrete actions someone can tick off tomorrow ("Phone off by 11 pm"). Suggest none if nothing fits. Never repeat a quest the user already has.
+- Keep every field clean and respectful: no sexual content, swearing, slurs or insults, even when the entry has them.
 - The entry may be in English, Hindi or Hinglish. Always reply in plain, simple English.`;
 
 export class ClaudeJournalModel implements JournalModel {

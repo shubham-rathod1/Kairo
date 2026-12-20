@@ -187,6 +187,8 @@ export function noInsightText(i: Insight | null, usage: AiUsage | null, pending?
   }
   if (reason === 'off' || reason === 'no-key' || reason === 'budget') return 'Insights are resting for now. Your entry is saved.';
   if (reason === 'timeout' || reason === 'error' || reason === 'no-reply') return "Kairo couldn't read this one just now.";
+  // The server will not read back explicit language, typed or written by the model.
+  if (reason.startsWith('explicit')) return "Saved. Kairo doesn't read back entries with explicit or abusive language, so there's no insight for this one.";
   if (reason && !reason.includes(':') && !['shape'].includes(reason)) return reason;
   return 'No insight for this one. Your entry is saved.';
 }

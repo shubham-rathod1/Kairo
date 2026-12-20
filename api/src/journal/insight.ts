@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { anyExplicit, isExplicit } from '../ai/explicit.js';
 import { clamp, findViolation } from '../plans/guardrails.js';
 import type { Profile, Stat } from '../plans/types.js';
 
@@ -116,6 +117,8 @@ export function checkDraft(d: InsightDraft | null, ctx: JournalContext): Insight
 
   const summary = short(x.summary, 280);
   if (!summary) return { source: 'none', reason: 'shape' };
+  // The read-back never carries explicit language, even when it would only repeat the user's words.
+  if (anyExplicit([summary, ...x.wins, ...x.struggles, ...x.tags])) return { source: 'none', reason: 'explicit:output' };
   return {
     source: 'ai',
     summary,
@@ -128,7 +131,7 @@ export function checkDraft(d: InsightDraft | null, ctx: JournalContext): Insight
   };
 }
 
-/** The full path for one entry: crisis check, then the model, then the checks. Never throws. */
+/** The full path for one entry: crisis check, explicit-language check, then the model, then the checks. Never throws. */
 export async function buildInsight(
   text: string,
   ctx: JournalContext,
@@ -136,6 +139,7 @@ export async function buildInsight(
   userId?: string,
 ): Promise<Insight> {
   if (mentionsCrisis(text)) return SUPPORT;
+  if (isExplicit(text)) return { source: 'none', reason: 'explicit:input' };
   try {
     return checkDraft(await model.draft(text, ctx, userId), ctx);
   } catch (e) {

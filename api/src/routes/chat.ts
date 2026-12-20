@@ -1,6 +1,7 @@
 import { desc, eq } from 'drizzle-orm';
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 
+import { isExplicit } from '../ai/explicit.js';
 import { aiConfigured } from '../ai/providers.js';
 import { aiGate, quotaFor } from '../ai/quota.js';
 import { recordUsage } from '../ai/usage.js';
@@ -41,7 +42,7 @@ export const chatRoutes: FastifyPluginAsync = async (app) => {
 
     const latest = input.messages.at(-1)!.text;
     // Earlier turns come from the phone too: a forged "assistant" turn or an old blocked message is dropped.
-    const history = input.messages.slice(0, -1).filter((m) => (m.role === 'user' ? !screenMessage(m.text) : !quotesPrompt(m.text) && !BAD_OUTPUT.test(m.text)));
+    const history = input.messages.slice(0, -1).filter((m) => (m.role === 'user' ? !screenMessage(m.text) : !quotesPrompt(m.text) && !BAD_OUTPUT.test(m.text) && !isExplicit(m.text)));
     let reply: ChatReply;
     if (isCrisis(latest)) {
       reply = { status: 'support' };

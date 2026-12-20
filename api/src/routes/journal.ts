@@ -2,6 +2,7 @@ import { and, desc, eq, lt } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 
+import { isExplicit } from '../ai/explicit.js';
 import { aiConfigured } from '../ai/providers.js';
 import { aiGate, quotaFor } from '../ai/quota.js';
 import { accessFor } from '../billing/access.js';
@@ -79,6 +80,9 @@ export const journalRoutes: FastifyPluginAsync = async (app) => {
     if (needsNew) {
       if (mentionsCrisis(body.text)) {
         insight = SUPPORT;
+      } else if (isExplicit(body.text)) {
+        // Saved as written, but no AI read-back, and no insight spent on it.
+        insight = { source: 'none', reason: 'explicit:input' };
       } else {
         const gate = await aiGate({ job: 'journal', access, quota, enabled: config.AI_JOURNAL === 'on', keyed: journalAi.keyed() });
         insight = gate.ok

@@ -1,3 +1,4 @@
+import { explicitKind } from '../ai/explicit.js';
 import type { Profile } from './types.js';
 
 /**
@@ -100,7 +101,7 @@ function dietHit(text: string, banned: Set<string>): string | null {
   return null;
 }
 
-/** Returns the first problem found, or null when the text is safe for this diet. */
+/** Returns the first problem found (a banned food, unsafe advice, explicit language), or null when the text is safe for this diet. */
 export function findViolation(texts: string[], diet: Profile['diet']): string | null {
   const banned = new Set(DIET_BANNED[diet]);
   for (const t of texts) {
@@ -109,6 +110,8 @@ export function findViolation(texts: string[], diet: Profile['diet']): string | 
     const lower = t.toLowerCase();
     const unsafe = UNSAFE.find((u) => lower.includes(u));
     if (unsafe) return `unsafe:${unsafe}`;
+    const explicit = explicitKind(t);
+    if (explicit) return `explicit:${explicit}`;
   }
   return null;
 }
